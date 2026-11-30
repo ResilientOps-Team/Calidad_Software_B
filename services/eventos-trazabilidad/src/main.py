@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+from fastapi import FastAPI
+
+from api import rutas
+from api.errores import registrar_manejadores
+from api.trazabilidad import middleware_traceparent
+from application.casos_uso import ObtenerEvento, RegistrarEvento
+from domain.enriquecimiento import EnriquecedorBase
+from domain.puertos import Enriquecedor, RepositorioEventos
+from infrastructure.config import Config
+from infrastructure.repositorio_memoria import RepositorioEventosEnMemoria
+
+
+def crear_app(
+    config: Config | None = None,
+    repositorio: RepositorioEventos | None = None,
+    enriquecedor: Enriquecedor | None = None,
+) -> FastAPI:
+    config = config or Config.desde_entorno()
+    repositorio = repositorio or RepositorioEventosEnMemoria()
+    enriquecedor = enriquecedor or EnriquecedorBase()
+
+    app = FastAPI(
+        title="ATED-Perú · eventos-trazabilidad",
+        version=config.version,
+        description="Recibe un evento mínimo y deriva datos útiles para la toma de decisiones.",
+    )
+    app.state.config = config
+    app.state.registrar_evento = RegistrarEvento(repositorio, enriquecedor, nodo=config.nodo)
+    app.state.obtener_evento = ObtenerEvento(repositorio)
+
+    app.middleware("http")(middleware_traceparent)
+    registrar_manejadores(app)
+    app.include_router(rutas.salud)
+    app.include_router(rutas.eventos)
+    return app
+
+
+app = crear_app()
