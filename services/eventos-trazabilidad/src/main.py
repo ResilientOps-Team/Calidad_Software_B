@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from api import rutas
 from api.errores import registrar_manejadores
 from api.trazabilidad import middleware_traceparent
-from application.casos_uso import ObtenerEvento, RegistrarEvento
+from application.casos_uso import ConsultarIndicadores, ObtenerEvento, RegistrarEvento
 from domain.enriquecimiento import EnriquecedorEvento
 from domain.puertos import Enriquecedor, RepositorioEventos
 from infrastructure.catalogo_inei import crear_catalogo, crear_geolocalizador
@@ -30,11 +30,13 @@ def crear_app(
     app.state.config = config
     app.state.registrar_evento = RegistrarEvento(repositorio, enriquecedor, nodo=config.nodo)
     app.state.obtener_evento = ObtenerEvento(repositorio)
+    app.state.consultar_indicadores = ConsultarIndicadores(repositorio)
 
     app.middleware("http")(middleware_traceparent)
     registrar_manejadores(app)
     app.include_router(rutas.salud)
     app.include_router(rutas.eventos)
+    app.include_router(rutas.indicadores)
     return app
 
 

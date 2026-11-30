@@ -18,3 +18,7 @@ class RepositorioEventosEnMemoria:
 
     def obtener(self, evento_id: UUID) -> Evento | None:
         return self._eventos.get(evento_id)
+
+    def listar(self) -> list[Evento]:
+        with self._lock:
+            return list(self._eventos.values())

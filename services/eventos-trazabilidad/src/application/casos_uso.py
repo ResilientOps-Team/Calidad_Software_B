@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from datetime import date
 from uuid import UUID
 
 from domain.errores import EventoNoEncontrado
 from domain.evento import Evento, EventoEntrada
+from domain.indicadores import Indicador, NivelGeografico, calcular_indicadores
 from domain.puertos import Enriquecedor, RepositorioEventos
 
 
@@ -33,3 +35,12 @@ class ObtenerEvento:
         if evento is None:
             raise EventoNoEncontrado(f"No existe el evento {evento_id}")
         return evento
+
+
+class ConsultarIndicadores:
+    # TODO(EVT-09): con CockroachDB, agregar en SQL en lugar de traer todos los eventos.
+    def __init__(self, repositorio: RepositorioEventos):
+        self._repositorio = repositorio
+
+    def ejecutar(self, nivel: NivelGeografico, desde: date | None) -> list[Indicador]:
+        return calcular_indicadores(self._repositorio.listar(), nivel, desde)

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+from datetime import date
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Request, status
+from fastapi import APIRouter, Query, Request, status
 
-from api.esquemas import EventoCrear, EventoRespuesta, Salud
-from application.casos_uso import ObtenerEvento, RegistrarEvento
+from api.esquemas import EventoCrear, EventoRespuesta, IndicadoresRespuesta, Salud
+from application.casos_uso import ConsultarIndicadores, ObtenerEvento, RegistrarEvento
+from domain.indicadores import NivelGeografico
 
 salud = APIRouter(tags=["salud"])
 eventos = APIRouter(prefix="/api/v1/eventos", tags=["eventos"])
+indicadores = APIRouter(prefix="/api/v1/indicadores", tags=["indicadores"])
 
 
 @salud.get("/health", response_model=Salud)
@@ -34,3 +38,15 @@ def registrar_evento(cuerpo: EventoCrear, request: Request) -> EventoRespuesta:
 def obtener_evento(evento_id: UUID, request: Request) -> EventoRespuesta:
     caso: ObtenerEvento = request.app.state.obtener_evento
     return EventoRespuesta.desde_dominio(caso.ejecutar(evento_id))
+
+
+@indicadores.get("", response_model=IndicadoresRespuesta)
+def consultar_indicadores(
+    request: Request,
+    nivel: Annotated[NivelGeografico, Query(description="Nivel de agregación")] = (
+        NivelGeografico.REGION
+    ),
+    desde: Annotated[date | None, Query(description="Fecha local mínima (inclusive)")] = None,
+) -> IndicadoresRespuesta:
+    caso: ConsultarIndicadores = request.app.state.consultar_indicadores
+    return IndicadoresRespuesta.desde_dominio(nivel, desde, caso.ejecutar(nivel, desde))

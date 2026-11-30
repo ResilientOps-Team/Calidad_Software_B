@@ -96,3 +96,49 @@ def test_evento_con_campo_desconocido_se_rechaza(
     r = cliente.post("/api/v1/eventos", json={**cuerpo_aspirina, "extra": 1})
 
     assert r.status_code == 422
+
+
+def _registrar(cliente: TestClient, cuerpo: dict, lat: float, lon: float, ts: str) -> None:
+    r = cliente.post("/api/v1/eventos", json={**cuerpo, "lat": lat, "lon": lon, "timestamp": ts})
+    assert r.status_code == 201
+
+
+def test_indicadores_por_region_y_provincia(cliente: TestClient, cuerpo_aspirina: dict) -> None:
+    _registrar(cliente, cuerpo_aspirina, -15.8402, -70.0219, "2026-11-30T09:15:00-05:00")  # Puno
+    _registrar(cliente, cuerpo_aspirina, -15.4997, -70.1333, "2026-11-30T15:00:00-05:00")  # Juliaca
+    _registrar(cliente, cuerpo_aspirina, -12.0464, -77.0428, "2026-10-01T10:00:00-05:00")  # Lima
+
+    region = cliente.get("/api/v1/indicadores", params={"nivel": "region"}).json()
+    provincia = cliente.get("/api/v1/indicadores", params={"nivel": "provincia"}).json()
+
+    assert region["nivel"] == "region"
+    assert [(i["nombre"], i["total_eventos"]) for i in region["indicadores"]] == [
+        ("PUNO", 2),
+        ("LIMA", 1),
+    ]
+    assert region["indicadores"][0]["por_turno"] == {"manana": 1, "tarde": 1}
+    assert len(provincia["indicadores"]) == 3
+
+
+def test_indicadores_filtrados_desde_una_fecha(cliente: TestClient, cuerpo_aspirina: dict) -> None:
+    _registrar(cliente, cuerpo_aspirina, -15.8402, -70.0219, "2026-11-30T09:15:00-05:00")
+    _registrar(cliente, cuerpo_aspirina, -12.0464, -77.0428, "2026-10-01T10:00:00-05:00")
+
+    r = cliente.get("/api/v1/indicadores", params={"nivel": "region", "desde": "2026-11-01"})
+
+    assert r.json()["desde"] == "2026-11-01"
+    assert [i["nombre"] for i in r.json()["indicadores"]] == ["PUNO"]
+
+
+def test_indicadores_por_defecto_agrupa_por_region(cliente: TestClient) -> None:
+    r = cliente.get("/api/v1/indicadores")
+
+    assert r.status_code == 200
+    assert r.json() == {"nivel": "region", "desde": None, "indicadores": []}
+
+
+def test_indicadores_con_nivel_invalido_devuelve_problem_details(cliente: TestClient) -> None:
+    r = cliente.get("/api/v1/indicadores", params={"nivel": "pais"})
+
+    assert r.status_code == 422
+    assert r.headers["content-type"].startswith("application/problem+json")

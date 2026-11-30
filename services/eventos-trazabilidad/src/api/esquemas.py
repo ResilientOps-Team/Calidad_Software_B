@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from domain.evento import Evento, EventoEntrada, MacroRegion, TipoEvento, Turno
+from domain.indicadores import Indicador, NivelGeografico
 
 
 class EventoCrear(BaseModel):
@@ -74,6 +75,30 @@ class EventoRespuesta(BaseModel):
                 timestamp=e.timestamp,
             ),
             derivados=DatosDerivadosRespuesta(**vars(evento.derivados)),
+        )
+
+
+class IndicadorRespuesta(BaseModel):
+    codigo: str = Field(examples=["21"])
+    nombre: str = Field(examples=["PUNO"])
+    total_eventos: int
+    por_tipo: dict[str, int]
+    por_turno: dict[str, int]
+
+
+class IndicadoresRespuesta(BaseModel):
+    nivel: NivelGeografico
+    desde: date | None
+    indicadores: list[IndicadorRespuesta]
+
+    @classmethod
+    def desde_dominio(
+        cls, nivel: NivelGeografico, desde: date | None, indicadores: list[Indicador]
+    ) -> IndicadoresRespuesta:
+        return cls(
+            nivel=nivel,
+            desde=desde,
+            indicadores=[IndicadorRespuesta(**vars(i)) for i in indicadores],
         )
 
 

@@ -53,3 +53,4 @@ uvicorn main:app --app-dir src --port 8083
 | GET | `/ready` |
 | POST | `/api/v1/eventos` |
 | GET | `/api/v1/eventos/{id}` |
+| GET | `/api/v1/indicadores?nivel=region\|provincia\|distrito&desde=AAAA-MM-DD` |
