@@ -23,6 +23,7 @@ tests/
 python -m venv .venv
 pip install -e ".[dev]"
 pytest
+behave          # escenarios BDD en features/
 uvicorn main:app --app-dir src --port 8083
 ```
 
