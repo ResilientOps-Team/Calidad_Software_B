@@ -25,6 +25,8 @@ class EventoCrear(BaseModel):
 
 class DatosDerivadosRespuesta(BaseModel):
     ubigeo: str | None = None
+    ubigeo_departamento: str | None = None
+    ubigeo_provincia: str | None = None
     distrito: str | None = None
     provincia: str | None = None
     region: str | None = None
@@ -39,6 +41,11 @@ class DatosDerivadosRespuesta(BaseModel):
     anio_epidemiologico: int | None = None
     mes: int | None = None
     trimestre: int | None = None
+    periodo: str | None = None
+    dia_del_anio: int | None = None
+    es_horario_laboral: bool | None = None
+    especialidad_normalizada: str | None = None
+    colegio_profesional: str | None = None
 
 
 class EventoRespuesta(BaseModel):

@@ -10,6 +10,9 @@ from domain.evento import Turno
 # Perú no aplica horario de verano: UTC-5 fijo (evita depender de tzdata en Windows).
 HORA_PERU = timezone(timedelta(hours=-5), name="America/Lima")
 
+# Jornada laboral de referencia (sector público): 08:00 a 17:00.
+_INICIO_JORNADA, _FIN_JORNADA = 8, 17
+
 _DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
 # Feriados nacionales de fecha fija (mes, día). Fuente: D. Leg. 713 y modificatorias
@@ -93,21 +96,31 @@ class MomentoLocal:
     semana_epidemiologica: int
     mes: int
     trimestre: int
+    periodo: str
+    dia_del_anio: int
+    es_horario_laboral: bool
 
     @classmethod
     def desde(cls, instante: datetime) -> MomentoLocal:
         local = instante.astimezone(HORA_PERU)
         fecha = local.date()
         anio_epi, semana_epi = semana_epidemiologica(fecha)
+        fin_de_semana = fecha.weekday() >= 5
+        feriado = es_feriado(fecha)
         return cls(
             fecha=fecha,
             hora=local.strftime("%H:%M"),
             dia_semana=_DIAS[fecha.weekday()],
-            es_fin_de_semana=fecha.weekday() >= 5,
+            es_fin_de_semana=fin_de_semana,
             turno=turno_para(local.hour),
-            es_feriado=es_feriado(fecha),
+            es_feriado=feriado,
             anio_epidemiologico=anio_epi,
             semana_epidemiologica=semana_epi,
             mes=fecha.month,
             trimestre=(fecha.month - 1) // 3 + 1,
+            periodo=fecha.strftime("%Y-%m"),
+            dia_del_anio=fecha.timetuple().tm_yday,
+            es_horario_laboral=(
+                not fin_de_semana and not feriado and _INICIO_JORNADA <= local.hour < _FIN_JORNADA
+            ),
         )

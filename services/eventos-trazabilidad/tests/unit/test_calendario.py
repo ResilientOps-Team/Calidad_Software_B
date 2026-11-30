@@ -125,3 +125,32 @@ class TestSemanaEpidemiologica:
 
         assert (m.anio_epidemiologico, m.semana_epidemiologica) == (2025, 53)
         assert m.es_feriado
+
+
+class TestPeriodoYDiaDelAnio:
+    def test_periodo_y_dia_del_anio(self) -> None:
+        m = MomentoLocal.desde(datetime(2026, 11, 30, 10, tzinfo=LIMA))
+
+        assert m.periodo == "2026-11"
+        assert m.dia_del_anio == 334
+
+    def test_dia_del_anio_en_bisiesto(self) -> None:
+        assert MomentoLocal.desde(datetime(2028, 12, 31, 10, tzinfo=LIMA)).dia_del_anio == 366
+
+
+class TestHorarioLaboral:
+    """Lunes a viernes de 08:00 a 17:00 (hora de Perú) y que no sea feriado."""
+
+    @pytest.mark.parametrize(
+        ("instante", "laboral"),
+        [
+            (datetime(2026, 11, 30, 8, 0, tzinfo=LIMA), True),  # lunes, abre
+            (datetime(2026, 11, 30, 16, 59, tzinfo=LIMA), True),
+            (datetime(2026, 11, 30, 17, 0, tzinfo=LIMA), False),  # lunes, cierra
+            (datetime(2026, 11, 30, 7, 59, tzinfo=LIMA), False),
+            (datetime(2026, 12, 5, 10, 0, tzinfo=LIMA), False),  # sábado
+            (datetime(2026, 12, 8, 10, 0, tzinfo=LIMA), False),  # martes feriado
+        ],
+    )
+    def test_es_horario_laboral(self, instante: datetime, laboral: bool) -> None:
+        assert MomentoLocal.desde(instante).es_horario_laboral is laboral

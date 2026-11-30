@@ -89,3 +89,27 @@ def test_evento_de_madrugada_cae_en_turno_noche(
     madrugada = replace(entrada_aspirina, timestamp=entrada_aspirina.timestamp.replace(hour=3))
 
     assert enriquecedor.derivar(madrugada).turno == Turno.NOCHE
+
+
+def test_evento_aspirina_deriva_datos_del_profesional_y_periodo(
+    enriquecedor: EnriquecedorEvento, entrada_aspirina: EventoEntrada
+) -> None:
+    d = enriquecedor.derivar(entrada_aspirina)
+
+    assert d.ubigeo_departamento == "21"
+    assert d.ubigeo_provincia == "2101"
+    assert d.especialidad_normalizada == "medicina general"
+    assert d.colegio_profesional == "CMP"
+    assert d.es_horario_laboral is True
+    assert d.periodo == "2026-11"
+    assert d.dia_del_anio == 334
+
+
+def test_un_evento_de_7_campos_deriva_al_menos_20_datos(
+    enriquecedor: EnriquecedorEvento, entrada_aspirina: EventoEntrada
+) -> None:
+    """Criterio de aceptación de EVT-07."""
+    d = enriquecedor.derivar(entrada_aspirina)
+
+    assert len(vars(entrada_aspirina)) == 7
+    assert sum(valor is not None for valor in vars(d).values()) >= 20
