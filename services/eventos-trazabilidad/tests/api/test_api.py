@@ -36,6 +36,19 @@ def test_registrar_y_consultar_evento(cliente: TestClient, cuerpo_aspirina: dict
     assert consultado.json() == evento
 
 
+def test_evento_aspirina_en_puno_vuelve_enriquecido(
+    cliente: TestClient, cuerpo_aspirina: dict
+) -> None:
+    derivados = cliente.post("/api/v1/eventos", json=cuerpo_aspirina).json()["derivados"]
+
+    assert derivados["ubigeo"] == "210101"
+    assert derivados["region"] == "PUNO"
+    assert derivados["macro_region"] == "sur"
+    assert derivados["turno"] == "manana"
+    assert derivados["semana_epidemiologica"] == 48
+    assert all(valor is not None for valor in derivados.values())
+
+
 def test_propaga_trace_id_recibido(cliente: TestClient, cuerpo_aspirina: dict) -> None:
     r = cliente.post(
         "/api/v1/eventos",

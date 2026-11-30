@@ -6,8 +6,9 @@ from api import rutas
 from api.errores import registrar_manejadores
 from api.trazabilidad import middleware_traceparent
 from application.casos_uso import ObtenerEvento, RegistrarEvento
-from domain.enriquecimiento import EnriquecedorBase
+from domain.enriquecimiento import EnriquecedorEvento
 from domain.puertos import Enriquecedor, RepositorioEventos
+from infrastructure.catalogo_inei import crear_catalogo, crear_geolocalizador
 from infrastructure.config import Config
 from infrastructure.repositorio_memoria import RepositorioEventosEnMemoria
 
@@ -19,7 +20,7 @@ def crear_app(
 ) -> FastAPI:
     config = config or Config.desde_entorno()
     repositorio = repositorio or RepositorioEventosEnMemoria()
-    enriquecedor = enriquecedor or EnriquecedorBase()
+    enriquecedor = enriquecedor or EnriquecedorEvento(crear_catalogo(), crear_geolocalizador())
 
     app = FastAPI(
         title="ATED-Perú · eventos-trazabilidad",

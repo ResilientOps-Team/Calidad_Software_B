@@ -10,6 +10,10 @@ class Enriquecedor(Protocol):
     def derivar(self, entrada: EventoEntrada) -> DatosDerivados: ...
 
 
+class Geolocalizador(Protocol):
+    def ubigeo_de(self, lat: float, lon: float) -> str | None: ...
+
+
 class RepositorioEventos(Protocol):
     def guardar(self, evento: Evento) -> None: ...
 
