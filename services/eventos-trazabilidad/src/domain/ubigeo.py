@@ -1,5 +1,3 @@
-"""Ubigeo del INEI: código de 6 dígitos DDPPdd (departamento, provincia, distrito)."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,20 +7,17 @@ from domain.evento import MacroRegion
 
 
 class UbigeoInvalido(ErrorDominio):
-    """El código no tiene el formato de un ubigeo."""
+    pass
 
 
 class UbigeoDesconocido(ErrorDominio):
-    """El código tiene formato válido pero no está en el catálogo."""
+    pass
 
 
 # Macro-región de cada departamento, alineada a los nodos norte/centro/sur de la BD.
 _MACRO_POR_DEPARTAMENTO: dict[str, MacroRegion] = {
-    # Amazonas, Áncash, Cajamarca, La Libertad, Lambayeque, Loreto, Piura, San Martín, Tumbes
     **dict.fromkeys(["01", "02", "06", "13", "14", "16", "20", "22", "24"], MacroRegion.NORTE),
-    # Callao, Huancavelica, Huánuco, Ica, Junín, Lima, Pasco, Ucayali
     **dict.fromkeys(["07", "09", "10", "11", "12", "15", "19", "25"], MacroRegion.CENTRO),
-    # Apurímac, Arequipa, Ayacucho, Cusco, Madre de Dios, Moquegua, Puno, Tacna
     **dict.fromkeys(["03", "04", "05", "08", "17", "18", "21", "23"], MacroRegion.SUR),
 }
 
@@ -64,8 +59,6 @@ class Ubicacion:
 
 
 class CatalogoUbigeo:
-    """Nombres por código. Las claves son códigos de departamento, provincia y distrito."""
-
     def __init__(
         self,
         departamentos: dict[str, str],

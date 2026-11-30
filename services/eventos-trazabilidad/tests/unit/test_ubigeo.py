@@ -73,8 +73,8 @@ class TestCatalogoUbigeo:
     @pytest.mark.parametrize(
         ("codigo", "macro"),
         [
-            ("210101", MacroRegion.SUR),  # Puno
-            ("150122", MacroRegion.CENTRO),  # Lima
+            ("210101", MacroRegion.SUR),
+            ("150122", MacroRegion.CENTRO),
         ],
     )
     def test_deriva_macro_region(self, codigo: str, macro: MacroRegion) -> None:

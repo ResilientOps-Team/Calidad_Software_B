@@ -1,5 +1,3 @@
-"""EVT-06: un evento mínimo se enriquece con datos geográficos y temporales."""
-
 from __future__ import annotations
 
 from dataclasses import replace
@@ -70,7 +68,7 @@ def test_todos_los_datos_derivados_quedan_completos(
     assert all(valor is not None for valor in vars(d).values())
 
 
-@pytest.mark.parametrize("ubigeo", [None, "210102"])  # sin ubigeo / ubigeo fuera del catálogo
+@pytest.mark.parametrize("ubigeo", [None, "210102"])
 def test_sin_ubicacion_conocida_igual_deriva_lo_temporal(
     entrada_aspirina: EventoEntrada, ubigeo: str | None
 ) -> None:
@@ -108,7 +106,6 @@ def test_evento_aspirina_deriva_datos_del_profesional_y_periodo(
 def test_un_evento_de_7_campos_deriva_al_menos_20_datos(
     enriquecedor: EnriquecedorEvento, entrada_aspirina: EventoEntrada
 ) -> None:
-    """Criterio de aceptación de EVT-07."""
     d = enriquecedor.derivar(entrada_aspirina)
 
     assert len(vars(entrada_aspirina)) == 7

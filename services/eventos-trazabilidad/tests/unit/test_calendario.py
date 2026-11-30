@@ -1,5 +1,3 @@
-"""EVT-06: datos temporales derivados del timestamp de un evento."""
-
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -78,12 +76,12 @@ class TestFeriados:
     @pytest.mark.parametrize(
         "dia",
         [
-            date(2026, 1, 1),  # Año Nuevo
-            date(2026, 5, 1),  # Día del Trabajo
-            date(2026, 7, 28),  # Fiestas Patrias
+            date(2026, 1, 1),
+            date(2026, 5, 1),
+            date(2026, 7, 28),
             date(2026, 7, 29),
-            date(2026, 12, 8),  # Inmaculada Concepción
-            date(2026, 12, 25),  # Navidad
+            date(2026, 12, 8),
+            date(2026, 12, 25),
             date(2026, 4, 2),  # Jueves Santo 2026 (Pascua: 5 de abril)
             date(2026, 4, 3),  # Viernes Santo 2026
             date(2025, 4, 17),  # Jueves Santo 2025 (Pascua: 20 de abril)
@@ -102,8 +100,6 @@ class TestFeriados:
 
 
 class TestSemanaEpidemiologica:
-    """Semanas de domingo a sábado; la semana 1 es la que contiene el 4 de enero."""
-
     @pytest.mark.parametrize(
         ("dia", "anio", "semana"),
         [
@@ -139,14 +135,12 @@ class TestPeriodoYDiaDelAnio:
 
 
 class TestHorarioLaboral:
-    """Lunes a viernes de 08:00 a 17:00 (hora de Perú) y que no sea feriado."""
-
     @pytest.mark.parametrize(
         ("instante", "laboral"),
         [
-            (datetime(2026, 11, 30, 8, 0, tzinfo=LIMA), True),  # lunes, abre
+            (datetime(2026, 11, 30, 8, 0, tzinfo=LIMA), True),
             (datetime(2026, 11, 30, 16, 59, tzinfo=LIMA), True),
-            (datetime(2026, 11, 30, 17, 0, tzinfo=LIMA), False),  # lunes, cierra
+            (datetime(2026, 11, 30, 17, 0, tzinfo=LIMA), False),
             (datetime(2026, 11, 30, 7, 59, tzinfo=LIMA), False),
             (datetime(2026, 12, 5, 10, 0, tzinfo=LIMA), False),  # sábado
             (datetime(2026, 12, 8, 10, 0, tzinfo=LIMA), False),  # martes feriado

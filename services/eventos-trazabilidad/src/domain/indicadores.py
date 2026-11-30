@@ -1,5 +1,3 @@
-"""Indicadores agregados por nivel geográfico (consumidos por el tablero de G5)."""
-
 from __future__ import annotations
 
 from collections import Counter
@@ -27,7 +25,6 @@ class Indicador:
 
 
 def _clave(derivados: DatosDerivados, nivel: NivelGeografico) -> tuple[str, str] | None:
-    """(código, nombre) del lugar del evento en el nivel pedido; None si no tiene ubicación."""
     match nivel:
         case NivelGeografico.REGION:
             codigo, nombre = derivados.ubigeo_departamento, derivados.region
@@ -43,7 +40,6 @@ def _clave(derivados: DatosDerivados, nivel: NivelGeografico) -> tuple[str, str]
 def calcular_indicadores(
     eventos: Iterable[Evento], nivel: NivelGeografico, desde: date | None = None
 ) -> list[Indicador]:
-    """Agrupa los eventos con ubicación conocida; ordena por total descendente y luego código."""
     totales: Counter[tuple[str, str]] = Counter()
     por_tipo: dict[tuple[str, str], Counter[str]] = {}
     por_turno: dict[tuple[str, str], Counter[str]] = {}

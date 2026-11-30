@@ -1,5 +1,3 @@
-"""Datos temporales derivados del timestamp de un evento, en hora de Perú."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,7 +8,6 @@ from domain.evento import Turno
 # Perú no aplica horario de verano: UTC-5 fijo (evita depender de tzdata en Windows).
 HORA_PERU = timezone(timedelta(hours=-5), name="America/Lima")
 
-# Jornada laboral de referencia (sector público): 08:00 a 17:00.
 _INICIO_JORNADA, _FIN_JORNADA = 8, 17
 
 _DIAS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
@@ -60,13 +57,12 @@ def es_feriado(dia: date) -> bool:
 
 
 def _inicio_anio_epidemiologico(anio: int) -> date:
-    """Domingo de la semana que contiene el 4 de enero."""
     cuatro_enero = date(anio, 1, 4)
     return cuatro_enero - timedelta(days=(cuatro_enero.weekday() + 1) % 7)
 
 
 def semana_epidemiologica(dia: date) -> tuple[int, int]:
-    """Devuelve (año epidemiológico, semana) según el calendario MINSA/CDC."""
+    """(año, semana) MINSA/CDC: semanas domingo–sábado; la semana 1 contiene el 4 de enero."""
     anio = dia.year
     if dia >= _inicio_anio_epidemiologico(anio + 1):
         anio += 1
@@ -76,7 +72,6 @@ def semana_epidemiologica(dia: date) -> tuple[int, int]:
 
 
 def turno_para(hora: int) -> Turno:
-    """Turnos hospitalarios: mañana 07–13, tarde 13–19, noche 19–07."""
     if 7 <= hora < 13:
         return Turno.MANANA
     if 13 <= hora < 19:

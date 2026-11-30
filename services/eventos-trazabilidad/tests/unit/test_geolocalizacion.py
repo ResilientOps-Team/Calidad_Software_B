@@ -1,5 +1,3 @@
-"""EVT-06: coordenadas → ubigeo por el centroide de distrito más cercano."""
-
 from __future__ import annotations
 
 import pytest
@@ -21,9 +19,9 @@ def test_distancia_haversine_lima_puno() -> None:
 @pytest.mark.parametrize(
     ("lat", "lon", "ubigeo"),
     [
-        (-15.8402, -70.0219, "210101"),  # plaza de Puno
-        (-15.83, -70.03, "210101"),  # cerca de Puno
-        (-15.52, -70.12, "211101"),  # cerca de Juliaca
+        (-15.8402, -70.0219, "210101"),
+        (-15.83, -70.03, "210101"),
+        (-15.52, -70.12, "211101"),
         (-12.10, -77.04, "150122"),  # Lima
     ],
 )

@@ -1,9 +1,4 @@
-"""Catálogo semilla de ubigeos del INEI.
-
-Contiene la capital de cada departamento y algunos distritos usados en las pruebas, con las
-coordenadas aproximadas de su plaza principal. TODO(DAT-02): reemplazar por el catálogo
-completo de `data/ubigeo/` (1 874 distritos) con su fuente y licencia documentadas.
-"""
+# TODO(DAT-02): reemplazar esta semilla (capitales departamentales) por el catálogo completo.
 
 from __future__ import annotations
 

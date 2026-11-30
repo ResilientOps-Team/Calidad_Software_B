@@ -1,5 +1,3 @@
-"""Enriquecimiento de eventos: "detrás de una aspirina hay veinte datos"."""
-
 from __future__ import annotations
 
 from domain.calendario import MomentoLocal

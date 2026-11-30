@@ -47,7 +47,7 @@ def test_evento_aspirina_en_puno_vuelve_enriquecido(
     assert derivados["turno"] == "manana"
     assert derivados["semana_epidemiologica"] == 48
     assert derivados["colegio_profesional"] == "CMP"
-    assert len(derivados) >= 20  # EVT-07: un evento de 7 campos devuelve ≥ 20 datos
+    assert len(derivados) >= 20
     assert all(valor is not None for valor in derivados.values())
 
 

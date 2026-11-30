@@ -1,5 +1,3 @@
-"""Catálogo semilla del INEI usado por la app hasta que DAT-02 aporte el catálogo completo."""
-
 from __future__ import annotations
 
 from domain.ubigeo import CodigoUbigeo
@@ -16,7 +14,7 @@ def test_cada_centroide_se_resuelve_en_el_catalogo() -> None:
     catalogo = crear_catalogo()
 
     for centroide in CENTROIDES:
-        catalogo.resolver(centroide.ubigeo)  # no lanza UbigeoDesconocido
+        catalogo.resolver(centroide.ubigeo)
 
 
 def test_coordenadas_de_juliaca_se_ubican_en_san_roman() -> None:

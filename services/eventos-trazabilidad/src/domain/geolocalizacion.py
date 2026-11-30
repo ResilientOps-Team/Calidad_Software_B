@@ -1,9 +1,5 @@
-"""Coordenadas → ubigeo.
-
-Aproximación por el centroide de distrito más cercano. Cuando DAT-02 aporte los límites
-distritales del INEI se podrá cambiar por un punto-en-polígono sin tocar el resto del
-dominio (el enriquecedor depende del puerto `Geolocalizador`).
-"""
+"""Aproximación por centroide más cercano; con los límites distritales de DAT-02 se puede
+cambiar por punto-en-polígono sin tocar el dominio (depende del puerto `Geolocalizador`)."""
 
 from __future__ import annotations
 
@@ -13,7 +9,6 @@ from math import asin, cos, radians, sin, sqrt
 
 RADIO_TIERRA_KM = 6371.0
 
-# Rectángulo que contiene al territorio peruano (con un pequeño margen).
 _LAT_MIN, _LAT_MAX = -18.4, 0.1
 _LON_MIN, _LON_MAX = -81.4, -68.6
 
@@ -26,7 +21,6 @@ class Centroide:
 
 
 def distancia_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Distancia de círculo máximo (fórmula de haversine)."""
     dlat = radians(lat2 - lat1)
     dlon = radians(lon2 - lon1)
     a = sin(dlat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon / 2) ** 2

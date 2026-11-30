@@ -1,5 +1,3 @@
-"""EVT-07: datos derivados del profesional que registra el evento."""
-
 from __future__ import annotations
 
 import pytest
@@ -24,9 +22,9 @@ def test_normaliza_especialidad(especialidad: str, esperado: str) -> None:
 @pytest.mark.parametrize(
     ("profesional_id", "colegio"),
     [
-        ("CMP-012345", "CMP"),  # Colegio Médico del Perú
-        ("cep-778", "CEP"),  # Colegio de Enfermeros del Perú
-        (" CQFP-1 ", "CQFP"),  # Colegio Químico Farmacéutico del Perú
+        ("CMP-012345", "CMP"),
+        ("cep-778", "CEP"),
+        (" CQFP-1 ", "CQFP"),
     ],
 )
 def test_extrae_colegio_profesional(profesional_id: str, colegio: str) -> None:
