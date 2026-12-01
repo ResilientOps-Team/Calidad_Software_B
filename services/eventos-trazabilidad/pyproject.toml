@@ -21,6 +21,9 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "behave>=1.2.6",
+    "pyyaml>=6",
+    "openapi-spec-validator>=0.7",
+    "jsonschema>=4.18",
 ]
 
 [tool.setuptools]
@@ -34,6 +37,9 @@ where = ["src"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-ra --cov=src --cov-report=term-missing --cov-fail-under=70"
+markers = [
+    "rendimiento: humo de latencia en proceso (RNF-EVT-02); la carga real es Locust (EVT-17)",
+]
 
 [tool.coverage.run]
 branch = true
