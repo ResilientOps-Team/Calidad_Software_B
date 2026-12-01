@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
-from domain.campana import EstadoCampana
+from domain.campana import Campana, EstadoCampana
 
 
 class Salud(BaseModel):
@@ -42,3 +44,16 @@ class CampanaRespuesta(BaseModel):
     fallidos: int = 0
     mensajes_por_segundo: float = 0.0
     trace_id: str | None = None
+
+    @classmethod
+    def desde_dominio(cls, campana: Campana, *, ahora: datetime | None = None) -> CampanaRespuesta:
+        return cls(
+            id=str(campana.id),
+            nombre=campana.nombre,
+            estado=campana.estado,
+            total=campana.total,
+            enviados=campana.enviados,
+            fallidos=campana.fallidos,
+            mensajes_por_segundo=campana.mensajes_por_segundo(ahora=ahora),
+            trace_id=campana.trace_id,
+        )

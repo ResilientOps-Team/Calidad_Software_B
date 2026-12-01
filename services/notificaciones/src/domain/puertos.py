@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from typing import Protocol
+from uuid import UUID
 
-from domain.campana import CriteriosSegmentacion
+from domain.campana import Campana, CriteriosSegmentacion
+from domain.mensaje import MensajeCampana
 
 
 class Productor(Protocol):
@@ -20,13 +22,21 @@ class Productor(Protocol):
 
 
 class ColaMensajes(Protocol):
-    """Puerto de publicación hacia el broker (NOT-03 / NOT-04)."""
+    """Puerto de publicación/consumo (mock ahora; RabbitMQ en PLT-13)."""
 
-    def publicar(self, cola: str, cuerpo: bytes, headers: dict[str, str]) -> None: ...
+    def publicar(self, cola: str, mensaje: MensajeCampana) -> None: ...
+
+    def profundidad(self, cola: str) -> int: ...
+
+    def consumir(self, cola: str) -> MensajeCampana | None: ...
+
+    def ack(self, cola: str, mensaje: MensajeCampana) -> None: ...
+
+    def enviar_a_dlq(self, cola: str, mensaje: MensajeCampana) -> None: ...
 
 
 class ClientePadron(Protocol):
-    """Puerto hacia el padrón (NOT-03 / NOT-06 / NOT-07)."""
+    """Puerto hacia el padrón (mock ahora; HTTP real en NOT-07)."""
 
     def listar_productores(
         self,
@@ -38,3 +48,15 @@ class ClientePadron(Protocol):
     ) -> list[Productor]: ...
 
     def contar_productores(self, criterios: CriteriosSegmentacion) -> int: ...
+
+
+class RepositorioCampanas(Protocol):
+    def guardar(self, campana: Campana) -> None: ...
+
+    def obtener(self, campana_id: UUID) -> Campana: ...
+
+
+class EnviadorCorreo(Protocol):
+    """SMTP a Mailpit (mock en tests; real en NOT-04/PLT-13)."""
+
+    def enviar(self, *, destinatario: str, asunto: str, cuerpo: str) -> None: ...

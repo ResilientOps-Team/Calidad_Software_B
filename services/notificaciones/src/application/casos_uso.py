@@ -3,9 +3,13 @@ from __future__ import annotations
 from uuid import UUID
 
 from domain.campana import Campana, CriteriosSegmentacion
-from domain.errores import NoImplementado
+from domain.errores import CampanaInvalida, NoImplementado
+from domain.mensaje import MensajeCampana
 from domain.planificar import PlanificarCampana
-from domain.puertos import ClientePadron
+from domain.puertos import ClientePadron, ColaMensajes, RepositorioCampanas
+
+COLA_ENVIOS = "notificaciones.envio"
+TAMANO_PAGINA = 50
 
 
 class CrearBorradorCampana:
@@ -31,22 +35,84 @@ class CrearBorradorCampana:
 
 
 class CrearCampana:
-    """NOT-03: segmentar productores, encolar un mensaje por destinatario."""
+    """NOT-03: segmenta productores, encola 1 mensaje por destinatario."""
 
-    def __init__(self, padron: ClientePadron | None = None) -> None:
+    def __init__(
+        self,
+        padron: ClientePadron,
+        cola: ColaMensajes,
+        repositorio: RepositorioCampanas,
+        *,
+        tamano_pagina: int = TAMANO_PAGINA,
+    ) -> None:
         self._padron = padron
+        self._cola = cola
+        self._repositorio = repositorio
+        self._tamano_pagina = tamano_pagina
 
-    def ejecutar(self, _cuerpo: object, *, trace_id: str) -> object:
-        raise NoImplementado(
-            "Crear/encolar campaña se implementa en NOT-03 "
-            f"(trace_id={trace_id})"
+    def ejecutar(
+        self,
+        *,
+        nombre: str,
+        plantilla: str,
+        criterios: CriteriosSegmentacion,
+        trace_id: str,
+    ) -> Campana:
+        campana = Campana.crear(
+            nombre=nombre,
+            plantilla=plantilla,
+            criterios=criterios,
+            trace_id=trace_id,
         )
+
+        destinatarios = self._recolectar_productores(criterios)
+        campana.encolar(len(destinatarios))
+
+        for productor in destinatarios:
+            self._cola.publicar(
+                COLA_ENVIOS,
+                MensajeCampana(
+                    campana_id=campana.id,
+                    productor_id=productor.id,
+                    correo=productor.correo,
+                    cuerpo=campana.plantilla,
+                    trace_id=trace_id,
+                ),
+            )
+
+        self._repositorio.guardar(campana)
+        return campana
+
+    def _recolectar_productores(self, criterios: CriteriosSegmentacion) -> list:
+        pagina = 1
+        todos: list = []
+        while True:
+            lote = self._padron.listar_productores(
+                cultivo=criterios.cultivo,
+                regiones=criterios.regiones,
+                pagina=pagina,
+                tamano=self._tamano_pagina,
+            )
+            if not lote:
+                break
+            todos.extend(lote)
+            if len(lote) < self._tamano_pagina:
+                break
+            pagina += 1
+        if not todos:
+            raise CampanaInvalida("no hay productores para los criterios indicados")
+        return todos
 
 
 class ObtenerCampana:
     """NOT-05: consultar avance y throughput de una campaña."""
 
-    def ejecutar(self, campana_id: UUID) -> object:
-        raise NoImplementado(
-            f"Consultar campaña {campana_id} se implementa en NOT-05"
-        )
+    def __init__(self, repositorio: RepositorioCampanas | None = None) -> None:
+        self._repositorio = repositorio
+
+    def ejecutar(self, campana_id: UUID) -> Campana:
+        if self._repositorio is None:
+            raise NoImplementado(
+                f"Consultar campaña {campana_id} se implementa en NOT-05"
+            )
+        return self._repositorio.obtener(campana_id)
