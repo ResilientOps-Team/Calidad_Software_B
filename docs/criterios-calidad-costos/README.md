@@ -15,4 +15,10 @@ flowchart TD
 | 3 | [Costos de calidad](03-costos-de-calidad.md) |
 | 4 | [Indicadores de calidad](04-indicadores-de-calidad.md) |
 
+Requisitos de calidad por servicio:
+
+| Grupo | Documento |
+|-------|-----------|
+| G4 · eventos-trazabilidad y notificaciones | [g4-eventos-notificaciones.md](requisitos-servicios/g4-eventos-notificaciones.md) |
+
 Plantillas: [registro-defectos.csv](plantillas/registro-defectos.csv), [costos-calidad.csv](plantillas/costos-calidad.csv).
