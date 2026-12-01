@@ -51,12 +51,18 @@ con la app.
 
 | ID | Qué falta |
 |----|-----------|
-| NOT-02 | Dominio de campaña con TDD |
+| NOT-02 | Dominio de campaña con TDD (estados, avance, throughput, padrón mock) ✅ |
 | NOT-03 | `POST /campanas` real + encolado |
 | NOT-04 | Worker RabbitMQ → Mailpit + DLQ |
 | NOT-05 | `GET /campanas/{id}` con métricas |
 | NOT-06 | Pact consumidor del padrón |
 | NOT-07 | Cliente padrón con circuit breaker |
+
+### Dominio (NOT-02)
+
+- `CriteriosSegmentacion` + `Campana` con máquina de estados
+- `avance` ∈ [0, 1] y `mensajes_por_segundo`
+- `PlanificarCampana` consulta el puerto `ClientePadron` (mockeable en tests)
 
 ## Calidad
 
