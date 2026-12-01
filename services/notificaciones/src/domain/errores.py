@@ -6,7 +6,7 @@ class ErrorDominio(Exception):
 
 
 class NoImplementado(ErrorDominio):
-    """Capacidad pendiente de una tarea posterior (NOT-02…NOT-04)."""
+    """Capacidad pendiente de una tarea posterior (NOT-03…NOT-04)."""
 
 
 class CampanaNoEncontrada(ErrorDominio):
@@ -15,3 +15,7 @@ class CampanaNoEncontrada(ErrorDominio):
 
 class CampanaInvalida(ErrorDominio):
     """Los datos de la campaña no cumplen las reglas del dominio."""
+
+
+class TransicionInvalida(ErrorDominio):
+    """La transición de estado de la campaña no está permitida."""
