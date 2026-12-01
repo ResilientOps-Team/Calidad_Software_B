@@ -18,11 +18,17 @@ if(MOTOR_SANITIZERS)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
+# Avisos comunes para todos los targets propios; no se propaga a dependencias
+# descargadas (GoogleTest) porque cada target decide enlazarla.
+add_library(motor_avisos INTERFACE)
+target_compile_options(motor_avisos INTERFACE -Wall -Wextra -Wpedantic)
+
 add_library(motor_dominio
   src/domain/servicio_info.cpp
 )
 target_include_directories(motor_dominio PUBLIC src)
-target_compile_options(motor_dominio PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_definitions(motor_dominio PRIVATE MOTOR_VERSION="${PROJECT_VERSION}")
+target_link_libraries(motor_dominio PRIVATE motor_avisos)
 
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()

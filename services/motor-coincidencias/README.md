@@ -31,17 +31,17 @@ motor-coincidencias/
 ## Compilar y correr las pruebas
 
 ```
-aaron@aarons-computer:~/Calidad_Software_B/services/motor-coincidencias$ cmake -B build
-aaron@aarons-computer:~/Calidad_Software_B/services/motor-coincidencias$ cmake --build build
-aaron@aarons-computer:~/Calidad_Software_B/services/motor-coincidencias$ ctest --test-dir build --output-on-failure
+cmake -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
 ## Compilar con sanitizers (ASan + UBSan)
 
 ```
-aaron@aarons-computer:~/Calidad_Software_B/services/motor-coincidencias$ cmake -B build-san -DMOTOR_SANITIZERS=ON
-aaron@aarons-computer:~/Calidad_Software_B/services/motor-coincidencias$ cmake --build build-san
-aaron@aarons-computer:~/Calidad_Software_B/services/motor-coincidencias$ ctest --test-dir build-san --output-on-failure
+cmake -B build-san -DMOTOR_SANITIZERS=ON
+cmake --build build-san
+ctest --test-dir build-san --output-on-failure
 ```
 
 Con `-fno-sanitize-recover=undefined`, cualquier comportamiento indefinido
@@ -62,5 +62,5 @@ Umbrales comprometidos para este servicio (MOT-01):
 ## Tareas
 
 El backlog completo del servicio (MOT-01 a MOT-20) está en
-`docs/proyecto/05-tareas/g3-motor-coincidencias.md` (rama `adicional`) y en los
-issues del repositorio.
+`docs/proyecto/05-tareas/g3-motor-coincidencias.md` y en los issues del
+repositorio.
