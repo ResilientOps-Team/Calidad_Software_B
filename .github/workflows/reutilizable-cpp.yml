@@ -1,0 +1,126 @@
+name: Reutilizable · C++ (CMake)
+
+# Build y pruebas con GCC y Clang, umbral de cobertura (gcovr) y, opcionalmente,
+# un job con sanitizers. Uso y parámetros: chassis/build-logic/ci/README.md
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Carpeta del servicio (la que contiene CMakeLists.txt)
+        required: true
+        type: string
+      coverage-min:
+        description: Cobertura mínima de líneas en % (0 desactiva el umbral)
+        type: number
+        default: 70
+      coverage-filter:
+        description: Expresión regular de gcovr con las fuentes que cuentan para la cobertura
+        type: string
+        default: "src/"
+      cmake-args:
+        description: Argumentos extra para la configuración de CMake
+        type: string
+        default: ""
+      sanitizers-option:
+        description: Opción de CMake que activa ASan/UBSan (p. ej. MOTOR_SANITIZERS); vacío = sin job
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build y pruebas (${{ matrix.compilador }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compilador: gcc
+            cc: gcc
+            cxx: g++
+          - compilador: clang
+            cc: clang
+            cxx: clang++
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      CMAKE_ARGS_EXTRA: ${{ inputs.cmake-args }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar
+        run: |
+          # shellcheck disable=SC2086
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug $CMAKE_ARGS_EXTRA
+      - name: Compilar
+        run: cmake --build build --parallel
+      - name: Pruebas
+        run: ctest --test-dir build --output-on-failure
+
+  cobertura:
+    name: Cobertura (gcovr)
+    if: ${{ inputs.coverage-min > 0 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      CMAKE_ARGS_EXTRA: ${{ inputs.cmake-args }}
+      COVERAGE_MIN: ${{ inputs.coverage-min }}
+      COVERAGE_FILTER: ${{ inputs.coverage-filter }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar gcovr
+        run: pipx install gcovr
+      - name: Compilar con instrumentación
+        run: |
+          # shellcheck disable=SC2086
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS=--coverage -DCMAKE_EXE_LINKER_FLAGS=--coverage $CMAKE_ARGS_EXTRA
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+      - name: Umbral de cobertura
+        run: |
+          gcovr --root . --filter "$COVERAGE_FILTER" --exclude-throw-branches \
+            --print-summary --xml-pretty --output coverage.xml \
+            --fail-under-line "$COVERAGE_MIN" build | tee cobertura.txt
+          {
+            echo "### Cobertura C++ (mínimo ${COVERAGE_MIN} %)"
+            echo '```'
+            cat cobertura.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: cobertura-cpp
+          path: ${{ inputs.working-directory }}/coverage.xml
+          if-no-files-found: ignore
+
+  sanitizers:
+    name: Sanitizers (ASan + UBSan)
+    if: ${{ inputs.sanitizers-option != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    env:
+      SANITIZERS_OPTION: ${{ inputs.sanitizers-option }}
+      CMAKE_ARGS_EXTRA: ${{ inputs.cmake-args }}
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar y probar con sanitizers
+        run: |
+          # shellcheck disable=SC2086
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug "-D${SANITIZERS_OPTION}=ON" $CMAKE_ARGS_EXTRA
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
