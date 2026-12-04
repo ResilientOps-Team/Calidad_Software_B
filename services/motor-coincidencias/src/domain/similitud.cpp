@@ -2,15 +2,53 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <vector>
 
 namespace motor::dominio {
 namespace {
 
+// Decodifica UTF-8 a code points para que una letra multibyte (Ñ) pese como
+// una sola letra en la comparacion. Un byte invalido o una secuencia
+// truncada se emiten tal cual como code point propio: la funcion es total y
+// la validacion estricta de entrada es responsabilidad de la capa API.
+std::u32string decodificar_utf8(std::string_view texto) {
+  std::u32string resultado;
+  resultado.reserve(texto.size());
+  for (std::size_t i = 0; i < texto.size();) {
+    const auto lider = static_cast<unsigned char>(texto[i]);
+    const std::size_t continuaciones =
+        lider >= 0xF0 ? 3 : lider >= 0xE0 ? 2 : lider >= 0xC0 ? 1 : 0;
+    if (continuaciones == 0 || i + continuaciones >= texto.size()) {
+      resultado.push_back(lider);
+      ++i;
+      continue;
+    }
+    char32_t punto = lider & (0x3F >> continuaciones);
+    bool valida = true;
+    for (std::size_t k = 1; k <= continuaciones; ++k) {
+      const auto byte = static_cast<unsigned char>(texto[i + k]);
+      if ((byte & 0xC0) != 0x80) {
+        valida = false;
+        break;
+      }
+      punto = (punto << 6) | (byte & 0x3F);
+    }
+    if (!valida) {
+      resultado.push_back(lider);
+      ++i;
+      continue;
+    }
+    resultado.push_back(punto);
+    i += continuaciones + 1;
+  }
+  return resultado;
+}
+
 // Jaro clasico: coincidencias dentro de una ventana de max(|a|,|b|)/2 - 1
 // posiciones y transposiciones contadas a pares.
-double jaro(std::string_view a, std::string_view b) {
+double jaro(std::u32string_view a, std::u32string_view b) {
   const std::size_t mayor = std::max(a.size(), b.size());
   const std::size_t ventana = mayor / 2 > 0 ? mayor / 2 - 1 : 0;
 
@@ -65,13 +103,15 @@ double jaro_winkler(std::string_view a, std::string_view b) {
     return 0.0;
   }
 
-  const double base = jaro(a, b);
+  const std::u32string puntos_a = decodificar_utf8(a);
+  const std::u32string puntos_b = decodificar_utf8(b);
+  const double base = jaro(puntos_a, puntos_b);
 
   constexpr double kPesoPrefijo = 0.1;
   constexpr std::size_t kMaxPrefijo = 4;
   std::size_t prefijo = 0;
-  while (prefijo < kMaxPrefijo && prefijo < a.size() && prefijo < b.size() &&
-         a[prefijo] == b[prefijo]) {
+  while (prefijo < kMaxPrefijo && prefijo < puntos_a.size() &&
+         prefijo < puntos_b.size() && puntos_a[prefijo] == puntos_b[prefijo]) {
     ++prefijo;
   }
 
