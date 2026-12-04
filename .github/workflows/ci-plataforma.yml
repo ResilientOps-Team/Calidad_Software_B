@@ -1,0 +1,47 @@
+name: CI · Plataforma (autoprueba de workflows reutilizables)
+
+# Comprueba los workflows reutilizables cada vez que cambian: C++ contra el motor real y
+# Java, Python y Flutter contra los proyectos mínimos de chassis/build-logic/ci/ejemplos/.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/reutilizable-*.yml
+      - .github/workflows/ci-plataforma.yml
+      - chassis/build-logic/ci/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/reutilizable-*.yml
+      - .github/workflows/ci-plataforma.yml
+      - chassis/build-logic/ci/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    uses: ./.github/workflows/reutilizable-java.yml
+    with:
+      working-directory: chassis/build-logic/ci/ejemplos/java
+      coverage-min: 80
+
+  cpp:
+    uses: ./.github/workflows/reutilizable-cpp.yml
+    with:
+      working-directory: services/motor-coincidencias
+      coverage-min: 70
+      sanitizers-option: MOTOR_SANITIZERS
+
+  python:
+    uses: ./.github/workflows/reutilizable-python.yml
+    with:
+      working-directory: chassis/build-logic/ci/ejemplos/python
+      coverage-min: 80
+
+  flutter:
+    uses: ./.github/workflows/reutilizable-flutter.yml
+    with:
+      working-directory: chassis/build-logic/ci/ejemplos/flutter
+      coverage-min: 80
