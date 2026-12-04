@@ -25,6 +25,8 @@ target_compile_options(motor_avisos INTERFACE -Wall -Wextra -Wpedantic)
 
 add_library(motor_dominio
   src/domain/servicio_info.cpp
+  src/domain/normalizador.cpp
+  src/domain/similitud.cpp
 )
 target_include_directories(motor_dominio PUBLIC src)
 target_compile_definitions(motor_dominio PRIVATE MOTOR_VERSION="${PROJECT_VERSION}")
