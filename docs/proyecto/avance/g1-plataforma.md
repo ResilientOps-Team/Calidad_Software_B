@@ -14,7 +14,8 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 | En revisión (PR #127) | PLT-02, PLT-03, PLT-04, PLT-05, PLT-06 | #13, #14, #15, #16, #17 |
 | Configurada, falta cerrar el issue | PLT-01 | #12 |
 | En curso (rama `ci/plataforma-release-please`) | PLT-21 | #32 |
-| Listo para tomar | PLT-07, PLT-08, PLT-09 | #18, #19, #20 |
+| En revisión (rama `chore/plataforma-estructura-servicios`) | PLT-07 | #18 |
+| Listo para tomar | PLT-08, PLT-09 | #19, #20 |
 | Backlog | PLT-10 … PLT-30 | #21 … #41 |
 
 ## 1. Archivos agregados al repositorio
@@ -167,3 +168,4 @@ lista de obligatorios.
 | 2026-11-30 | Equipos `g1` … `g5` creados con acceso de escritura al repositorio y al tablero |
 | 2026-11-30 | PR #127 abierto; `main` protegida (PR, 1 aprobación, CODEOWNER, commitlint) |
 | 2026-11-30 | PLT-21: release-please por servicio en la rama `ci/plataforma-release-please` |
+| 2026-12-04 | PLT-07: `service-a` → `padron-ciudadano`, esqueleto de `app-tablero` y carpetas de la estructura objetivo en la rama `chore/plataforma-estructura-servicios` |

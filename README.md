@@ -26,18 +26,34 @@ concerns*), de modo que cada servicio se centra solo en su lógica de negocio.
 │   │   ├── database/              # Pools de conexión, acceso a BD
 │   │   ├── messaging/             # Integración con brokers de mensajería
 │   │   └── http/                  # Procesamiento de peticiones HTTP
-│   └── tests/
+│   ├── libs/                      # Implementación del estándar por stack
+│   │   ├── java/                  # G2
+│   │   ├── cpp/                   # G3
+│   │   ├── python/                # G4
+│   │   └── dart/                  # G5
+│   └── tests/                     # Prueba de conformidad contra cada servicio
 ├── service-template/              # Plantilla para crear nuevos servicios usando el chassis
 │   ├── src/{api,application,domain}
 │   ├── config/
 │   └── tests/
 ├── services/                      # Microservicios concretos (dependen del chassis)
-│   └── service-a/
-│       ├── src/{api,application,domain}
-│       ├── config/
-│       └── tests/
+│   ├── padron-ciudadano/          # G2 · Java / Spring Boot
+│   ├── motor-coincidencias/       # G3 · C++
+│   ├── eventos-trazabilidad/      # G4 · Python / FastAPI
+│   ├── notificaciones/            # G4 · Python / FastAPI
+│   └── app-tablero/               # G5 · Flutter web
+│       └── (cada uno con src/{api,application,domain}, api/, config/, tests/, README.md)
+├── e2e/                           # Escenarios BDD end-to-end entre servicios
+├── deploy/                        # Despliegue de todo el sistema
+│   ├── database/                  # Cluster de 3 nodos + HAProxy
+│   └── observability/             # Prometheus, Grafana, reglas de SLO
+├── data/
+│   ├── generador/                 # Script de datos sintéticos
+│   └── ubigeo/                    # Catálogo INEI (público)
 └── docs/                          # Documentación del proyecto
+    ├── adr/                         # Decisiones de arquitectura
     ├── criterios-calidad-costos/    # Criterios de calidad, defectos, costos e indicadores
+    ├── postmortems/                 # Postmortems sin culpa
     └── proyecto/                    # Tema, arquitectura, equipos, plan y tareas del proyecto final
 ```
 

@@ -13,7 +13,6 @@
 
 # Servicios
 /services/padron-ciudadano/         @ResilientOps-Team/g2-padron
-/services/service-a/                @ResilientOps-Team/g2-padron
 /services/motor-coincidencias/      @ResilientOps-Team/g3-motor
 /services/eventos-trazabilidad/     @ResilientOps-Team/g4-eventos
 /services/notificaciones/           @ResilientOps-Team/g4-eventos
