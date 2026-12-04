@@ -43,6 +43,16 @@ TEST(JaroWinkler, EsSimetrica) {
                    jaro_winkler("GONZALEZ", "GONZALES"));
 }
 
+TEST(JaroWinkler, LaEnieCuentaComoUnaSolaLetra) {
+  // La Ñ ocupa 2 bytes en UTF-8; debe pesar igual que cualquier otra letra
+  // sustituida. Valores verificados contra rapidfuzz y jellyfish.
+  EXPECT_NEAR(jaro_winkler("NUÑEZ", "NUNEZ"), jaro_winkler("NUMEZ", "NUNEZ"),
+              kTolerancia);
+  EXPECT_NEAR(jaro_winkler("IBAÑEZ", "IBANEZ"), jaro_winkler("IBAMEZ", "IBANEZ"),
+              kTolerancia);
+  EXPECT_NEAR(jaro_winkler("IBAÑEZ", "IBANEZ"), 0.922222, kTolerancia);
+}
+
 TEST(JaroWinkler, PrefijoComunSubeElPuntaje) {
   // Mismo numero de diferencias, pero PEREZ/PERES comparten prefijo y
   // ZEREP/SEREP no comparten el primer caracter.
