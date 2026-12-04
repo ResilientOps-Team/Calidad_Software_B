@@ -1,0 +1,32 @@
+# Estándar de métricas
+
+Todo servicio expone `GET /metrics` en formato de texto de Prometheus, sin autenticación.
+Prometheus lo consulta periódicamente y con eso se arman los tableros y los SLOs.
+
+## Métricas mínimas
+
+| Métrica | Tipo | Qué mide |
+|---------|------|----------|
+| `http_requests_total` | contador | Peticiones HTTP atendidas |
+| `http_request_duration_seconds` | histograma | Duración de cada petición, en segundos |
+
+Ambas llevan tres etiquetas:
+
+- `service`: nombre del servicio, igual al de su carpeta en `services/`.
+- `route`: plantilla de la ruta (`/api/v1/ciudadanos/{id}`), no la URL con el id real.
+  Una serie por cada id haría crecer la cardinalidad sin control.
+- `status`: código HTTP de la respuesta.
+
+## Ejemplo
+
+```text
+http_requests_total{service="padron-ciudadano",route="/api/v1/ciudadanos/{id}",status="200"} 1027
+http_request_duration_seconds_bucket{service="padron-ciudadano",route="/api/v1/ciudadanos/{id}",status="200",le="0.1"} 980
+```
+
+Las etiquetas no deben contener datos personales.
+
+## Verificación
+
+La prueba de conformidad (`chassis/tests/`, PLT-11) consulta `/metrics` y falla si falta
+alguna de las dos métricas o alguna etiqueta.
