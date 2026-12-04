@@ -1,6 +1,6 @@
 {
   "services/padron-ciudadano": "0.0.0",
-  "services/motor-coincidencias": "0.0.0",
+  "services/motor-coincidencias": "1.0.0",
   "services/eventos-trazabilidad": "0.0.0",
   "services/notificaciones": "0.0.0",
   "services/app-tablero": "0.0.0"
