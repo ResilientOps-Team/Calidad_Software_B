@@ -1,0 +1,23 @@
+# Dueños del código por área (docs/proyecto/03-organizacion-de-equipos.md).
+# La última regla que coincide es la que aplica.
+# Requiere crear los equipos en la organización ResilientOps-Team con permiso de escritura.
+
+# Por defecto: G1 Plataforma
+*                                   @ResilientOps-Team/g1-plataforma
+
+# Librerías del chasis por stack
+/chassis/libs/java/                 @ResilientOps-Team/g2-padron
+/chassis/libs/cpp/                  @ResilientOps-Team/g3-motor
+/chassis/libs/python/               @ResilientOps-Team/g4-eventos
+/chassis/libs/dart/                 @ResilientOps-Team/g5-tablero
+
+# Servicios
+/services/padron-ciudadano/         @ResilientOps-Team/g2-padron
+/services/motor-coincidencias/      @ResilientOps-Team/g3-motor
+/services/eventos-trazabilidad/     @ResilientOps-Team/g4-eventos
+/services/notificaciones/           @ResilientOps-Team/g4-eventos
+/services/app-tablero/              @ResilientOps-Team/g5-tablero
+/data/                              @ResilientOps-Team/g4-eventos
+
+# Los estándares del chasis los aprueba plataforma junto con los grupos de stack
+/chassis/cross-cutting/             @ResilientOps-Team/g1-plataforma @ResilientOps-Team/g2-padron @ResilientOps-Team/g3-motor @ResilientOps-Team/g4-eventos @ResilientOps-Team/g5-tablero

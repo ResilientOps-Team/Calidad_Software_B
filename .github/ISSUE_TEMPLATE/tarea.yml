@@ -1,0 +1,49 @@
+name: Tarea
+description: Tarea del backlog (docs/proyecto/05-tareas)
+title: "[ID] "
+labels: ["tipo:tarea"]
+body:
+  - type: input
+    id: id
+    attributes:
+      label: ID de la tarea
+      description: "Identificador del backlog, p. ej. PLT-05, PAD-09, MOT-04"
+    validations:
+      required: true
+  - type: dropdown
+    id: grupo
+    attributes:
+      label: Grupo
+      options:
+        - G1 · Plataforma y DevOps
+        - G2 · Padrón Único (Java)
+        - G3 · Motor de Coincidencias (C++)
+        - G4 · Eventos y Notificaciones (Python)
+        - G5 · Tablero de Control (Flutter)
+    validations:
+      required: true
+  - type: dropdown
+    id: modulo
+    attributes:
+      label: Módulo del curso
+      options: ["M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8"]
+    validations:
+      required: true
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: Descripción
+    validations:
+      required: true
+  - type: textarea
+    id: aceptacion
+    attributes:
+      label: Criterio de aceptación
+      description: Cómo sabremos que está terminada
+    validations:
+      required: true
+  - type: input
+    id: depende
+    attributes:
+      label: Depende de
+      description: "IDs o issues (#NN) que deben estar listos antes"

@@ -14,6 +14,7 @@ flowchart TD
 | 2 | [Registro y clasificación de defectos](02-registro-y-clasificacion-de-defectos.md) |
 | 3 | [Costos de calidad](03-costos-de-calidad.md) |
 | 4 | [Indicadores de calidad](04-indicadores-de-calidad.md) |
+| 5 | [Deuda técnica](05-deuda-tecnica.md) |
 
 Requisitos de calidad por servicio:
 

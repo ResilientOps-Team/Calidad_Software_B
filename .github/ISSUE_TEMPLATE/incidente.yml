@@ -1,0 +1,30 @@
+name: Incidente
+description: Registrar un incidente para su postmortem sin culpa
+title: "[INCIDENTE] "
+labels: ["tipo:incidente"]
+body:
+  - type: input
+    id: inicio
+    attributes:
+      label: Inicio y fin (fecha y hora)
+    validations:
+      required: true
+  - type: textarea
+    id: impacto
+    attributes:
+      label: Impacto
+      description: Qué servicios y usuarios se vieron afectados, y qué SLO se incumplió
+    validations:
+      required: true
+  - type: textarea
+    id: linea_tiempo
+    attributes:
+      label: Línea de tiempo
+      description: Detección, mitigación y resolución
+    validations:
+      required: true
+  - type: textarea
+    id: evidencia
+    attributes:
+      label: Evidencia
+      description: Enlaces a logs (trace_id), paneles de Grafana, ejecuciones de CI

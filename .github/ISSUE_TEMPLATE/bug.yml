@@ -1,0 +1,54 @@
+name: Defecto
+description: Registrar un defecto (ver docs/criterios-calidad-costos/02-registro-y-clasificacion-de-defectos.md)
+title: "[BUG] "
+labels: ["tipo:bug"]
+body:
+  - type: input
+    id: componente
+    attributes:
+      label: Componente
+      description: "chasis, padron, motor, eventos, notificaciones, tablero, deploy..."
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducir
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Resultado esperado vs. obtenido
+    validations:
+      required: true
+  - type: dropdown
+    id: severidad
+    attributes:
+      label: Severidad
+      options:
+        - Crítica (seguridad, pérdida de datos, caída total)
+        - Alta (función principal no funciona)
+        - Media (falla parcial con alternativa)
+        - Baja (cosmético)
+    validations:
+      required: true
+  - type: dropdown
+    id: etapa_origen
+    attributes:
+      label: Etapa de origen
+      options: ["E1 Requisitos", "E2 Diseño", "E3 Codificación", "E4 Pruebas unitarias", "E5 Integración / CI", "E6 Despliegue", "E7 Producción"]
+    validations:
+      required: true
+  - type: dropdown
+    id: etapa_deteccion
+    attributes:
+      label: Etapa de detección
+      options: ["E1 Requisitos", "E2 Diseño", "E3 Codificación", "E4 Pruebas unitarias", "E5 Integración / CI", "E6 Despliegue", "E7 Producción"]
+    validations:
+      required: true
+  - type: input
+    id: requisito
+    attributes:
+      label: Requisito afectado
+      description: "p. ej. RNF-FIA-01"

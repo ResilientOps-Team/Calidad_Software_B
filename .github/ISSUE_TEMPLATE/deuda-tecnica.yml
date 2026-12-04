@@ -1,0 +1,48 @@
+name: Deuda técnica
+description: Registrar deuda técnica (ver docs/criterios-calidad-costos/05-deuda-tecnica.md)
+title: "[DEUDA] "
+labels: ["tipo:deuda"]
+body:
+  - type: input
+    id: componente
+    attributes:
+      label: Componente
+    validations:
+      required: true
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: Qué deuda es y dónde está
+    validations:
+      required: true
+  - type: dropdown
+    id: origen
+    attributes:
+      label: Origen
+      options:
+        - Deliberada y prudente (decidimos asumirla por plazo)
+        - Deliberada e imprudente (no hubo tiempo para hacerlo bien)
+        - Accidental y prudente (ahora sabemos cómo debió hacerse)
+        - Accidental e imprudente (desconocimiento)
+    validations:
+      required: true
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo
+      options: ["Código", "Pruebas", "Arquitectura", "Infraestructura / CI", "Documentación", "Dependencias"]
+    validations:
+      required: true
+  - type: dropdown
+    id: impacto
+    attributes:
+      label: Impacto (1–5)
+      options: ["1", "2", "3", "4", "5"]
+    validations:
+      required: true
+  - type: input
+    id: esfuerzo
+    attributes:
+      label: Esfuerzo estimado de remediación (horas)
+    validations:
+      required: true

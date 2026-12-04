@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.22)
+
+project(motor_coincidencias
+  VERSION 0.1.0
+  DESCRIPTION "Motor de coincidencias: normalizacion y similitud de nombres"
+  LANGUAGES CXX
+)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# MOT-16: los jobs de CI compilan con MOTOR_SANITIZERS=ON; el binario de
+# produccion se compila sin la opcion.
+option(MOTOR_SANITIZERS "Compila con AddressSanitizer y UndefinedBehaviorSanitizer" OFF)
+if(MOTOR_SANITIZERS)
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -g -O1)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+# Avisos comunes para todos los targets propios; no se propaga a dependencias
+# descargadas (GoogleTest) porque cada target decide enlazarla.
+add_library(motor_avisos INTERFACE)
+target_compile_options(motor_avisos INTERFACE -Wall -Wextra -Wpedantic)
+
+add_library(motor_dominio
+  src/domain/servicio_info.cpp
+  src/domain/normalizador.cpp
+  src/domain/similitud.cpp
+)
+target_include_directories(motor_dominio PUBLIC src)
+target_compile_definitions(motor_dominio PRIVATE MOTOR_VERSION="${PROJECT_VERSION}")
+target_link_libraries(motor_dominio PRIVATE motor_avisos)
+
+if(PROJECT_IS_TOP_LEVEL)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
