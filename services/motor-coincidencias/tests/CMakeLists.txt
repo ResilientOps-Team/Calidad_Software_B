@@ -17,6 +17,7 @@ FetchContent_MakeAvailable(googletest)
 add_executable(motor_tests
   test_servicio_info.cpp
   test_normalizador.cpp
+  test_similitud.cpp
 )
 target_link_libraries(motor_tests PRIVATE motor_dominio motor_avisos GTest::gtest_main)
 
