@@ -13,6 +13,7 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 |--------|--------|--------|
 | En revisión (PR #127) | PLT-02, PLT-03, PLT-04, PLT-05, PLT-06 | #13, #14, #15, #16, #17 |
 | Configurada, falta cerrar el issue | PLT-01 | #12 |
+| En curso (rama `ci/plataforma-release-please`) | PLT-21 | #32 |
 | Listo para tomar | PLT-07, PLT-08, PLT-09 | #18, #19, #20 |
 | Backlog | PLT-10 … PLT-30 | #21 … #41 |
 
@@ -28,6 +29,29 @@ Rama `chore/plataforma-gobierno-repositorio`, un commit por cambio lógico, en r
 | PLT-04 | `docs(plataforma): agrega guía de contribución con GitHub Flow y Conventional Commits` | `CONTRIBUTING.md`: GitHub Flow, nombres de ramas, Conventional Commits y ámbitos |
 | PLT-05 | `chore(plataforma): agrega CODEOWNERS por grupo y componente` | `.github/CODEOWNERS`: cada carpeta asignada a su equipo; los estándares del chasis los aprueban G1 y los grupos de stack |
 | PLT-06 | `ci(plataforma): valida Conventional Commits en los pull requests` | `.github/workflows/commits.yml` + `commitlint.config.mjs`: el check **Validar mensajes de commit** falla con mensajes como `arreglo cosas` |
+
+### 1.1 PLT-21 · release-please (rama `ci/plataforma-release-please`)
+
+Rama apilada sobre `chore/plataforma-gobierno-repositorio`: necesita el workflow de commitlint
+para que su PR tenga el check obligatorio. Se rebasa sobre `main` cuando entre el PR #127.
+
+| Archivo | Qué hace |
+|---------|----------|
+| `release-please-config.json` | Modo monorepo: los 5 servicios con su `release-type` (maven, simple, python, python, dart), tags `<servicio>-vX.Y.Z`, CHANGELOG con secciones en español y un único PR de release |
+| `.release-please-manifest.json` | Versión actual de cada servicio (arrancan en `0.0.0`; el primer `feat` publica `0.1.0`) |
+| `.github/workflows/release-please.yml` | Se ejecuta en cada push a `main` (y a mano con *workflow_dispatch*) |
+| `CONTRIBUTING.md` § 7 | Cómo se calcula la versión y cómo se publica un release |
+
+Decisiones:
+
+- `bootstrap-sha` apunta al `main` actual para no recorrer el historial anterior al proyecto.
+- `bump-minor-pre-major`: antes de `1.0.0` un cambio incompatible sube el *minor*, no el *major*.
+- `skip-snapshot` en el padrón (Java) para evitar los PR de versiones `-SNAPSHOT`.
+- La configuración se validó contra el JSON Schema oficial de release-please (0 errores).
+
+**Pendiente para que funcione en `main`:** crear el secreto `RELEASE_PLEASE_TOKEN` (ver
+sección 3). Sin él, el workflow usa `GITHUB_TOKEN`, que en esta organización no puede crear PRs
+y cuyos PRs no disparan el check obligatorio de commitlint.
 
 ## 2. Configuración en GitHub
 
@@ -124,6 +148,9 @@ lista de obligatorios.
 - [ ] Agregar a los integrantes de cada grupo a su equipo de GitHub (cierra PLT-05).
 - [x] Proteger `main` (PLT-01, #12).
 - [ ] Revisión y merge del PR de `chore/plataforma-gobierno-repositorio` (cierra #13 … #17).
+- [ ] PLT-21: abrir el PR de `ci/plataforma-release-please` cuando entre el #127 y crear el
+      secreto `RELEASE_PLEASE_TOKEN` (token *fine-grained* con permisos *Contents* y
+      *Pull requests* de lectura/escritura sobre este repositorio, o una GitHub App).
 - [ ] PLT-07: renombrar `service-a` → `padron-ciudadano` y crear las carpetas de los 5
       componentes (#18). Desbloquea los esqueletos de G2, G4 y G5.
 - [ ] PLT-08: `ESTANDAR.md` de cada aspecto del chasis (#19).
@@ -139,3 +166,4 @@ lista de obligatorios.
 | 2026-11-30 | Tablero Kanban, campos, etiquetas, milestones y 115 issues del backlog |
 | 2026-11-30 | Equipos `g1` … `g5` creados con acceso de escritura al repositorio y al tablero |
 | 2026-11-30 | PR #127 abierto; `main` protegida (PR, 1 aprobación, CODEOWNER, commitlint) |
+| 2026-11-30 | PLT-21: release-please por servicio en la rama `ci/plataforma-release-please` |
