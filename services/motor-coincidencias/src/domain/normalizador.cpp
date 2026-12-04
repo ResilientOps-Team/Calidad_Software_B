@@ -1,5 +1,6 @@
 #include "domain/normalizador.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <string>
 #include <string_view>
@@ -52,19 +53,28 @@ std::vector<std::string> tokenizar_en_mayusculas(std::string_view nombre) {
   return tokens;
 }
 
+struct Particula {
+  std::string_view pegada;
+  std::string_view primera;
+  std::string_view segunda;
+};
+
+constexpr Particula kParticulas[] = {
+    {"DELA", "DE", "LA"},
+    {"DELAS", "DE", "LAS"},
+    {"DELOS", "DE", "LOS"},
+};
+
 std::vector<std::string> expandir_particulas(std::vector<std::string> tokens) {
   std::vector<std::string> resultado;
   resultado.reserve(tokens.size());
   for (auto& token : tokens) {
-    if (token == "DELA") {
-      resultado.emplace_back("DE");
-      resultado.emplace_back("LA");
-    } else if (token == "DELAS") {
-      resultado.emplace_back("DE");
-      resultado.emplace_back("LAS");
-    } else if (token == "DELOS") {
-      resultado.emplace_back("DE");
-      resultado.emplace_back("LOS");
+    const auto* particula =
+        std::find_if(std::begin(kParticulas), std::end(kParticulas),
+                     [&token](const Particula& p) { return token == p.pegada; });
+    if (particula != std::end(kParticulas)) {
+      resultado.emplace_back(particula->primera);
+      resultado.emplace_back(particula->segunda);
     } else {
       resultado.push_back(std::move(token));
     }

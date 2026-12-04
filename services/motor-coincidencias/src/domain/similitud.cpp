@@ -49,10 +49,10 @@ double jaro(std::string_view a, std::string_view b) {
   }
 
   const auto m = static_cast<double>(coincidencias);
+  const auto largo_a = static_cast<double>(a.size());
+  const auto largo_b = static_cast<double>(b.size());
   const double transposiciones = static_cast<double>(desordenadas) / 2.0;
-  return (m / static_cast<double>(a.size()) + m / static_cast<double>(b.size()) +
-          (m - transposiciones) / m) /
-         3.0;
+  return (m / largo_a + m / largo_b + (m - transposiciones) / m) / 3.0;
 }
 
 }  // namespace
