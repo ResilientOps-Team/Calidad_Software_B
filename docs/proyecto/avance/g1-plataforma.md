@@ -5,7 +5,7 @@ Bitácora de lo que G1 creó y configuró en el repositorio y en la organizació
 los demás grupos sepan qué ya está disponible. El backlog completo está en
 [05-tareas/g1-plataforma.md](../05-tareas/g1-plataforma.md).
 
-**Última actualización:** 2026-12-04
+**Última actualización:** 2026-12-05
 
 ## Resumen
 
@@ -169,6 +169,20 @@ Decisiones:
 - El CI de cada servicio lo crea su grupo (PAD-17, MOT-12, EVT-12, APP-13) con el ejemplo del
   README: cada llamada ocupa entre 15 y 16 líneas de YAML (criterio: < 20).
 
+### 2.8 Prueba de conformidad del chasis (PLT-11 ⭐)
+
+Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en su
+[README](../../../chassis/tests/README.md)):
+
+- `python -m conformidad http://servicio:puerto [--logs archivo|-]` devuelve 0 (conforme) o 1.
+- Verifica `/health`, `/ready`, `/metrics`, errores RFC 9457, `traceparent` generado y
+  reutilizado y, de forma opcional, el formato JSON de los logs, según los `ESTANDAR.md` de PLT-08.
+- Escrita con TDD: 4 ciclos `test` (rojo) → `feat` (verde) y un `refactor` final; 48 pruebas,
+  99 % de cobertura (mínimo exigido: 80 %).
+- Solo biblioteca estándar de Python; las pruebas levantan un servicio conforme y otro que no.
+- CI propia (`ci-conformidad.yml`) con el workflow reutilizable de Python.
+- Supuesto documentado: una ruta inexistente responde 404 con Problem Details.
+
 ## 3. Pendientes inmediatos de G1
 
 - [ ] Agregar integrantes a `g2-padron` (cierra PLT-05, #16).
@@ -191,4 +205,5 @@ Decisiones:
 | 2026-12-04 | PLT-07: `service-a` → `padron-ciudadano`, esqueleto de `app-tablero` y carpetas de la estructura objetivo en la rama `chore/plataforma-estructura-servicios` |
 | 2026-12-04 | Protección de `main`: la revisión del CODEOWNER deja de ser obligatoria (1 aprobación de cualquier miembro) |
 | 2026-12-04 | PLT-18: workflows reutilizables para Java, C++, Python y Flutter con autoprueba |
+| 2026-12-05 | PLT-11: prueba de conformidad del chasis con TDD (`python -m conformidad`) |
 | 2026-12-04 | PLT-13: `deploy/docker-compose.yml` con CockroachDB 3 nodos + HAProxy, RabbitMQ, Mailpit, Traefik y los 5 componentes por perfil, en la rama `feat/deploy-compose-sistema` |
