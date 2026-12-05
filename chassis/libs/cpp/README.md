@@ -156,6 +156,27 @@ Qué hace con cada petición:
 - `logger`, `metricas` y `disponibilidad` deben vivir más que el servidor.
 - cpp-httplib se compila sin TLS ni compresión: el motor es un servicio interno.
 
+## Servidor de ejemplo y prueba de conformidad
+
+[`ejemplo/servidor_ejemplo.cpp`](ejemplo/servidor_ejemplo.cpp) es un servidor mínimo con el chasis:
+lee `ATED_*`, escribe los logs JSON en la salida estándar y, al recibir SIGTERM, pone `/ready` en
+503 antes de parar. Es el blanco de la prueba de conformidad del chasis
+([`chassis/tests`](../../tests/)):
+
+```
+build/chasis_ejemplo > logs.jsonl &
+PYTHONPATH=../../tests/src python3.12 -m conformidad http://127.0.0.1:18090 --logs logs.jsonl
+```
+
+Escucha en el 18090 si no se fija `ATED_PORT`: ningún servicio de `deploy/docker-compose.yml` lo
+usa (el 8090 es el de `app-tablero`).
+
+`ctest` la corre sola ([`tests/conformidad.sh`](tests/conformidad.sh)): arranca el servidor, pasa
+la prueba con `--logs`, lo apaga con SIGTERM y revisa también los logs del apagado. Necesita
+Python 3.12 o más; si CMake no lo encuentra, la omite. Para indicarlo:
+`-DPython3_EXECUTABLE=/ruta/a/python3.12`. En `ctest` el puerto también es el 18090
+(`-DCHASIS_PUERTO_CONFORMIDAD=...`).
+
 ## Compilar y probar
 
 ```
