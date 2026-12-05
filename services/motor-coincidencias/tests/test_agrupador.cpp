@@ -114,6 +114,22 @@ TEST(Agrupar, LosGruposSonTransitivosSinParDirecto) {
   EXPECT_EQ(r.grupos, esperados);
 }
 
+TEST(Agrupar, UmbralInclusivoSobreElScorePublicado) {
+  // El contrato publica los scores con 4 decimales y el umbral es inclusivo
+  // sobre ese valor. MARIA/MRIA da 47/50 y QUISPE/QAISPE 9/10: el total es
+  // exactamente 23/25 = 0.92, pero el double crudo sale
+  // 0.91999999999999993 < 0.92 y el par quedaria fuera sin redondear.
+  const std::vector<RegistroPersona> lote{
+      {"A1", "Maria", "Quispe", std::nullopt, "1990-01-01"},
+      {"B1", "MRIA", "QAISPE", std::nullopt, "1990-01-01"},
+  };
+  const auto r = agrupar(lote, 0.92);
+  ASSERT_EQ(r.pares.size(), 1u);
+  EXPECT_EQ(r.pares[0].score, 0.92);
+  const std::vector<std::vector<std::string>> esperados{{"A1", "B1"}};
+  EXPECT_EQ(r.grupos, esperados);
+}
+
 TEST(Agrupar, LoteVacioODeUnoDevuelveVacio) {
   EXPECT_TRUE(agrupar({}, 0.92).pares.empty());
   const std::vector<RegistroPersona> uno{
