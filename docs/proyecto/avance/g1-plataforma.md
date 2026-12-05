@@ -11,10 +11,10 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 
 | Estado | Tareas | Issues |
 |--------|--------|--------|
-| Hecho | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-21 | #12 … #15, #17, #18, #32 |
-| En revisión | PLT-18 (workflows reutilizables) | #29 |
+| Hecho | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-18, PLT-21 | #12 … #15, #17, #18, #29, #32 |
+| En revisión | PLT-13 (`deploy/docker-compose.yml`, rama `feat/deploy-compose-sistema`) | #24 |
 | En curso | PLT-05 (faltan integrantes en `g2-padron`), PLT-08 (`ESTANDAR.md`) | #16, #19 |
-| Listo para tomar | PLT-09, PLT-13 | #20, #24 |
+| Listo para tomar | PLT-09, PLT-20 | #20, #31 |
 | Backlog | PLT-10 … PLT-30 (salvo las anteriores) | #21 … #41 |
 
 ## 1. Archivos agregados al repositorio
@@ -172,10 +172,10 @@ Decisiones:
 ## 3. Pendientes inmediatos de G1
 
 - [ ] Agregar integrantes a `g2-padron` (cierra PLT-05, #16).
-- [ ] PLT-18: revisión y merge de los workflows reutilizables (#29).
+- [x] PLT-18: revisión y merge de los workflows reutilizables (#29).
 - [ ] PLT-08: terminar los `ESTANDAR.md` del chasis (#19); desbloquea PLT-11.
 - [ ] PLT-09: ADR 0001–0007 (#20).
-- [ ] PLT-13: `deploy/docker-compose.yml` (#24); base del hito de la semana 6.
+- [ ] PLT-13: revisión y merge de `deploy/docker-compose.yml` (#24); base del hito de la semana 6.
 
 **Hito de la semana 2 cumplido:** esqueletos de los 5 componentes creados y `main` protegida.
 
@@ -191,3 +191,4 @@ Decisiones:
 | 2026-12-04 | PLT-07: `service-a` → `padron-ciudadano`, esqueleto de `app-tablero` y carpetas de la estructura objetivo en la rama `chore/plataforma-estructura-servicios` |
 | 2026-12-04 | Protección de `main`: la revisión del CODEOWNER deja de ser obligatoria (1 aprobación de cualquier miembro) |
 | 2026-12-04 | PLT-18: workflows reutilizables para Java, C++, Python y Flutter con autoprueba |
+| 2026-12-04 | PLT-13: `deploy/docker-compose.yml` con CockroachDB 3 nodos + HAProxy, RabbitMQ, Mailpit, Traefik y los 5 componentes por perfil, en la rama `feat/deploy-compose-sistema` |
