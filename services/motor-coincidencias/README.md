@@ -69,6 +69,29 @@ Con `-fno-sanitize-recover=undefined`, cualquier comportamiento indefinido
 aborta el proceso: un test que pasa bajo sanitizers es evidencia real, no
 suerte. Es el mismo modo que usará el job de CI (MOT-16).
 
+## CI
+
+El workflow [`ci-motor.yml`](../../.github/workflows/ci-motor.yml) se ejecuta en cada PR hacia
+`main`. Si el PR toca el motor o `chassis/libs/cpp`:
+
+- compila y prueba con GCC y Clang, mide la cobertura (mínimo 70 %) y corre los sanitizers,
+  con el workflow reutilizable de C++ de la plataforma;
+- compila y prueba con **CMake 3.22 y GCC 12**, las versiones mínimas declaradas;
+- si cambia `api/`, revisa el contrato con Spectral.
+
+El check obligatorio es **Motor · Resultado**: falla si algún job falla y pasa si los jobs no aplican al
+cambio.
+
+Para reproducir en local el job de versiones mínimas:
+
+```
+docker run --rm -v "$PWD":/src:ro ubuntu:22.04 bash -c '
+  apt-get update && apt-get install -y --no-install-recommends cmake g++-12 make ca-certificates &&
+  cp -r /src /w && cd /w && rm -rf build &&
+  CC=gcc-12 CXX=g++-12 cmake -S . -B build && cmake --build build --parallel &&
+  ctest --test-dir build --output-on-failure'
+```
+
 ## Calidad
 
 Umbrales comprometidos para este servicio (MOT-01):
