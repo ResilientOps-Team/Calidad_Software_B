@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <random>
+#include <utility>
 
 namespace ated::chasis {
 
@@ -26,6 +28,16 @@ bool todo_ceros(std::string_view texto) {
 }
 
 int valor_hex(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
+
+// 16 hex en minuscula, con ceros a la izquierda.
+std::string a_hex(std::uint64_t valor) {
+  constexpr char kDigitos[] = "0123456789abcdef";
+  std::string texto(16, '0');
+  for (auto pos = texto.rbegin(); pos != texto.rend(); ++pos, valor >>= 4) {
+    *pos = kDigitos[valor & 0xF];
+  }
+  return texto;
+}
 
 }  // namespace
 
@@ -63,15 +75,28 @@ std::optional<Traza> parsear_traceparent(std::string_view cabecera) {
                static_cast<std::uint8_t>(valor_hex(flags[0]) * 16 + valor_hex(flags[1]))};
 }
 
-// Stubs: los tests de generacion fallan por asercion.
 FuenteAleatoria fuente_aleatoria_del_sistema() {
-  return [] { return std::uint64_t{0}; };
+  return [] {
+    thread_local std::mt19937_64 generador{std::random_device{}()};
+    return generador();
+  };
 }
 
-std::string nuevo_trace_id(const FuenteAleatoria& /*azar*/) { return std::string(32, '0'); }
+std::string nuevo_trace_id(const FuenteAleatoria& azar) {
+  std::uint64_t alto = 0;
+  std::uint64_t bajo = 0;
+  while (alto == 0 && bajo == 0) {
+    alto = azar();
+    bajo = azar();
+  }
+  return a_hex(alto) + a_hex(bajo);
+}
 
-Traza traza_de_peticion(std::string_view /*traceparent*/, const FuenteAleatoria& /*azar*/) {
-  return Traza{};
+Traza traza_de_peticion(std::string_view traceparent, const FuenteAleatoria& azar) {
+  if (auto traza = parsear_traceparent(traceparent)) {
+    return *std::move(traza);
+  }
+  return Traza{nuevo_trace_id(azar), "", 0};
 }
 
 }  // namespace ated::chasis
