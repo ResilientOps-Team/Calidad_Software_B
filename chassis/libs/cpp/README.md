@@ -2,8 +2,8 @@
 
 Implementa los estándares de [`chassis/cross-cutting/`](../../cross-cutting/) para los servicios
 C++ (hoy, `motor-coincidencias`). Se construye por partes en MOT-05: **traza**, **errores RFC 9457**,
-**logs JSON** y **métricas Prometheus** (hechas) y, al final, `/health`, `/ready` y el adaptador para
-cpp-httplib. El núcleo no depende de HTTP y se prueba sin red.
+**logs JSON**, **métricas Prometheus**, **configuración** y **`/health` y `/ready`** (hechas) y, al
+final, el adaptador para cpp-httplib. El núcleo no depende de HTTP y se prueba sin red.
 
 ```cmake
 add_subdirectory(../../chassis/libs/cpp ${CMAKE_BINARY_DIR}/ated_chasis)
@@ -81,6 +81,44 @@ const auto cuerpo = metricas.exponer();  // Content-Type: kTipoContenidoMetricas
   cardinalidad sin control.
 - Se puede usar desde varios hilos: cada operación toma un mutex.
 - Prometheus 3 guarda `le="2"` como `le="2.0"`: úsalo así en PromQL.
+
+## Configuración
+
+Solo variables `ATED_*` ([estándar](../../cross-cutting/config/ESTANDAR.md)):
+
+```cpp
+// Valores por defecto del servicio; la versión sale de su project(VERSION) de CMake.
+const auto config = ated::chasis::leer_config(
+    "motor-coincidencias", std::string(motor::dominio::version_servicio()), 8082);
+// config.identidad (servicio, version, nodo) sirve para el Logger y para /health.
+```
+
+| Variable | Si falta o está vacía |
+|----------|-----------------------|
+| `ATED_SERVICE_NAME` | El nombre que pasa el servicio |
+| `ATED_NODO` | `local` |
+| `ATED_PORT` | El puerto que pasa el servicio |
+
+- `ATED_PORT` debe ser un entero de 1 a 65535 sin espacios ni signos; si no, `leer_config` lanza
+  `ErrorDeConfig` y el servicio no arranca.
+- Lee el entorno con `std::getenv`: llámala al arrancar, antes de crear hilos. En las pruebas se
+  le pasa un `LectorEntorno` falso.
+
+## Salud
+
+`/health` y `/ready` ([estándar](../../cross-cutting/health-check/ESTANDAR.md)), con el cuerpo
+`{"status","service","version","node"}` y `Content-Type: application/json`:
+
+```cpp
+ated::chasis::Disponibilidad disponibilidad;      // empieza "no lista": /ready da 503
+auto vivo = ated::chasis::salud(config.identidad);                           // 200, UP
+auto listo = ated::chasis::preparacion(config.identidad, disponibilidad);    // 503, DOWN
+disponibilidad.marcar_lista();      // al empezar a escuchar: /ready da 200, UP
+disponibilidad.marcar_no_lista();   // al recibir SIGTERM: otra vez 503, DOWN
+```
+
+- `/health` no consulta dependencias: debe responder en menos de 200 ms.
+- `Disponibilidad` es atómica: se puede marcar desde un hilo y consultar desde los del servidor.
 
 ## Compilar y probar
 
