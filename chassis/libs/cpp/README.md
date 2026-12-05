@@ -1,8 +1,8 @@
 # Librería del chasis en C++ (`ated_chasis`)
 
 Implementa los estándares de [`chassis/cross-cutting/`](../../cross-cutting/) para los servicios
-C++ (hoy, `motor-coincidencias`). Se construye por partes en MOT-05: **traza** y **errores RFC 9457**
-(hechas), logs JSON, métricas Prometheus y, al final, `/health`, `/ready` y el adaptador para
+C++ (hoy, `motor-coincidencias`). Se construye por partes en MOT-05: **traza**, **errores RFC 9457** y
+**logs JSON** (hechas), métricas Prometheus y, al final, `/health`, `/ready` y el adaptador para
 cpp-httplib. El núcleo no depende de HTTP y se prueba sin red.
 
 ```cmake
@@ -45,6 +45,24 @@ const auto cuerpo = ated::chasis::a_json(problema);
 - `errors` (puntero JSON y detalle) aparece solo si hay errores, con un máximo de 100.
 - Un texto con UTF-8 inválido no lanza excepción: se reemplaza por U+FFFD.
 
+## Logs
+
+Una línea JSON por evento con los 7 campos del
+[estándar](../../cross-cutting/logging/ESTANDAR.md):
+
+```cpp
+ated::chasis::Logger log({"motor-coincidencias", "0.1.0", "centro"}, std::cout);
+log.escribir(ated::chasis::Nivel::Info, traza.trace_id, "lote agrupado");  // de una petición
+log.escribir(ated::chasis::Nivel::Info, "servidor escuchando");            // sin petición
+```
+
+- `timestamp` en UTC con milisegundos (`2026-12-04T21:15:30.123Z`).
+- Un evento sin petición (arranque, apagado) lleva un `trace_id` nuevo: la prueba de
+  conformidad exige uno válido en todas las líneas.
+- Cada línea se escribe de una vez, protegida por un mutex y con `flush`: los hilos no mezclan
+  líneas. Los saltos de línea del mensaje se escapan y el UTF-8 inválido pasa a U+FFFD.
+- No pongas datos personales ni secretos en el mensaje.
+
 ## Compilar y probar
 
 ```
@@ -52,6 +70,11 @@ CC=gcc-12 CXX=g++-12 cmake -B build && cmake --build build && ctest --test-dir b
 ```
 
 - ASan y UBSan: `-DCHASIS_SANITIZERS=ON`, en otro directorio de build.
+- ThreadSanitizer: `-DCHASIS_TSAN=ON`, en otro directorio (no se combina con ASan). Con un kernel
+  con ASLR de 32 bits (`vm.mmap_rnd_bits=32`, p. ej. Ubuntu con kernel 6.8), el TSan de GCC 12 y
+  14 aborta con `unexpected memory mapping`: ejecuta
+  `setarch "$(uname -m)" -R ctest --test-dir build-tsan` (en Docker hace falta
+  `--security-opt seccomp=unconfined`).
 - Cobertura mínima: **80 %** de líneas (MOT-01). Se mide con gcovr, como en el motor.
 - Requisitos: CMake ≥ 3.22 y C++20 (GCC 12+ o Clang 15+). GoogleTest 1.14.0 y nlohmann/json
   3.12.0 se descargan en la primera configuración, fijados por SHA-256.
