@@ -2,12 +2,13 @@
 
 Implementa los estándares de [`chassis/cross-cutting/`](../../cross-cutting/) para los servicios
 C++ (hoy, `motor-coincidencias`). Se construye por partes en MOT-05: **traza**, **errores RFC 9457**,
-**logs JSON**, **métricas Prometheus**, **configuración** y **`/health` y `/ready`** (hechas) y, al
-final, el adaptador para cpp-httplib. El núcleo no depende de HTTP y se prueba sin red.
+**logs JSON**, **métricas Prometheus**, **configuración**, **`/health` y `/ready`** y el
+**adaptador para cpp-httplib**. El núcleo (`ated::chasis`) no depende de HTTP y se prueba sin red;
+el adaptador es un target aparte (`ated::chasis_httplib`).
 
 ```cmake
 add_subdirectory(../../chassis/libs/cpp ${CMAKE_BINARY_DIR}/ated_chasis)
-target_link_libraries(mi_servicio PRIVATE ated::chasis)
+target_link_libraries(mi_servicio PRIVATE ated::chasis_httplib)  # o ated::chasis, sin HTTP
 ```
 
 ## Traza
@@ -119,6 +120,41 @@ disponibilidad.marcar_no_lista();   // al recibir SIGTERM: otra vez 503, DOWN
 
 - `/health` no consulta dependencias: debe responder en menos de 200 ms.
 - `Disponibilidad` es atómica: se puede marcar desde un hilo y consultar desde los del servidor.
+
+## Adaptador para cpp-httplib
+
+`instalar()` pone el chasis en un `httplib::Server` (cpp-httplib v0.70.0) antes de `listen()`:
+
+```cpp
+ated::chasis::Logger logger(config.identidad, std::cout);
+ated::chasis::Metricas metricas(config.identidad.servicio);
+ated::chasis::Disponibilidad disponibilidad;
+httplib::Server servidor;
+ated::chasis::instalar(servidor, {config.identidad, logger, metricas, disponibilidad});
+
+servidor.Post("/api/v1/comparar", [](const httplib::Request& peticion, httplib::Response& respuesta) {
+  // ... si los datos no son válidos:
+  ated::chasis::responder_problema(respuesta, ated::chasis::Problema(
+      422, "Los datos no cumplen el contrato.", std::string(ated::chasis::trace_id_de(respuesta))));
+});
+```
+
+Qué hace con cada petición:
+
+| Momento | Qué hace |
+|---------|----------|
+| Al llegar | Lee `traceparent` (o crea una traza nueva) y anota la hora de inicio |
+| Ruta inexistente, cuerpo > 16 MiB, petición mal formada | 404, 413 o 400 como `application/problem+json` con `trace_id` |
+| Excepción en un handler | Descarta la respuesta a medias y responde 500 como problem+json. El log dice en qué ruta, **sin** el texto de la excepción (puede traer datos de la petición) |
+| Error que escribió el handler (p. ej. 422 con `responder_problema`) | Lo deja tal cual |
+| Antes de enviar la respuesta | Registra la métrica y escribe una línea de log: `GET /health 200 0.1 ms`, nivel INFO (2xx-3xx), WARN (4xx) o ERROR (5xx) |
+
+- `route` y el mensaje del log usan la **plantilla** de la ruta (`req.matched_route`), nunca la URL;
+  las rutas inexistentes van como `desconocida`.
+- `instalar()` ocupa los handlers de pre-routing, error, excepción y logger del servidor: no los
+  reemplaces después.
+- `logger`, `metricas` y `disponibilidad` deben vivir más que el servidor.
+- cpp-httplib se compila sin TLS ni compresión: el motor es un servicio interno.
 
 ## Compilar y probar
 
