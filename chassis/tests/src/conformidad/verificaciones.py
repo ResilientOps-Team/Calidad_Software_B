@@ -86,3 +86,66 @@ def verificar_metricas(respuesta: Respuesta) -> Resultado:
     if problemas:
         return Resultado("metricas", False, "; ".join(problemas))
     return Resultado("metricas", True, "contador y histograma con service, route y status")
+
+
+CAMPOS_PROBLEMA = ("type", "title", "detail", "trace_id")
+TIPO_PROBLEMA = "application/problem+json"
+
+
+def verificar_error(respuesta: Respuesta) -> Resultado:
+    problemas = []
+    if respuesta.estado != 404:
+        problemas.append(f"una ruta inexistente respondió {respuesta.estado}, se esperaba 404")
+    tipo = respuesta.cabecera("content-type").split(";")[0].strip().lower()
+    if tipo != TIPO_PROBLEMA:
+        problemas.append(f"Content-Type es '{tipo or 'vacío'}', se esperaba {TIPO_PROBLEMA}")
+    try:
+        cuerpo = json.loads(respuesta.cuerpo)
+    except json.JSONDecodeError:
+        cuerpo = None
+    if not isinstance(cuerpo, dict):
+        problemas.append("el cuerpo no es un objeto JSON")
+    else:
+        faltan = [c for c in CAMPOS_PROBLEMA if not isinstance(cuerpo.get(c), str)]
+        if faltan:
+            problemas.append("faltan campos: " + ", ".join(faltan))
+        if cuerpo.get("status") != respuesta.estado or isinstance(cuerpo.get("status"), bool):
+            problemas.append("status del cuerpo no es el código HTTP como número")
+    if problemas:
+        return Resultado("errores", False, "; ".join(problemas))
+    return Resultado("errores", True, "404 con Problem Details (RFC 9457) y trace_id")
+
+
+_TRACE_ID = re.compile(r"^[0-9a-f]{32}$")
+
+
+def _trace_id_de(respuesta: Respuesta) -> str:
+    """trace_id que devolvió el servicio: el del cuerpo del error o el de la cabecera."""
+    try:
+        cuerpo = json.loads(respuesta.cuerpo)
+    except json.JSONDecodeError:
+        cuerpo = None
+    if isinstance(cuerpo, dict) and isinstance(cuerpo.get("trace_id"), str):
+        return cuerpo["trace_id"]
+    partes = respuesta.cabecera("traceparent").split("-")
+    return partes[1] if len(partes) == 4 else ""
+
+
+def verificar_traceparent_reutilizado(respuesta: Respuesta, trace_id_enviado: str) -> Resultado:
+    aspecto = "traceparent (reutilizado)"
+    recibido = _trace_id_de(respuesta)
+    if recibido == trace_id_enviado:
+        return Resultado(aspecto, True, "respeta el trace-id que llega en traceparent")
+    return Resultado(
+        aspecto, False, f"se envió {trace_id_enviado} y respondió '{recibido or 'nada'}'"
+    )
+
+
+def verificar_traceparent_generado(respuesta: Respuesta) -> Resultado:
+    aspecto = "traceparent (generado)"
+    recibido = _trace_id_de(respuesta)
+    if not recibido:
+        return Resultado(aspecto, False, "sin traceparent de entrada no devolvió ningún trace_id")
+    if not _TRACE_ID.match(recibido) or recibido == "0" * 32:
+        return Resultado(aspecto, False, f"trace_id '{recibido}' no tiene el formato W3C")
+    return Resultado(aspecto, True, "genera un trace-id cuando no llega traceparent")
