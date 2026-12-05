@@ -89,7 +89,8 @@ double jaro(std::u32string_view a, std::u32string_view b) {
   const auto m = static_cast<double>(coincidencias);
   const auto largo_a = static_cast<double>(a.size());
   const auto largo_b = static_cast<double>(b.size());
-  const double transposiciones = static_cast<double>(desordenadas) / 2.0;
+  // strcmp95: la mitad truncada, no la mitad exacta (3 desajustes -> 1).
+  const auto transposiciones = static_cast<double>(desordenadas / 2);
   return (m / largo_a + m / largo_b + (m - transposiciones) / m) / 3.0;
 }
 
@@ -130,6 +131,13 @@ double jaro_winkler(std::string_view a, std::string_view b) {
   const std::u32string puntos_a = decodificar_utf8(a);
   const std::u32string puntos_b = decodificar_utf8(b);
   const double base = jaro(puntos_a, puntos_b);
+
+  // strcmp95: el bono de prefijo solo se aplica si el Jaro base supera 0.7
+  // (boost threshold de Winkler); igual que rapidfuzz y jellyfish.
+  constexpr double kUmbralDeBono = 0.7;
+  if (base <= kUmbralDeBono) {
+    return base;
+  }
 
   constexpr double kPesoPrefijo = 0.1;
   constexpr std::size_t kMaxPrefijo = 4;
