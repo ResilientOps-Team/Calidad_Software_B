@@ -63,6 +63,8 @@ no exista, el servicio queda detrás de un **perfil** para que `docker compose u
 
 El Dockerfile de cada servicio debe exponer su puerto, tener `HEALTHCHECK` contra `/health` y
 correr con usuario no root (estándar *Contenedores* de la sección 2.3).
+Parte de la plantilla de tu stack en
+[chassis/build-logic/docker/](../chassis/build-logic/docker/README.md), que ya cumple esas reglas.
 
 ## Base de datos
 
