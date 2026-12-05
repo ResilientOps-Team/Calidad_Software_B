@@ -19,6 +19,17 @@ x-nodo-cockroach: &nodo-cockroach
     retries: 30
     start_period: 10s
 
+# Valores comunes de los componentes (descubrimiento por nombre DNS, configuración ATED_*).
+x-componente: &componente
+  restart: unless-stopped
+  networks: [ated]
+
+x-depende-de-bd: &depende-de-bd
+  haproxy:
+    condition: service_healthy
+  db-init:
+    condition: service_completed_successfully
+
 services:
   # ---------------------------------------------------------------------------
   # Base de datos distribuida: 3 nodos, factor de replicación 3 (sección 2.4)
@@ -162,6 +173,117 @@ services:
       interval: 10s
       timeout: 3s
       retries: 6
+
+  # ---------------------------------------------------------------------------
+  # Los 5 componentes (sección 2.2). Cada uno se construye desde services/<componente>/.
+  #
+  # Mientras un grupo no agregue su Dockerfile, su servicio queda detrás de un perfil para que
+  # `docker compose up` no falle. Cuando el Dockerfile llegue a main, se borra la línea
+  # `profiles:` de ese servicio y pasa a levantarse con el resto. Para probarlo antes:
+  #   docker compose --profile eventos up -d
+  # ---------------------------------------------------------------------------
+  padron-ciudadano:
+    <<: *componente
+    profiles: [padron]   # quitar cuando exista services/padron-ciudadano/Dockerfile (G2)
+    build: ../services/padron-ciudadano
+    image: ated/padron-ciudadano:dev
+    depends_on: *depende-de-bd
+    environment:
+      ATED_SERVICE_NAME: padron-ciudadano
+      ATED_PORT: "8081"
+      ATED_NODO: centro
+      ATED_DB_HOST: haproxy
+      ATED_DB_PORT: "26257"
+      ATED_DB_NAME: padron
+      ATED_MOTOR_URL: http://motor-coincidencias:8082
+    ports:
+      - "8081:8081"
+
+  motor-coincidencias:
+    <<: *componente
+    profiles: [motor]    # quitar cuando exista services/motor-coincidencias/Dockerfile (G3)
+    build: ../services/motor-coincidencias
+    image: ated/motor-coincidencias:dev
+    environment:
+      ATED_SERVICE_NAME: motor-coincidencias
+      ATED_PORT: "8082"
+      ATED_NODO: centro
+    ports:
+      - "8082:8082"
+
+  eventos-trazabilidad:
+    <<: *componente
+    profiles: [eventos]  # quitar cuando exista services/eventos-trazabilidad/Dockerfile (G4)
+    build: ../services/eventos-trazabilidad
+    image: ated/eventos-trazabilidad:dev
+    depends_on:
+      <<: *depende-de-bd
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ATED_SERVICE_NAME: eventos-trazabilidad
+      ATED_PORT: "8083"
+      ATED_NODO: centro
+      ATED_DB_HOST: haproxy
+      ATED_DB_PORT: "26257"
+      ATED_DB_NAME: eventos
+      ATED_RABBITMQ_URL: amqp://${ATED_RABBITMQ_USER:-ated}:${ATED_RABBITMQ_PASSWORD:-ated-dev}@rabbitmq:5672/
+    ports:
+      - "8083:8083"
+
+  notificaciones:
+    <<: *componente
+    profiles: [notificaciones]  # quitar cuando exista services/notificaciones/Dockerfile (G4)
+    build: ../services/notificaciones
+    image: ated/notificaciones:dev
+    depends_on: &depende-notificaciones
+      <<: *depende-de-bd
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    environment: &entorno-notificaciones
+      ATED_SERVICE_NAME: notificaciones
+      ATED_PORT: "8084"
+      ATED_NODO: centro
+      ATED_DB_HOST: haproxy
+      ATED_DB_PORT: "26257"
+      ATED_DB_NAME: notificaciones
+      ATED_RABBITMQ_URL: amqp://${ATED_RABBITMQ_USER:-ated}:${ATED_RABBITMQ_PASSWORD:-ated-dev}@rabbitmq:5672/
+      ATED_SMTP_HOST: mailpit
+      ATED_SMTP_PORT: "1025"
+      ATED_PADRON_URL: http://padron-ciudadano:8081
+    ports:
+      - "8084:8084"
+
+  # Workers que consumen la cola y envían los correos a Mailpit (x N réplicas).
+  notificaciones-worker:
+    <<: *componente
+    profiles: [notificaciones]  # mismo perfil que notificaciones
+    build: ../services/notificaciones
+    image: ated/notificaciones:dev
+    command: ["python", "-m", "worker"]
+    depends_on: *depende-notificaciones
+    environment:
+      <<: *entorno-notificaciones
+      ATED_SERVICE_NAME: notificaciones-worker
+    deploy:
+      replicas: ${ATED_WORKERS:-2}
+    healthcheck:
+      disable: true      # el worker no expone HTTP; el HEALTHCHECK de la imagen es de la API
+
+  app-tablero:
+    <<: *componente
+    profiles: [tablero]  # quitar cuando exista services/app-tablero/Dockerfile (G5)
+    build: ../services/app-tablero
+    image: ated/app-tablero:dev
+    depends_on: [gateway]
+    environment:
+      ATED_SERVICE_NAME: app-tablero
+      ATED_PORT: "8090"
+      ATED_GATEWAY_URL: http://localhost:8080
+    ports:
+      - "8090:8090"
 
 networks:
   ated:
