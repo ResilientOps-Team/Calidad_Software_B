@@ -2,9 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
-#include <regex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -118,8 +118,10 @@ FuenteAleatoria no_usar() {
   };
 }
 
+// Sin std::regex: con GCC 12 y sanitizers da un falso -Wmaybe-uninitialized.
 bool es_trace_id_w3c(const std::string& id) {
-  return std::regex_match(id, std::regex("[0-9a-f]{32}")) && id != std::string(32, '0');
+  const auto hex = [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); };
+  return id.size() == 32 && std::all_of(id.begin(), id.end(), hex) && id != std::string(32, '0');
 }
 
 TEST(NuevoTraceId, Son32HexEnMinusculaConLosDosValores) {
