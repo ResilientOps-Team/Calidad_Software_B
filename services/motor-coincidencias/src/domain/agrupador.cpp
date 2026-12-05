@@ -13,8 +13,11 @@
 namespace motor::dominio {
 namespace {
 
-// Clave de bloque: primer code point del apellido paterno normalizado (la Ñ
-// ocupa 2 bytes y se toma completa).
+// Clave de bloque: los primeros 1 o 2 bytes del apellido paterno
+// normalizado. Cubre completo el alfabeto espanol tras normalizar (ASCII y
+// Ñ de 2 bytes); un lider de 3 o 4 bytes quedaria truncado a 2, lo que solo
+// puede juntar registros de mas en un bloque, nunca separar los que deben
+// compararse.
 std::string inicial_de(const std::string& paterno_normalizado) {
   if (paterno_normalizado.empty()) {
     return {};
