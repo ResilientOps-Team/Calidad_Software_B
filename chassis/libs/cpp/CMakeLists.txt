@@ -55,6 +55,22 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(nlohmann_json)
 
+# cpp-httplib v0.70.0 (solo cabecera), fijada por el SHA-256 del archivo del tag.
+# Sin TLS ni compresion: el motor es un servicio interno que el gateway no
+# publica (chassis/cross-cutting/security/ESTANDAR.md). Apagados aqui, httplib
+# no enlaza OpenSSL, zlib, brotli ni zstd aunque esten instalados.
+set(HTTPLIB_USE_OPENSSL_IF_AVAILABLE OFF)
+set(HTTPLIB_USE_ZLIB_IF_AVAILABLE OFF)
+set(HTTPLIB_USE_BROTLI_IF_AVAILABLE OFF)
+set(HTTPLIB_USE_ZSTD_IF_AVAILABLE OFF)
+set(HTTPLIB_INSTALL OFF)
+FetchContent_Declare(
+  httplib
+  URL https://github.com/yhirose/cpp-httplib/archive/refs/tags/v0.70.0.tar.gz
+  URL_HASH SHA256=8692d235059c79e96967688f172e9db0ae3a3aebceeeadbe8606f28418775a48
+)
+FetchContent_MakeAvailable(httplib)
+
 find_package(Threads REQUIRED)
 
 add_library(ated_chasis
@@ -70,6 +86,13 @@ target_include_directories(ated_chasis PUBLIC include)
 target_link_libraries(ated_chasis
   PUBLIC Threads::Threads
   PRIVATE chasis_avisos nlohmann_json::nlohmann_json)
+
+# Adaptador para cpp-httplib, aparte: el nucleo no depende de HTTP.
+add_library(ated_chasis_httplib src/adaptador_httplib.cpp)
+add_library(ated::chasis_httplib ALIAS ated_chasis_httplib)
+target_link_libraries(ated_chasis_httplib
+  PUBLIC ated_chasis httplib::httplib
+  PRIVATE chasis_avisos)
 
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()
