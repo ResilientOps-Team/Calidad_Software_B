@@ -2,7 +2,9 @@
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from conformidad.http import Respuesta
 
@@ -149,3 +151,55 @@ def verificar_traceparent_generado(respuesta: Respuesta) -> Resultado:
     if not _TRACE_ID.match(recibido) or recibido == "0" * 32:
         return Resultado(aspecto, False, f"trace_id '{recibido}' no tiene el formato W3C")
     return Resultado(aspecto, True, "genera un trace-id cuando no llega traceparent")
+
+
+CAMPOS_LOG = ("timestamp", "level", "service", "version", "node", "trace_id", "message")
+NIVELES_LOG = ("DEBUG", "INFO", "WARN", "ERROR")
+MAX_ERRORES_MOSTRADOS = 3
+
+
+def _problemas_de_linea(texto: str) -> list[str]:
+    try:
+        evento = json.loads(texto)
+    except json.JSONDecodeError:
+        return ["no es JSON"]
+    if not isinstance(evento, dict):
+        return ["no es un objeto JSON"]
+    faltan = [c for c in CAMPOS_LOG if c not in evento]
+    if faltan:
+        return ["faltan " + ", ".join(faltan)]
+    problemas = []
+    if evento["level"] not in NIVELES_LOG:
+        problemas.append(f"level '{evento['level']}' no es {'/'.join(NIVELES_LOG)}")
+    try:
+        instante = datetime.fromisoformat(str(evento["timestamp"]))
+    except ValueError:
+        problemas.append("timestamp no es ISO-8601")
+    else:
+        if instante.utcoffset() != timedelta(0):
+            problemas.append("timestamp no está en UTC")
+    if not _TRACE_ID.match(str(evento["trace_id"])):
+        problemas.append("trace_id no tiene 32 caracteres hexadecimales")
+    return problemas
+
+
+def verificar_logs(lineas: Iterable[str]) -> Resultado:
+    revisadas = 0
+    malas = []
+    for numero, texto in enumerate(lineas, start=1):
+        if not texto.strip():
+            continue
+        revisadas += 1
+        problemas = _problemas_de_linea(texto)
+        if problemas:
+            malas.append(f"línea {numero}: {', '.join(problemas)}")
+    if revisadas == 0:
+        return Resultado("logs", False, "no hay líneas de log que revisar")
+    if malas:
+        total = len(malas)
+        resumen = f"{total} líneas no cumplen" if total > 1 else "1 línea no cumple"
+        detalle = "; ".join(malas[:MAX_ERRORES_MOSTRADOS])
+        if total > MAX_ERRORES_MOSTRADOS:
+            detalle += f"; y {total - MAX_ERRORES_MOSTRADOS} más"
+        return Resultado("logs", False, f"{resumen}: {detalle}")
+    return Resultado("logs", True, f"{revisadas} líneas JSON con los 7 campos")
