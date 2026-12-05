@@ -1,0 +1,76 @@
+name: Reutilizable · Flutter
+
+# Formato, análisis estático, pruebas y umbral de cobertura (lcov) para la app Flutter.
+# Uso y parámetros: chassis/build-logic/ci/README.md
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Carpeta de la app (la que contiene pubspec.yaml)
+        required: true
+        type: string
+      flutter-version:
+        description: Versión de Flutter (vacío = la última estable)
+        type: string
+        default: ""
+      coverage-min:
+        description: Cobertura mínima de líneas en % (0 desactiva el umbral)
+        type: number
+        default: 70
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Análisis, pruebas y cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ inputs.flutter-version }}
+          cache: true
+
+      - name: Dependencias
+        run: flutter pub get
+
+      - name: Formato
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Análisis estático
+        run: flutter analyze
+
+      - name: Pruebas con cobertura
+        run: flutter test --coverage
+
+      - name: Umbral de cobertura
+        if: ${{ inputs.coverage-min > 0 }}
+        env:
+          COVERAGE_MIN: ${{ inputs.coverage-min }}
+        run: |
+          if [ ! -f coverage/lcov.info ]; then
+            echo "::error::No se generó coverage/lcov.info"
+            exit 1
+          fi
+          awk -F: -v min="$COVERAGE_MIN" '/^LF:/ { lf += $2 } /^LH:/ { lh += $2 }
+            END {
+              pct = lf ? 100 * lh / lf : 0
+              printf "Cobertura de líneas: %.1f %% (mínimo %s %%)\n", pct, min
+              printf "### Cobertura Flutter: %.1f %% (mínimo %s %%)\n", pct, min >> ENVIRON["GITHUB_STEP_SUMMARY"]
+              if (pct < min) { print "::error::Cobertura por debajo del umbral"; exit 1 }
+            }' coverage/lcov.info
+
+      - name: Publicar cobertura
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-flutter
+          path: ${{ inputs.working-directory }}/coverage/lcov.info
+          if-no-files-found: ignore

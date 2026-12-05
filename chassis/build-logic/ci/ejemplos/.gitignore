@@ -1,0 +1,10 @@
+java/target/
+python/**/__pycache__/
+python/**/*.egg-info/
+python/.coverage
+python/coverage.xml
+python/pytest-report.xml
+flutter/.dart_tool/
+flutter/build/
+flutter/coverage/
+flutter/pubspec.lock
