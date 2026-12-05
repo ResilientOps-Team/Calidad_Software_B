@@ -95,6 +95,12 @@ double jaro(std::u32string_view a, std::u32string_view b) {
 
 }  // namespace
 
+std::size_t levenshtein(std::string_view a, std::string_view b) {
+  (void)a;
+  (void)b;
+  return 0;
+}
+
 double jaro_winkler(std::string_view a, std::string_view b) {
   if (a.empty() && b.empty()) {
     return 1.0;
