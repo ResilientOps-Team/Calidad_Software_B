@@ -26,7 +26,8 @@ const auto traza = ated::chasis::traza_de_peticion(cabecera, azar);
   superior se parsea como la `00` e ignora los campos extra (sección 3.2.4).
 - El `trace-id` nuevo son 32 hexadecimales aleatorios en minúscula, nunca todo ceros. La fuente
   usa un generador por hilo y se inyecta (`FuenteAleatoria`) para que las pruebas sean
-  deterministas.
+  deterministas. Si una fuente inyectada da solo ceros, tras `kIntentosTraceId` intentos se usa
+  `000…01`: la función siempre termina.
 
 ## Compilar y probar
 
