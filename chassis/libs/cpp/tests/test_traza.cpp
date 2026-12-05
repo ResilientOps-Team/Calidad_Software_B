@@ -2,7 +2,12 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <memory>
+#include <regex>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -86,5 +91,78 @@ INSTANTIATE_TEST_SUITE_P(
         CasoInvalido{"VersionSuperiorTraceIdTodoCeros",
                      "01-00000000000000000000000000000000-" + kParent + "-01-extra"}),
     [](const ::testing::TestParamInfo<CasoInvalido>& info) { return std::string(info.param.nombre); });
+
+// --- Generacion ----------------------------------------------------------
+
+using ated::chasis::FuenteAleatoria;
+using ated::chasis::fuente_aleatoria_del_sistema;
+using ated::chasis::nuevo_trace_id;
+using ated::chasis::traza_de_peticion;
+
+// Devuelve los valores en orden; falla el test si se piden mas.
+FuenteAleatoria secuencia(std::vector<std::uint64_t> valores) {
+  auto siguiente = std::make_shared<std::size_t>(0);
+  return [valores = std::move(valores), siguiente] {
+    if (*siguiente >= valores.size()) {
+      ADD_FAILURE() << "se pidieron mas valores aleatorios de los previstos";
+      return std::uint64_t{1};
+    }
+    return valores[(*siguiente)++];
+  };
+}
+
+FuenteAleatoria no_usar() {
+  return [] {
+    ADD_FAILURE() << "no debia generarse una traza nueva";
+    return std::uint64_t{1};
+  };
+}
+
+bool es_trace_id_w3c(const std::string& id) {
+  return std::regex_match(id, std::regex("[0-9a-f]{32}")) && id != std::string(32, '0');
+}
+
+TEST(NuevoTraceId, Son32HexEnMinusculaConLosDosValores) {
+  EXPECT_EQ(nuevo_trace_id(secuencia({0x0123456789abcdefULL, 0xfedcba9876543210ULL})),
+            "0123456789abcdeffedcba9876543210");
+}
+
+TEST(NuevoTraceId, ConservaLosCerosALaIzquierda) {
+  EXPECT_EQ(nuevo_trace_id(secuencia({0x1, 0x2})), "00000000000000010000000000000002");
+}
+
+TEST(NuevoTraceId, NuncaEsTodoCeros) {
+  EXPECT_EQ(nuevo_trace_id(secuencia({0, 0, 0xa, 0xb})), "000000000000000a000000000000000b");
+}
+
+TEST(NuevoTraceId, LaFuenteDelSistemaDaIdsValidosYDistintos) {
+  const auto azar = fuente_aleatoria_del_sistema();
+  const auto uno = nuevo_trace_id(azar);
+  const auto otro = nuevo_trace_id(azar);
+  EXPECT_TRUE(es_trace_id_w3c(uno)) << uno;
+  EXPECT_TRUE(es_trace_id_w3c(otro)) << otro;
+  EXPECT_NE(uno, otro);
+}
+
+TEST(TrazaDePeticion, UsaLaCabeceraValida) {
+  const auto traza = traza_de_peticion(kValida, no_usar());
+  EXPECT_EQ(traza.trace_id, kTraceId);
+  EXPECT_EQ(traza.parent_id, kParentId);
+  EXPECT_EQ(traza.flags, 0x01);
+}
+
+TEST(TrazaDePeticion, SinCabeceraIniciaUnaTrazaNueva) {
+  const auto traza = traza_de_peticion("", secuencia({0x1, 0x2}));
+  EXPECT_EQ(traza.trace_id, "00000000000000010000000000000002");
+  EXPECT_EQ(traza.parent_id, "");
+  EXPECT_EQ(traza.flags, 0x00);
+}
+
+TEST(TrazaDePeticion, ConCabeceraInvalidaIniciaUnaTrazaNueva) {
+  const auto traza =
+      traza_de_peticion("00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01", secuencia({0x1, 0x2}));
+  EXPECT_EQ(traza.trace_id, "00000000000000010000000000000002");
+  EXPECT_EQ(traza.parent_id, "");
+}
 
 }  // namespace

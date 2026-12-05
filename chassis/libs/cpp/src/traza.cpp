@@ -63,4 +63,15 @@ std::optional<Traza> parsear_traceparent(std::string_view cabecera) {
                static_cast<std::uint8_t>(valor_hex(flags[0]) * 16 + valor_hex(flags[1]))};
 }
 
+// Stubs: los tests de generacion fallan por asercion.
+FuenteAleatoria fuente_aleatoria_del_sistema() {
+  return [] { return std::uint64_t{0}; };
+}
+
+std::string nuevo_trace_id(const FuenteAleatoria& /*azar*/) { return std::string(32, '0'); }
+
+Traza traza_de_peticion(std::string_view /*traceparent*/, const FuenteAleatoria& /*azar*/) {
+  return Traza{};
+}
+
 }  // namespace ated::chasis
