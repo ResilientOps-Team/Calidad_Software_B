@@ -1,7 +1,7 @@
 name: CI · Motor de coincidencias
 
 # Build y pruebas del motor (GCC y Clang, cobertura y sanitizers con el workflow reutilizable de
-# C++) y compilación con las versiones mínimas declaradas.
+# C++), compilación con las versiones mínimas declaradas y lint del contrato OpenAPI.
 #
 # Se ejecuta en todos los PR, sin filtro `paths`: un workflow saltado por `paths` deja sus checks en
 # "Pending" y bloquea los PR que los exigen. En su lugar, el job `cambios` decide qué jobs corren;
@@ -108,9 +108,29 @@ jobs:
       - name: Pruebas
         run: ctest --test-dir build --output-on-failure
 
+  contrato:
+    name: Lint del contrato OpenAPI (Spectral)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.contrato == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: services/motor-coincidencias/api
+    steps:
+      - uses: actions/checkout@v4
+      - name: Spectral (reglas de .spectral.yaml)
+        run: |
+          if [ ! -f openapi.yaml ]; then
+            echo "Todavía no hay openapi.yaml en esta rama; nada que revisar."
+            exit 0
+          fi
+          docker run --rm -v "$PWD":/w -w /w stoplight/spectral:6.17.1 \
+            lint openapi.yaml --fail-severity=warn
+
   resultado:
     name: Motor · Resultado
-    needs: [cambios, cpp, version-minima]
+    needs: [cambios, cpp, version-minima, contrato]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
