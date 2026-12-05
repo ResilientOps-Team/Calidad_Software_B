@@ -1,0 +1,9 @@
+# Configuración dinámica del gateway (Traefik, proveedor de archivos).
+# Las rutas /api/v1/* hacia cada servicio y la validación de JWT se agregan aquí en PLT-15 (#26).
+http:
+  middlewares:
+    cabeceras-seguras:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: no-referrer
