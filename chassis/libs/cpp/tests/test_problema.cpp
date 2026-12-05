@@ -4,6 +4,8 @@
 #include <nlohmann/json.hpp>
 
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace {
 
@@ -54,6 +56,26 @@ TEST(FraseHttp, UsaLosNombresDeRfc9110) {
   EXPECT_EQ(frase_http(500), "Internal Server Error");
   EXPECT_EQ(frase_http(503), "Service Unavailable");
   EXPECT_EQ(frase_http(504), "Gateway Timeout");
+}
+
+// Lista de RFC 9110 (titulos de las secciones 15.5.x y 15.6.x, sin 418 "Unused")
+// y 429 de RFC 6585.
+TEST(FraseHttp, CoincidenTodasConLaListaPublicada) {
+  const std::pair<int, std::string_view> publicadas[] = {
+      {400, "Bad Request"}, {401, "Unauthorized"}, {402, "Payment Required"},
+      {403, "Forbidden"}, {404, "Not Found"}, {405, "Method Not Allowed"},
+      {406, "Not Acceptable"}, {407, "Proxy Authentication Required"},
+      {408, "Request Timeout"}, {409, "Conflict"}, {410, "Gone"}, {411, "Length Required"},
+      {412, "Precondition Failed"}, {413, "Content Too Large"}, {414, "URI Too Long"},
+      {415, "Unsupported Media Type"}, {416, "Range Not Satisfiable"},
+      {417, "Expectation Failed"}, {421, "Misdirected Request"},
+      {422, "Unprocessable Content"}, {426, "Upgrade Required"}, {429, "Too Many Requests"},
+      {500, "Internal Server Error"}, {501, "Not Implemented"}, {502, "Bad Gateway"},
+      {503, "Service Unavailable"}, {504, "Gateway Timeout"},
+      {505, "HTTP Version Not Supported"}};
+  for (const auto& [codigo, frase] : publicadas) {
+    EXPECT_EQ(frase_http(codigo), frase) << "codigo " << codigo;
+  }
 }
 
 TEST(FraseHttp, CodigoDesconocidoUsaSuClase) {
