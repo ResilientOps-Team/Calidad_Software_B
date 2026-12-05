@@ -39,6 +39,8 @@ security: []
 tags:
   - name: dominio
     description: Normalización, comparación y agrupación de registros de personas.
+  - name: chasis
+    description: Salud y métricas comunes a todos los servicios (estándar del chasis, §2.3).
 paths:
   /api/v1/normalizar:
     post:
@@ -304,6 +306,87 @@ paths:
           $ref: '#/components/responses/Sobrecarga'
         default:
           $ref: '#/components/responses/OtroError'
+  /health:
+    get:
+      tags: [chasis]
+      operationId: salud
+      summary: Indica si el proceso está vivo
+      description: Responde en menos de 200 ms. No comprueba dependencias.
+      responses:
+        '200':
+          description: El proceso está vivo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+              examples:
+                vivo:
+                  value: { status: UP, service: motor-coincidencias, version: 0.1.0, node: centro }
+  /ready:
+    get:
+      tags: [chasis]
+      operationId: preparado
+      summary: Indica si el servicio acepta peticiones
+      description: |
+        El motor no tiene dependencias: está listo en cuanto escucha. Responde 503 mientras
+        arranca y mientras se apaga (al recibir SIGTERM termina lo que está en curso y deja de
+        aceptar peticiones nuevas).
+      responses:
+        '200':
+          description: Listo para recibir peticiones.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+              examples:
+                listo:
+                  value: { status: UP, service: motor-coincidencias, version: 0.1.0, node: centro }
+        '503':
+          description: Arrancando o apagándose.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+              examples:
+                apagandose:
+                  value: { status: DOWN, service: motor-coincidencias, version: 0.1.0, node: centro }
+  /metrics:
+    get:
+      tags: [chasis]
+      operationId: metricas
+      summary: Métricas en formato de texto de Prometheus
+      description: |
+        Formato de exposición de texto de Prometheus, con el `Content-Type` exacto: desde
+        Prometheus 3.0 la recolección falla si falta o no es válido
+        ([exposition formats](https://prometheus.io/docs/instrumenting/exposition_formats/)).
+
+        Métricas mínimas, con etiquetas `service`, `route` (plantilla de la ruta; las rutas
+        desconocidas se agrupan en un solo valor) y `status`:
+        - `http_requests_total` (contador).
+        - `http_request_duration_seconds` (histograma, con límites en 0.3 y 2 segundos para medir
+          el SLO de 300 ms y el timeout de 2 s del cliente).
+
+        El motor añade un histograma del tamaño de lote de `/api/v1/agrupar` (SLI de MOT-19).
+      responses:
+        '200':
+          description: Métricas actuales.
+          content:
+            text/plain; version=0.0.4:
+              schema:
+                type: string
+              examples:
+                fragmento:
+                  value: |
+                    # HELP http_requests_total Peticiones HTTP atendidas.
+                    # TYPE http_requests_total counter
+                    http_requests_total{service="motor-coincidencias",route="/api/v1/agrupar",status="200"} 42
+                    # HELP http_request_duration_seconds Duración de las peticiones HTTP.
+                    # TYPE http_request_duration_seconds histogram
+                    http_request_duration_seconds_bucket{service="motor-coincidencias",route="/api/v1/agrupar",status="200",le="0.3"} 30
+                    http_request_duration_seconds_bucket{service="motor-coincidencias",route="/api/v1/agrupar",status="200",le="2"} 42
+                    http_request_duration_seconds_bucket{service="motor-coincidencias",route="/api/v1/agrupar",status="200",le="+Inf"} 42
+                    http_request_duration_seconds_sum{service="motor-coincidencias",route="/api/v1/agrupar",status="200"} 21.7
+                    http_request_duration_seconds_count{service="motor-coincidencias",route="/api/v1/agrupar",status="200"} 42
 components:
   parameters:
     Traceparent:
@@ -318,6 +401,22 @@ components:
       schema:
         type: string
   schemas:
+    EstadoServicio:
+      type: object
+      required: [status, service, version, node]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        service:
+          type: string
+          description: Nombre del servicio (`ATED_SERVICE_NAME`).
+        version:
+          type: string
+          description: Versión del servicio.
+        node:
+          type: string
+          description: Nodo o réplica que responde (`ATED_NODO`).
     Nombre:
       type: string
       description: Nombre o apellido tal como viene de la fuente. No puede quedar vacío al normalizarlo.
