@@ -20,17 +20,23 @@ class Resultado:
     detalle: str
 
 
+def _objeto_json(texto: str) -> dict | None:
+    """El texto como objeto JSON, o None si no es JSON o no es un objeto."""
+    try:
+        valor = json.loads(texto)
+    except json.JSONDecodeError:
+        return None
+    return valor if isinstance(valor, dict) else None
+
+
 def verificar_health(respuesta: Respuesta) -> Resultado:
     problemas = []
     if respuesta.estado != 200:
         problemas.append(f"código {respuesta.estado}, se esperaba 200")
     if respuesta.segundos >= LIMITE_HEALTH_SEGUNDOS:
         problemas.append(f"tardó {respuesta.segundos * 1000:.0f} ms (límite: menos de 200 ms)")
-    try:
-        cuerpo = json.loads(respuesta.cuerpo)
-    except json.JSONDecodeError:
-        cuerpo = None
-    if not isinstance(cuerpo, dict):
+    cuerpo = _objeto_json(respuesta.cuerpo)
+    if cuerpo is None:
         problemas.append("el cuerpo no es un objeto JSON")
     else:
         faltan = [c for c in CAMPOS_HEALTH if not isinstance(cuerpo.get(c), str) or not cuerpo[c]]
@@ -101,11 +107,8 @@ def verificar_error(respuesta: Respuesta) -> Resultado:
     tipo = respuesta.cabecera("content-type").split(";")[0].strip().lower()
     if tipo != TIPO_PROBLEMA:
         problemas.append(f"Content-Type es '{tipo or 'vacío'}', se esperaba {TIPO_PROBLEMA}")
-    try:
-        cuerpo = json.loads(respuesta.cuerpo)
-    except json.JSONDecodeError:
-        cuerpo = None
-    if not isinstance(cuerpo, dict):
+    cuerpo = _objeto_json(respuesta.cuerpo)
+    if cuerpo is None:
         problemas.append("el cuerpo no es un objeto JSON")
     else:
         faltan = [c for c in CAMPOS_PROBLEMA if not isinstance(cuerpo.get(c), str)]
@@ -123,11 +126,8 @@ _TRACE_ID = re.compile(r"^[0-9a-f]{32}$")
 
 def _trace_id_de(respuesta: Respuesta) -> str:
     """trace_id que devolvió el servicio: el del cuerpo del error o el de la cabecera."""
-    try:
-        cuerpo = json.loads(respuesta.cuerpo)
-    except json.JSONDecodeError:
-        cuerpo = None
-    if isinstance(cuerpo, dict) and isinstance(cuerpo.get("trace_id"), str):
+    cuerpo = _objeto_json(respuesta.cuerpo) or {}
+    if isinstance(cuerpo.get("trace_id"), str):
         return cuerpo["trace_id"]
     partes = respuesta.cabecera("traceparent").split("-")
     return partes[1] if len(partes) == 4 else ""
@@ -159,11 +159,8 @@ MAX_ERRORES_MOSTRADOS = 3
 
 
 def _problemas_de_linea(texto: str) -> list[str]:
-    try:
-        evento = json.loads(texto)
-    except json.JSONDecodeError:
-        return ["no es JSON"]
-    if not isinstance(evento, dict):
+    evento = _objeto_json(texto)
+    if evento is None:
         return ["no es un objeto JSON"]
     faltan = [c for c in CAMPOS_LOG if c not in evento]
     if faltan:
