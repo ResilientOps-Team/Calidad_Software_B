@@ -1,0 +1,321 @@
+openapi: 3.1.0
+info:
+  title: ATED-Perú · notificaciones
+  version: 1.0.0
+  summary: Campañas masivas con cola y workers escalables.
+  description: |
+    "Avisar a 300 000 productores de fresa en segundos": el servicio crea campañas
+    segmentadas (cultivo + regiones), consulta el padrón, encola un mensaje por
+    destinatario y los workers los envían por SMTP (Mailpit en el laboratorio).
+
+    Estándares del chasis que aplica este contrato:
+    - Trazabilidad: cabecera W3C `traceparent`; si no llega, el servicio genera una
+      y siempre la devuelve en la respuesta.
+    - Errores: *Problem Details* (RFC 9457) con `trace_id`, tipo `application/problem+json`.
+    - Seguridad: `Authorization: Bearer <JWT>` en `/api/v1/*`. Hoy la valida el gateway
+      (PLT-15); el servicio la validará con la librería del chasis.
+
+    Alcance NOT-01: esqueleto FastAPI + worker + este contrato. La lógica de negocio
+    entra en NOT-02…NOT-07; mientras tanto `POST/GET /campanas` responden 501.
+  contact:
+    name: G4/G6 · Notificaciones
+servers:
+  - url: http://localhost:8080
+    description: Gateway (Traefik)
+  - url: http://notificaciones:8084
+    description: Servicio dentro de la red de Docker Compose
+tags:
+  - name: salud
+    description: Estándar de salud del chasis
+  - name: campanas
+    description: Creación y consulta de campañas masivas
+
+paths:
+  /health:
+    get:
+      tags: [salud]
+      operationId: health
+      summary: Estado del servicio
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+      responses:
+        "200":
+          description: El servicio está vivo
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salud"
+
+  /ready:
+    get:
+      tags: [salud]
+      operationId: ready
+      summary: El servicio y sus dependencias están listos
+      description: Con NOT-04 / PLT-13 comprobará broker, SMTP y padrón.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+      responses:
+        "200":
+          description: Listo para recibir tráfico
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salud"
+
+  /api/v1/campanas:
+    post:
+      tags: [campanas]
+      operationId: crearCampana
+      summary: Crea una campaña, segmenta productores y encola mensajes
+      description: |
+        NOT-03: consulta `/productores` del padrón paginando y encola 1 mensaje
+        por destinatario. En NOT-01 responde 501.
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampanaCrear"
+            examples:
+              fresasJapon:
+                $ref: "#/components/examples/FresasJapon"
+      responses:
+        "201":
+          description: Campaña creada y mensajes encolados
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampanaRespuesta"
+              examples:
+                fresasJapon:
+                  $ref: "#/components/examples/FresasJaponCreada"
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "422":
+          $ref: "#/components/responses/SolicitudInvalida"
+        "501":
+          $ref: "#/components/responses/NoImplementado"
+
+  /api/v1/campanas/{campana_id}:
+    get:
+      tags: [campanas]
+      operationId: obtenerCampana
+      summary: Consulta avance y throughput de una campaña
+      description: NOT-05. En NOT-01 responde 501.
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+        - name: campana_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Estado de la campaña
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampanaRespuesta"
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "501":
+          $ref: "#/components/responses/NoImplementado"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Traceparent:
+      name: traceparent
+      in: header
+      required: false
+      schema:
+        type: string
+        pattern: '^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
+        example: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+
+  headers:
+    Traceparent:
+      description: Cabecera W3C Trace Context
+      schema:
+        type: string
+
+  schemas:
+    Salud:
+      type: object
+      additionalProperties: false
+      required: [status, service, version, node]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        service:
+          type: string
+        version:
+          type: string
+        node:
+          type: string
+          description: norte | centro | sur
+
+    EstadoCampana:
+      type: string
+      enum: [borrador, en_cola, enviando, en_espera, completada, fallida]
+
+    CriteriosSegmentacion:
+      type: object
+      additionalProperties: false
+      required: [cultivo, regiones]
+      properties:
+        cultivo:
+          type: string
+          minLength: 1
+        regiones:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+
+    CampanaCrear:
+      type: object
+      additionalProperties: false
+      required: [nombre, plantilla, criterios]
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+        plantilla:
+          type: string
+          minLength: 1
+        criterios:
+          $ref: "#/components/schemas/CriteriosSegmentacion"
+
+    CampanaRespuesta:
+      type: object
+      additionalProperties: false
+      required:
+        [id, nombre, estado, total, enviados, fallidos, mensajes_por_segundo]
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        estado:
+          $ref: "#/components/schemas/EstadoCampana"
+        total:
+          type: integer
+          minimum: 0
+        enviados:
+          type: integer
+          minimum: 0
+        fallidos:
+          type: integer
+          minimum: 0
+        mensajes_por_segundo:
+          type: number
+          minimum: 0
+        trace_id:
+          type: string
+          nullable: true
+
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail, trace_id]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        trace_id:
+          type: string
+          nullable: true
+        errors:
+          type: array
+          items:
+            type: object
+
+  examples:
+    FresasJapon:
+      summary: Campaña de productores de fresa
+      value:
+        nombre: Fresas para Japón
+        plantilla: Estimado productor, su lote de fresa fue seleccionado para exportación.
+        criterios:
+          cultivo: fresa
+          regiones:
+            - LA LIBERTAD
+            - AREQUIPA
+
+    FresasJaponCreada:
+      summary: Campaña encolada (respuesta NOT-03)
+      value:
+        id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+        nombre: Fresas para Japón
+        estado: en_cola
+        total: 300000
+        enviados: 0
+        fallidos: 0
+        mensajes_por_segundo: 0
+        trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+
+  responses:
+    NoAutorizado:
+      description: Token ausente o inválido
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+    SolicitudInvalida:
+      description: Cuerpo inválido
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+    NoEncontrado:
+      description: Campaña inexistente
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+    NoImplementado:
+      description: Capacidad pendiente (esqueleto NOT-01)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+security:
+  - bearerAuth: []
