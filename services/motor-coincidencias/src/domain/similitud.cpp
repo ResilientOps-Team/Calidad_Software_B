@@ -96,9 +96,27 @@ double jaro(std::u32string_view a, std::u32string_view b) {
 }  // namespace
 
 std::size_t levenshtein(std::string_view a, std::string_view b) {
-  (void)a;
-  (void)b;
-  return 0;
+  const std::u32string puntos_a = decodificar_utf8(a);
+  const std::u32string puntos_b = decodificar_utf8(b);
+
+  // Programacion dinamica con dos filas: fila[j] = distancia entre los
+  // primeros i puntos de a y los primeros j puntos de b.
+  std::vector<std::size_t> fila(puntos_b.size() + 1);
+  for (std::size_t j = 0; j <= puntos_b.size(); ++j) {
+    fila[j] = j;
+  }
+  for (std::size_t i = 1; i <= puntos_a.size(); ++i) {
+    std::size_t diagonal = fila[0];
+    fila[0] = i;
+    for (std::size_t j = 1; j <= puntos_b.size(); ++j) {
+      const std::size_t anterior = fila[j];
+      const std::size_t sustitucion =
+          diagonal + (puntos_a[i - 1] == puntos_b[j - 1] ? 0 : 1);
+      fila[j] = std::min({fila[j] + 1, fila[j - 1] + 1, sustitucion});
+      diagonal = anterior;
+    }
+  }
+  return fila[puntos_b.size()];
 }
 
 double jaro_winkler(std::string_view a, std::string_view b) {
