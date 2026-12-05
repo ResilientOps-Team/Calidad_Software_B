@@ -5,6 +5,7 @@
 namespace {
 
 using motor::dominio::jaro_winkler;
+using motor::dominio::levenshtein;
 
 constexpr double kTolerancia = 1e-6;
 
@@ -57,6 +58,35 @@ TEST(JaroWinkler, PrefijoComunSubeElPuntaje) {
   // Mismo numero de diferencias, pero PEREZ/PERES comparten prefijo y
   // ZEREP/SEREP no comparten el primer caracter.
   EXPECT_GT(jaro_winkler("PEREZ", "PERES"), jaro_winkler("ZEREP", "SEREP"));
+}
+
+TEST(Levenshtein, IdenticasValenCero) {
+  EXPECT_EQ(levenshtein("MARTHA", "MARTHA"), 0u);
+  EXPECT_EQ(levenshtein("", ""), 0u);
+}
+
+TEST(Levenshtein, ValoresClasicos) {
+  EXPECT_EQ(levenshtein("KITTEN", "SITTING"), 3u);
+  EXPECT_EQ(levenshtein("FLAW", "LAWN"), 2u);
+}
+
+TEST(Levenshtein, CadenaVaciaCuestaElLargoDeLaOtra) {
+  EXPECT_EQ(levenshtein("MARTHA", ""), 6u);
+  EXPECT_EQ(levenshtein("", "MARTHA"), 6u);
+}
+
+TEST(Levenshtein, LaEnieCuentaComoUnaSolaEdicion) {
+  EXPECT_EQ(levenshtein("NUÑEZ", "NUNEZ"), 1u);
+  EXPECT_EQ(levenshtein("IBAÑEZ", "IBAÑEZ"), 0u);
+}
+
+TEST(Levenshtein, UnaSustitucionValeUno) {
+  EXPECT_EQ(levenshtein("GONZALES", "GONZALEZ"), 1u);
+  EXPECT_EQ(levenshtein("FLORES", "FLOREZ"), 1u);
+}
+
+TEST(Levenshtein, EsSimetrica) {
+  EXPECT_EQ(levenshtein("QUISPE", "QUILCA"), levenshtein("QUILCA", "QUISPE"));
 }
 
 }  // namespace
