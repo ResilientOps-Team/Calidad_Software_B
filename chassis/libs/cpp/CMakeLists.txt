@@ -39,6 +39,14 @@ endif()
 
 add_library(chasis_avisos INTERFACE)
 target_compile_options(chasis_avisos INTERFACE -Wall -Wextra -Wpedantic)
+# Con sanitizers, GCC da falsos -Wmaybe-uninitialized (aqui, 20 dentro del
+# std::regex que usa httplib.h). El manual de GCC lo advierte: "sanitizers tend
+# to increase the rate of false positive warnings, most notably those around
+# -Wmaybe-uninitialized" (Instrumentation Options). Va despues de -Wall, que lo
+# volveria a activar; la build normal lo mantiene.
+if(CHASIS_SANITIZERS AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  target_compile_options(chasis_avisos INTERFACE -Wno-maybe-uninitialized)
+endif()
 
 include(FetchContent)
 # CMP0135 (CMake >= 3.24): fecha de extraccion en los archivos descargados.
