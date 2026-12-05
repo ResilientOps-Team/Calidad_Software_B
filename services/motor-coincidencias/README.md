@@ -163,6 +163,15 @@ Es el `algoritmo` que declaran las respuestas de `/comparar` y `/agrupar` (MOT-0
 - La fecha de nacimiento no entra en el score: se usa para el *blocking* de `/agrupar`
   (inicial del apellido paterno normalizado + año; un registro sin fecha se compara con
   todos los de su inicial).
+- El umbral de `/agrupar` es inclusivo sobre el score publicado (redondeado a 4
+  decimales), no sobre el valor crudo de punto flotante: un total exacto de 0.92 entra
+  con umbral 0.92.
+
+Límite conocido del *blocking*: dos registros de la misma persona con una errata en la
+inicial del apellido paterno ("Quispe" / "Wuispe") o con el año de nacimiento distinto
+(1985 / 1986, salvo que uno no tenga fecha) caen en bloques diferentes y no se comparan
+nunca, aunque el resto de los campos coincida. Es el costo de no comparar todos contra
+todos; el consumidor puede mitigarlo enviando sin fecha los registros de fecha dudosa.
 
 Sobre "Levenshtein como desempate" (pregunta abierta del PR #143): la métrica se elige por
 tipo de campo, no se mezclan en un mismo score. Jaro-Winkler es la adecuada para nombres de
