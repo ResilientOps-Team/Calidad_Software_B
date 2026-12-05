@@ -19,6 +19,7 @@ FetchContent_MakeAvailable(googletest)
 add_executable(chasis_tests
   test_traza.cpp
   test_problema.cpp
+  test_log.cpp
 )
 # nlohmann/json tambien en las pruebas, para leer el JSON que genera la libreria.
 target_link_libraries(chasis_tests
