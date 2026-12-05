@@ -102,6 +102,14 @@ target_link_libraries(ated_chasis_httplib
   PUBLIC ated_chasis httplib::httplib
   PRIVATE chasis_avisos)
 
+# Servidor de ejemplo: blanco de la prueba de conformidad (tests/conformidad.sh).
+option(CHASIS_EJEMPLO "Compila el servidor de ejemplo" ${PROJECT_IS_TOP_LEVEL})
+if(CHASIS_EJEMPLO)
+  add_executable(chasis_ejemplo ejemplo/servidor_ejemplo.cpp)
+  target_compile_definitions(chasis_ejemplo PRIVATE CHASIS_VERSION="${PROJECT_VERSION}")
+  target_link_libraries(chasis_ejemplo PRIVATE ated_chasis_httplib chasis_avisos)
+endif()
+
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()
   add_subdirectory(tests)
