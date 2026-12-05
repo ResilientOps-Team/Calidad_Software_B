@@ -28,6 +28,7 @@ add_library(motor_dominio
   src/domain/normalizador.cpp
   src/domain/similitud.cpp
   src/domain/comparador.cpp
+  src/domain/agrupador.cpp
 )
 target_include_directories(motor_dominio PUBLIC src)
 target_compile_definitions(motor_dominio PRIVATE MOTOR_VERSION="${PROJECT_VERSION}")
