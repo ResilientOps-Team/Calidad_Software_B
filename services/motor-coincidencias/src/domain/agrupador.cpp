@@ -65,7 +65,9 @@ ResultadoAgrupacion agrupar(const std::vector<RegistroPersona>& registros,
   UnionFind componentes(registros.size());
 
   auto evaluar = [&](std::size_t i, std::size_t j) {
-    const double score = comparar(registros[i], registros[j]).total;
+    // El umbral es inclusivo sobre el score publicado (4 decimales), no
+    // sobre el double crudo: 23/25 debe entrar con umbral 0.92.
+    const double score = redondear_score(comparar(registros[i], registros[j]).total);
     if (score < umbral) {
       return;
     }
