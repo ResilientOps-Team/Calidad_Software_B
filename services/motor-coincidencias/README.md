@@ -152,6 +152,25 @@ pesos; los de `normalizar` son la salida real del dominio.
 - Si cambia la fórmula del score, cambia `algoritmo` y se avisa al padrón, que calibra su umbral
   con ella.
 
+## Algoritmo de similitud (`jw-ponderado-1`)
+
+Es el `algoritmo` que declaran las respuestas de `/comparar` y `/agrupar` (MOT-06):
+
+- Cada campo (nombres, apellido paterno, apellido materno) se normaliza y se compara con
+  Jaro-Winkler sobre code points UTF-8 (la Ñ cuenta como una letra).
+- El total es la media con pesos iguales de los campos comparables. Un apellido materno
+  ausente o `null` en cualquiera de los dos registros no se compara y no entra en el total.
+- La fecha de nacimiento no entra en el score: se usa para el *blocking* de `/agrupar`
+  (inicial del apellido paterno normalizado + año; un registro sin fecha se compara con
+  todos los de su inicial).
+
+Sobre "Levenshtein como desempate" (pregunta abierta del PR #143): la métrica se elige por
+tipo de campo, no se mezclan en un mismo score. Jaro-Winkler es la adecuada para nombres de
+persona (favorece el prefijo); Levenshtein normalizado está implementado en el dominio y es
+la opción para campos largos de texto libre (p. ej. direcciones) si el contrato los incorpora.
+Mezclar ambas en un campo cambiaría los scores de los ejemplos del contrato y obligaría a
+renombrar el `algoritmo`.
+
 ## Tareas
 
 El backlog completo del servicio (MOT-01 a MOT-20) está en
