@@ -54,6 +54,7 @@ add_library(ated_chasis
   src/traza.cpp
   src/problema.cpp
   src/log.cpp
+  src/metricas.cpp
 )
 add_library(ated::chasis ALIAS ated_chasis)
 target_include_directories(ated_chasis PUBLIC include)
