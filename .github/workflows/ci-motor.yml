@@ -1,0 +1,94 @@
+name: CI · Motor de coincidencias
+
+# Build y pruebas del motor: GCC y Clang, cobertura y sanitizers con el workflow reutilizable de
+# C++.
+#
+# Se ejecuta en todos los PR, sin filtro `paths`: un workflow saltado por `paths` deja sus checks en
+# "Pending" y bloquea los PR que los exigen. En su lugar, el job `cambios` decide qué jobs corren;
+# un job saltado por `if` cuenta como éxito. El check obligatorio es `resultado`.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-motor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cambios:
+    name: Detectar cambios del motor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      motor: ${{ steps.filtro.outputs.motor }}
+      contrato: ${{ steps.filtro.outputs.contrato }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Comparar con la base
+        id: filtro
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          ANTES_PUSH: ${{ github.event.before }}
+        run: |
+          case "$EVENTO" in
+            pull_request) base="$BASE_PR" ;;
+            push) base="$ANTES_PUSH" ;;
+            *) base="" ;;
+          esac
+          # Sin base comparable (ejecución manual o primer push de una rama): se ejecuta todo.
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "Sin base comparable: se ejecutan todos los jobs."
+            echo "motor=true" >> "$GITHUB_OUTPUT"
+            echo "contrato=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cambios="${RUNNER_TEMP:-/tmp}/cambios.txt"
+          git diff --name-only "$base...HEAD" > "$cambios"
+          cat "$cambios"
+          motor=false
+          contrato=false
+          if grep -qE '^(services/motor-coincidencias/|chassis/libs/cpp/|\.github/workflows/(ci-motor|reutilizable-cpp)\.yml$)' "$cambios"; then
+            motor=true
+          fi
+          if grep -qE '^(services/motor-coincidencias/api/|\.github/workflows/ci-motor\.yml$)' "$cambios"; then
+            contrato=true
+          fi
+          echo "motor=$motor" >> "$GITHUB_OUTPUT"
+          echo "contrato=$contrato" >> "$GITHUB_OUTPUT"
+
+  cpp:
+    name: C++
+    needs: cambios
+    if: ${{ needs.cambios.outputs.motor == 'true' }}
+    uses: ./.github/workflows/reutilizable-cpp.yml
+    with:
+      working-directory: services/motor-coincidencias
+      coverage-min: 70
+      sanitizers-option: MOTOR_SANITIZERS
+
+  resultado:
+    name: Motor · Resultado
+    needs: [cambios, cpp]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar los jobs anteriores
+        env:
+          RESULTADOS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Resultados: $RESULTADOS"
+          if echo "$RESULTADOS" | grep -qE '"(failure|cancelled)"'; then
+            echo "Algún job falló o se canceló."
+            exit 1
+          fi
+          echo "Todo en verde (los jobs saltados no aplican a este cambio)."
