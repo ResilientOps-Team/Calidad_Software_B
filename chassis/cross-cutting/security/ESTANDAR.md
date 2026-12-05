@@ -3,7 +3,10 @@
 ## Autenticación
 
 Toda API no pública exige la cabecera `Authorization: Bearer <JWT>`. El gateway valida el
-JWT y responde 401 cuando falta el token en una API no pública (PLT-15).
+JWT: sin token, una API no pública responde 401 (PLT-15).
+
+`/health`, `/ready` y `/metrics` no exigen token. `motor-coincidencias` es un servicio interno:
+no se publica por el gateway y no exige token (`services/motor-coincidencias/api/openapi.yaml`).
 
 ## Roles
 
@@ -16,7 +19,8 @@ datos personales reales (`CONTRIBUTING.md`).
 
 ## Implementación
 
-- El gateway (Traefik) valida el JWT y tiene un emisor de tokens de desarrollo (PLT-15).
+- El gateway (Traefik) validará el JWT y tendrá un emisor de tokens de desarrollo (PLT-15,
+  pendiente).
 - Las librerías del chasis de Java (PAD-05) y de Python (EVT-05) incluyen la validación de JWT.
 
 ## Requisitos relacionados

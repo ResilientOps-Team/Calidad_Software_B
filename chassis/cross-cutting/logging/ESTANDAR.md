@@ -9,16 +9,16 @@ formatos, así cualquier servicio, sin importar su stack, se lee y se busca igua
 |-------|-----------|
 | `timestamp` | Fecha y hora en ISO-8601, UTC (`2026-12-04T21:15:30.123Z`) |
 | `level` | `DEBUG`, `INFO`, `WARN` o `ERROR` |
-| `service` | Nombre del servicio, igual al de su carpeta en `services/` |
+| `service` | Nombre del servicio (`ATED_SERVICE_NAME`) |
 | `version` | Versión del servicio |
-| `node` | Nodo donde corre |
-| `trace_id` | Identificador de traza, el de la cabecera `traceparent` |
+| `node` | Nodo o réplica donde corre (`ATED_NODO`) |
+| `trace_id` | 32 caracteres hexadecimales en minúscula; el de la cabecera `traceparent` |
 | `message` | Descripción breve del evento |
 
 ## Ejemplo
 
 ```json
-{"timestamp":"2026-12-04T21:15:30.123Z","level":"INFO","service":"padron-ciudadano","version":"0.1.0","node":"nodo-1","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","message":"ciudadano consultado"}
+{"timestamp":"2026-12-04T21:15:30.123Z","level":"INFO","service":"padron-ciudadano","version":"0.1.0","node":"centro","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","message":"ciudadano consultado"}
 ```
 
 ## Reglas
@@ -30,4 +30,10 @@ formatos, así cualquier servicio, sin importar su stack, se lee y se busca igua
 ## Verificación
 
 La prueba de conformidad (PLT-11) comprueba que cada línea sea JSON válido y tenga los siete
-campos. El validador de la kata TDD (PLT-12) aplica las mismas reglas.
+campos, que `level` sea válido, que `timestamp` esté en UTC y que `trace_id` tenga 32
+caracteres hexadecimales (opción `--logs`). El validador de la kata TDD (PLT-12) aplica las
+mismas reglas.
+
+## Requisitos relacionados
+
+RNF-MAN-03: `trace_id` propagado en el 100 % de los logs.

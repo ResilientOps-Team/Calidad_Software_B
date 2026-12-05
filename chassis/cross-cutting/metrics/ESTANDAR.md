@@ -20,7 +20,9 @@ Ambas llevan tres etiquetas:
 ## Ejemplo
 
 ```text
+# TYPE http_requests_total counter
 http_requests_total{service="padron-ciudadano",route="/api/v1/ciudadanos/{id}",status="200"} 1027
+# TYPE http_request_duration_seconds histogram
 http_request_duration_seconds_bucket{service="padron-ciudadano",route="/api/v1/ciudadanos/{id}",status="200",le="0.1"} 980
 ```
 
@@ -29,4 +31,9 @@ Las etiquetas no deben contener datos personales.
 ## Verificación
 
 La prueba de conformidad (`chassis/tests/`, PLT-11) consulta `/metrics` y falla si falta
-alguna de las dos métricas o alguna etiqueta.
+alguna de las dos métricas o alguna etiqueta, o si `http_request_duration_seconds` no está
+declarada como histograma.
+
+## Requisitos relacionados
+
+La duración de las peticiones permite medir RNF-EFI-01 (latencia p95 ≤ 300 ms).
