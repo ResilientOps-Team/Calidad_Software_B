@@ -30,6 +30,13 @@ if(CHASIS_TSAN)
   add_link_options(-fsanitize=thread)
 endif()
 
+# Las pruebas usan varios hilos. Con --coverage (como lo pasa el workflow de
+# CI), los contadores de gcov no son atomicos y pueden quedar negativos (GCC
+# bug 68080), y gcovr aborta. Con -fprofile-update=atomic la medida es estable.
+if(CMAKE_CXX_FLAGS MATCHES "--coverage")
+  add_compile_options(-fprofile-update=atomic)
+endif()
+
 add_library(chasis_avisos INTERFACE)
 target_compile_options(chasis_avisos INTERFACE -Wall -Wextra -Wpedantic)
 
