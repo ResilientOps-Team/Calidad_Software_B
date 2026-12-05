@@ -10,17 +10,37 @@ campañas y estado de los nodos de la base de datos. Consume las APIs a través 
 Ver la arquitectura en
 [docs/proyecto/02-arquitectura-y-estandares.md](../../docs/proyecto/02-arquitectura-y-estandares.md).
 
+## Cómo ejecutar
+
+Requiere Flutter 3.24 o superior (Dart 3.5).
+
+```bash
+cd services/app-tablero
+flutter pub get
+flutter run -d chrome            # app en el navegador
+flutter test --coverage          # pruebas y cobertura (coverage/lcov.info)
+flutter analyze                  # análisis estático
+dart format .                    # formato (la CI usa --set-exit-if-changed)
+flutter build web --release      # build en build/web
+```
+
 ## Estructura
 
 ```
 app-tablero/
-├── src/
-│   ├── domain/        # Modelos y reglas de presentación, sin dependencias de UI
-│   ├── application/   # Estado y casos de uso de la app
-│   └── api/           # Clientes HTTP del gateway
-├── tests/             # Pruebas de la app
-├── api/               # Contratos que consume (referencia)
-└── config/            # Configuración externalizada (URL del gateway, etc.)
+├── lib/
+│   ├── main.dart            # Punto de entrada
+│   └── src/
+│       ├── domain/          # Modelos y reglas; sin Flutter ni otras capas
+│       ├── application/     # Estado y casos de uso; no conoce api ni presentation
+│       ├── api/             # Clientes HTTP del gateway; no conoce presentation
+│       └── presentation/    # Widgets y pantallas
+├── test/                    # Pruebas (espejo de lib/) y reglas entre capas
+├── web/                     # index.html y manifest.json de Flutter web
+├── api/                     # Contratos que consume (referencia)
+├── config/                  # Configuración externalizada (URL del gateway, etc.)
+├── pubspec.yaml             # name: app_tablero (lo usa release-please)
+└── analysis_options.yaml    # Reglas de análisis estático
 ```
 
 Creado desde `service-template`. El código, el `pubspec.yaml` y el `Dockerfile` los agrega G5.
