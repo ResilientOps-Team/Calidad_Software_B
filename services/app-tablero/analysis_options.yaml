@@ -1,0 +1,15 @@
+# Análisis estático base de APP-02. APP-14 (#120) lo reemplaza por very_good_analysis.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - web/**
+  language:
+    strict-casts: true
+    strict-raw-types: true
+
+linter:
+  rules:
+    - always_use_package_imports
+    - prefer_single_quotes
