@@ -1,0 +1,16 @@
+name: CI · Prueba de conformidad del chasis
+
+on:
+  pull_request:
+    paths: [chassis/tests/**, .github/workflows/ci-conformidad.yml]
+  push:
+    branches: [main]
+    paths: [chassis/tests/**]
+permissions:
+  contents: read
+jobs:
+  ci:
+    uses: ./.github/workflows/reutilizable-python.yml
+    with:
+      working-directory: chassis/tests
+      coverage-min: 80
