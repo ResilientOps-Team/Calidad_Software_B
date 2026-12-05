@@ -1,5 +1,7 @@
 #include "domain/comparador.hpp"
 
+#include <cmath>
+
 #include "domain/normalizador.hpp"
 #include "domain/similitud.hpp"
 
@@ -28,6 +30,10 @@ ResultadoComparacion comparar(const RegistroPersona& a, const RegistroPersona& b
   }
   resultado.total = suma / comparables;
   return resultado;
+}
+
+double redondear_score(double score) {
+  return std::round(score * 10000.0) / 10000.0;
 }
 
 }  // namespace motor::dominio

@@ -28,4 +28,9 @@ struct ResultadoComparacion {
 
 ResultadoComparacion comparar(const RegistroPersona& a, const RegistroPersona& b);
 
+// Redondeo del contrato: los scores se publican con 4 decimales. Lo usan
+// agrupar (umbral inclusivo sobre el score publicado) y la capa API de
+// /comparar (MOT-08), para que ambos endpoints publiquen el mismo numero.
+double redondear_score(double score);
+
 }  // namespace motor::dominio
