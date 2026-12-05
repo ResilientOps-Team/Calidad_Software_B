@@ -13,7 +13,7 @@ Reglas de trabajo para todos los grupos de ATED-Perú. El plan completo está en
    ```
 3. Haz commits pequeños con Conventional Commits.
 4. Abre un PR hacia `main` con la plantilla completa y `Closes #NN`.
-5. Espera la aprobación del CODEOWNER y que la CI esté en verde. Nadie hace push directo a `main`.
+5. Espera 1 aprobación y que la CI esté en verde. Nadie hace push directo a `main`.
 6. Borra la rama después del merge.
 
 Las ramas deben vivir **menos de 3 días**; si una tarea es más grande, divídela.
@@ -67,8 +67,10 @@ En TDD, el historial debe mostrar el ciclo: `test(...)` (rojo) → `feat(...)` (
 ## 4. Pull Requests
 
 - Un PR = un propósito, idealmente menos de 400 líneas cambiadas.
-- Requiere 1 aprobación del CODEOWNER del área.
-- Los cambios en `chassis/`, `deploy/` o `.github/` requieren además la revisión de otro grupo.
+- Requiere 1 aprobación de cualquier miembro de la organización (nadie aprueba su propio PR).
+  `CODEOWNERS` pide revisión automáticamente al equipo dueño del área: lo recomendable es que
+  apruebe alguien de ese equipo, pero no es obligatorio para hacer merge.
+- En cambios a `chassis/`, `deploy/` o `.github/` se recomienda además la revisión de otro grupo.
 - Revisa con respeto: comenta el código, no a la persona; propone alternativas.
 
 ## 5. Conflictos
