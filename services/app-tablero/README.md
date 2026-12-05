@@ -23,4 +23,14 @@ app-tablero/
 └── config/            # Configuración externalizada (URL del gateway, etc.)
 ```
 
+## Calidad
+
+Requisitos de calidad de la app (APP-01): [g5-app-tablero.md](../../docs/criterios-calidad-costos/requisitos-servicios/g5-app-tablero.md).
+
+| Umbral | Valor |
+|--------|-------|
+| Cobertura de pruebas | ≥ 70 % (≥ 80 % en `chassis/libs/dart`) |
+| Análisis estático | 0 issues de `dart analyze` con `very_good_analysis` |
+| Tiempo de carga inicial | < 3 s hasta el primer frame |
+
 Creado desde `service-template`. El código, el `pubspec.yaml` y el `Dockerfile` los agrega G5.
