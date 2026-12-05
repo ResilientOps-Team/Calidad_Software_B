@@ -38,7 +38,7 @@ para que su PR tenga el check obligatorio. Se rebasa sobre `main` cuando entre e
 | Archivo | Qué hace |
 |---------|----------|
 | `release-please-config.json` | Modo monorepo: los 5 servicios con su `release-type` (maven, simple, python, python, dart), tags `<servicio>-vX.Y.Z`, CHANGELOG con secciones en español y un único PR de release |
-| `.release-please-manifest.json` | Versión actual de cada servicio (arrancan en `0.0.0`; el primer `feat` publica `0.1.0`) |
+| `.release-please-manifest.json` | Versión actual de cada servicio; con `initial-version` el primer release de cada uno es `0.1.0` |
 | `.github/workflows/release-please.yml` | Se ejecuta en cada push a `main` (y a mano con *workflow_dispatch*) |
 | `CONTRIBUTING.md` § 7 | Cómo se calcula la versión y cómo se publica un release |
 
@@ -47,11 +47,13 @@ Decisiones:
 - `bootstrap-sha` apunta al `main` actual para no recorrer el historial anterior al proyecto.
 - `bump-minor-pre-major`: antes de `1.0.0` un cambio incompatible sube el *minor*, no el *major*.
 - `skip-snapshot` en el padrón (Java) para evitar los PR de versiones `-SNAPSHOT`.
+- `initial-version: 0.1.0`: sin un release previo, release-please ignora el `0.0.0` del manifest
+  y usa `1.0.0` por defecto. El primer PR de release (#134) propuso `motor-coincidencias 1.0.0`;
+  se cerró sin fusionar y se fijó la versión inicial en `0.1.0` (la `1.0.0` es la del cierre, M8).
 - La configuración se validó contra el JSON Schema oficial de release-please (0 errores).
 
-**Pendiente para que funcione en `main`:** crear el secreto `RELEASE_PLEASE_TOKEN` (ver
-sección 3). Sin él, el workflow usa `GITHUB_TOKEN`, que en esta organización no puede crear PRs
-y cuyos PRs no disparan el check obligatorio de commitlint.
+El secreto `RELEASE_PLEASE_TOKEN` está creado: sin él, el workflow usaría `GITHUB_TOKEN`, que en
+esta organización no puede crear PRs y cuyos PRs no disparan el check obligatorio de commitlint.
 
 ## 2. Configuración en GitHub
 
