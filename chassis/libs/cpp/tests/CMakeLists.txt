@@ -22,6 +22,7 @@ add_executable(chasis_tests
   test_log.cpp
   test_metricas.cpp
   test_config.cpp
+  test_salud.cpp
 )
 # nlohmann/json tambien en las pruebas, para leer el JSON que genera la libreria.
 target_link_libraries(chasis_tests
