@@ -95,6 +95,74 @@ services:
       timeout: 3s
       retries: 10
 
+  # ---------------------------------------------------------------------------
+  # Mensajería, correo de pruebas y gateway
+  # ---------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    networks: [ated]
+    environment:
+      # El usuario guest solo entra desde localhost: los servicios usan este usuario.
+      RABBITMQ_DEFAULT_USER: ${ATED_RABBITMQ_USER:-ated}
+      RABBITMQ_DEFAULT_PASS: ${ATED_RABBITMQ_PASSWORD:-ated-dev}
+    ports:
+      - "5672:5672"     # AMQP (para correr un servicio fuera de Docker)
+      - "15672:15672"   # consola de administración
+    volumes:
+      - datos-rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  # Servidor SMTP de pruebas: ningún correo sale a internet.
+  mailpit:
+    image: axllent/mailpit:v1.21.0
+    container_name: mailpit
+    restart: unless-stopped
+    networks: [ated]
+    environment:
+      MP_MAX_MESSAGES: 20000
+    ports:
+      - "1025:1025"     # SMTP
+      - "8025:8025"     # bandeja web
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # Gateway Traefik: único punto de entrada HTTP. Las rutas /api/v1/* y la validación de JWT
+  # se agregan en deploy/gateway/dynamic/ (PLT-15).
+  gateway:
+    image: traefik:v3.2
+    container_name: gateway
+    restart: unless-stopped
+    networks: [ated]
+    command:
+      - --entrypoints.web.address=:8080
+      - --ping=true
+      - --ping.entrypoint=web
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --log.format=json
+      - --accesslog=true
+      - --accesslog.format=json
+    volumes:
+      - ./gateway/dynamic:/etc/traefik/dynamic:ro
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--ping.entrypoint=web", "--entrypoints.web.address=:8080"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
 networks:
   ated:
     name: ated
@@ -103,3 +171,4 @@ volumes:
   datos-norte:
   datos-centro:
   datos-sur:
+  datos-rabbitmq:
