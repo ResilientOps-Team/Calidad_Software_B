@@ -19,6 +19,7 @@ add_executable(motor_tests
   test_normalizador.cpp
   test_similitud.cpp
   test_comparador.cpp
+  test_agrupador.cpp
 )
 target_link_libraries(motor_tests PRIVATE motor_dominio motor_avisos GTest::gtest_main)
 
