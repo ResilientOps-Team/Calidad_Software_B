@@ -16,4 +16,10 @@ flowchart TD
 | 4 | [Indicadores de calidad](04-indicadores-de-calidad.md) |
 | 5 | [Deuda técnica](05-deuda-tecnica.md) |
 
+Requisitos de calidad por servicio:
+
+| Grupo | Documento |
+|-------|-----------|
+| G5 · app-tablero | [g5-app-tablero.md](requisitos-servicios/g5-app-tablero.md) |
+
 Plantillas: [registro-defectos.csv](plantillas/registro-defectos.csv), [costos-calidad.csv](plantillas/costos-calidad.csv), [deuda-tecnica.csv](plantillas/deuda-tecnica.csv).
