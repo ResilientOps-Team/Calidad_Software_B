@@ -59,6 +59,78 @@ Umbrales comprometidos para este servicio (MOT-01):
 | Rendimiento de comparación | >= 50 000 comparaciones/s |
 | `POST /agrupar` con 10 000 registros | < 2 s |
 
+## Contrato (API)
+
+El contrato está en [`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1). Se escribe **antes**
+de implementar (ADR 0006): `padron-ciudadano` programa contra un mock del contrato mientras el
+motor no existe.
+
+| Operación | Para qué |
+|-----------|----------|
+| `POST /api/v1/normalizar` | Lista de nombres crudos → lista normalizada, en el mismo orden |
+| `POST /api/v1/comparar` | Dos registros → score por campo y total |
+| `POST /api/v1/agrupar` | Lote de hasta 10 000 registros + `umbral` → pares sobre el umbral y grupos |
+| `GET /health`, `GET /ready`, `GET /metrics` | Salud y métricas del chasis |
+
+Las tres operaciones de `/api/v1` son seguras e idempotentes y se pueden reintentar ante errores
+de conexión, 502, 503 y 504. Los errores usan Problem Details (RFC 9457); el tipo propio está
+documentado en [`api/problemas.md`](api/problemas.md).
+
+### Revisar el contrato (lint)
+
+Desde `services/motor-coincidencias/api`, con las reglas de [`.spectral.yaml`](api/.spectral.yaml):
+
+```
+docker run --rm -v "$PWD":/w -w /w stoplight/spectral:6 lint openapi.yaml
+```
+
+Spectral marca como error cualquier ejemplo que no cumpla su esquema.
+
+### Levantar el mock
+
+Desde `services/motor-coincidencias/api`:
+
+```
+docker run --rm -p 4010:4010 -v "$PWD":/w stoplight/prism:5 mock -m false -h 0.0.0.0 /w/openapi.yaml
+```
+
+La opción `-m false` es necesaria: con la imagen `stoplight/prism:5` (5.15.10), el modo
+multiproceso por defecto falla al arrancar (`Cannot read properties of undefined (reading 'isPrimary')`).
+
+El mock valida cada petición contra el contrato (responde 400, 415 o 422 igual que el motor) y
+devuelve los ejemplos del contrato. Para elegir un escenario:
+
+```
+# Ejemplo concreto de la respuesta 200
+curl -X POST localhost:4010/api/v1/comparar -H 'Content-Type: application/json' \
+  -H 'Prefer: example=materno-ausente' \
+  -d '{"a":{"id":"A1","nombres":"José","apellido_paterno":"Quispe"},"b":{"id":"B1","nombres":"JOSE","apellido_paterno":"QUISPE"}}'
+
+# Otro código de respuesta (p. ej. sobrecarga)
+curl -X POST localhost:4010/api/v1/agrupar -H 'Content-Type: application/json' \
+  -H 'Prefer: code=503' -d '{"registros":[],"umbral":0.92}'
+```
+
+Los scores de los ejemplos de `comparar` y `agrupar` son ilustrativos hasta que MOT-06 fije los
+pesos; los de `normalizar` son la salida real del dominio.
+
+**Diferencias conocidas entre el mock y el motor:**
+
+| Caso | Mock (Prism) | Motor |
+|------|--------------|-------|
+| Cuerpo con UTF-8 inválido | 200 (reemplaza el byte por U+FFFD) | 400 |
+| `id` repetido dentro de un lote | 200 | 422 |
+| Nombre con solo espacios duros (NBSP) | 422 | 422 cuando se corrija el NBSP en `normalizar` |
+| Scores | Los del ejemplo, sea cual sea la entrada | Calculados |
+
+### Cambiar el contrato
+
+- Un cambio incompatible (quitar o renombrar un campo, endurecer una validación, exigir
+  autenticación) se marca con `!` o `BREAKING CHANGE:` y lo aprueba el consumidor.
+- Agregar un campo a una respuesta o un campo opcional a una petición es compatible.
+- Si cambia la fórmula del score, cambia `algoritmo` y se avisa al padrón, que calibra su umbral
+  con ella.
+
 ## Tareas
 
 El backlog completo del servicio (MOT-01 a MOT-20) está en
