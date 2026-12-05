@@ -1,0 +1,4 @@
+# Scripts y configs se montan en contenedores Linux: siempre con fin de línea LF.
+*.sh  text eol=lf
+*.cfg text eol=lf
+*.yml text eol=lf
