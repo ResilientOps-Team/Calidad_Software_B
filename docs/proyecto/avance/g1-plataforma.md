@@ -5,18 +5,17 @@ Bitácora de lo que G1 creó y configuró en el repositorio y en la organizació
 los demás grupos sepan qué ya está disponible. El backlog completo está en
 [05-tareas/g1-plataforma.md](../05-tareas/g1-plataforma.md).
 
-**Última actualización:** 2026-11-30
+**Última actualización:** 2026-12-04
 
 ## Resumen
 
 | Estado | Tareas | Issues |
 |--------|--------|--------|
-| En revisión (PR #127) | PLT-02, PLT-03, PLT-04, PLT-05, PLT-06 | #13, #14, #15, #16, #17 |
-| Configurada, falta cerrar el issue | PLT-01 | #12 |
-| En curso (rama `ci/plataforma-release-please`) | PLT-21 | #32 |
-| En revisión (rama `chore/plataforma-estructura-servicios`) | PLT-07 | #18 |
-| Listo para tomar | PLT-08, PLT-09 | #19, #20 |
-| Backlog | PLT-10 … PLT-30 | #21 … #41 |
+| Hecho | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-21 | #12 … #15, #17, #18, #32 |
+| En revisión | PLT-18 (workflows reutilizables) | #29 |
+| En curso | PLT-05 (faltan integrantes en `g2-padron`), PLT-08 (`ESTANDAR.md`) | #16, #19 |
+| Listo para tomar | PLT-09, PLT-13 | #20, #24 |
+| Backlog | PLT-10 … PLT-30 (salvo las anteriores) | #21 … #41 |
 
 ## 1. Archivos agregados al repositorio
 
@@ -135,7 +134,7 @@ Configurada sobre `main` con branch protection:
 |-------|-------|
 | PR obligatorio para entrar a `main` | Sí |
 | Aprobaciones requeridas | 1 |
-| Revisión obligatoria del CODEOWNER | Sí |
+| Revisión obligatoria del CODEOWNER | No (desde 2026-12-04, por tiempos: basta 1 aprobación de cualquier miembro; CODEOWNERS sigue pidiendo revisión al equipo dueño) |
 | Descartar aprobaciones al subir commits nuevos | Sí |
 | Checks obligatorios | `Validar mensajes de commit` (commitlint) |
 | Rama actualizada con `main` antes del merge | Sí |
@@ -143,23 +142,42 @@ Configurada sobre `main` con branch protection:
 | Aplica también a administradores | Sí |
 | Force-push y borrado de `main` | Bloqueados |
 
-Cuando existan los workflows de cada servicio (PLT-18/PLT-19), sus checks se agregan a la
-lista de obligatorios.
+Cuando existan los workflows de cada servicio (PLT-19), sus checks se agregan a la lista de
+obligatorios.
+
+### 2.7 CI reutilizable por stack (PLT-18)
+
+Rama `ci/plataforma-workflows-reutilizables`. Guía de uso para los grupos en
+[chassis/build-logic/ci/README.md](../../../chassis/build-logic/ci/README.md).
+
+| Archivo | Qué hace |
+|---------|----------|
+| `.github/workflows/reutilizable-java.yml` | `mvn verify` (Temurin 21) y umbral de cobertura sobre `jacoco.csv` |
+| `.github/workflows/reutilizable-cpp.yml` | CMake + CTest con matriz GCC/Clang, cobertura con gcovr y job opcional de ASan + UBSan |
+| `.github/workflows/reutilizable-python.yml` | `ruff check`, pytest y `--cov-fail-under` |
+| `.github/workflows/reutilizable-flutter.yml` | `dart format`, `flutter analyze`, `flutter test --coverage` y umbral sobre `lcov.info` |
+| `.github/workflows/ci-plataforma.yml` | Autoprueba: C++ contra el motor real; Java, Python y Flutter contra `chassis/build-logic/ci/ejemplos/` |
+
+Decisiones:
+
+- Los workflows viven en `.github/workflows/` porque GitHub no admite `workflow_call` en otra
+  carpeta; `chassis/build-logic/ci/` guarda la documentación y los ejemplos.
+- Todos aplican el umbral de cobertura con el mismo parámetro `coverage-min` (70 % por defecto),
+  base de los quality gates de PLT-19.
+- Los valores de los parámetros pasan a los scripts por variables de entorno, no interpolados
+  en el `run`, para evitar inyección de comandos.
+- El CI de cada servicio lo crea su grupo (PAD-17, MOT-12, EVT-12, APP-13) con el ejemplo del
+  README: cada llamada ocupa entre 15 y 16 líneas de YAML (criterio: < 20).
 
 ## 3. Pendientes inmediatos de G1
 
-- [ ] Agregar a los integrantes de cada grupo a su equipo de GitHub (cierra PLT-05).
-- [x] Proteger `main` (PLT-01, #12).
-- [ ] Revisión y merge del PR de `chore/plataforma-gobierno-repositorio` (cierra #13 … #17).
-- [ ] PLT-21: abrir el PR de `ci/plataforma-release-please` cuando entre el #127 y crear el
-      secreto `RELEASE_PLEASE_TOKEN` (token *fine-grained* con permisos *Contents* y
-      *Pull requests* de lectura/escritura sobre este repositorio, o una GitHub App).
-- [ ] PLT-07: renombrar `service-a` → `padron-ciudadano` y crear las carpetas de los 5
-      componentes (#18). Desbloquea los esqueletos de G2, G4 y G5.
-- [ ] PLT-08: `ESTANDAR.md` de cada aspecto del chasis (#19).
+- [ ] Agregar integrantes a `g2-padron` (cierra PLT-05, #16).
+- [ ] PLT-18: revisión y merge de los workflows reutilizables (#29).
+- [ ] PLT-08: terminar los `ESTANDAR.md` del chasis (#19); desbloquea PLT-11.
 - [ ] PLT-09: ADR 0001–0007 (#20).
+- [ ] PLT-13: `deploy/docker-compose.yml` (#24); base del hito de la semana 6.
 
-**Hito de la semana 2:** esqueletos de los 5 componentes creados y `main` protegida.
+**Hito de la semana 2 cumplido:** esqueletos de los 5 componentes creados y `main` protegida.
 
 ## 4. Registro de cambios
 
@@ -171,3 +189,5 @@ lista de obligatorios.
 | 2026-11-30 | PR #127 abierto; `main` protegida (PR, 1 aprobación, CODEOWNER, commitlint) |
 | 2026-11-30 | PLT-21: release-please por servicio en la rama `ci/plataforma-release-please` |
 | 2026-12-04 | PLT-07: `service-a` → `padron-ciudadano`, esqueleto de `app-tablero` y carpetas de la estructura objetivo en la rama `chore/plataforma-estructura-servicios` |
+| 2026-12-04 | Protección de `main`: la revisión del CODEOWNER deja de ser obligatoria (1 aprobación de cualquier miembro) |
+| 2026-12-04 | PLT-18: workflows reutilizables para Java, C++, Python y Flutter con autoprueba |
