@@ -18,8 +18,11 @@ FetchContent_MakeAvailable(googletest)
 
 add_executable(chasis_tests
   test_traza.cpp
+  test_problema.cpp
 )
-target_link_libraries(chasis_tests PRIVATE ated_chasis chasis_avisos GTest::gtest_main)
+# nlohmann/json tambien en las pruebas, para leer el JSON que genera la libreria.
+target_link_libraries(chasis_tests
+  PRIVATE ated_chasis chasis_avisos nlohmann_json::nlohmann_json GTest::gtest_main)
 
 include(GoogleTest)
 gtest_discover_tests(chasis_tests)
