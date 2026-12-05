@@ -36,6 +36,27 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+## Cobertura
+
+Requiere [gcovr](https://gcovr.com) (`pipx install gcovr`). Un solo comando compila con
+`--coverage`, ejecuta las pruebas y genera el reporte:
+
+```
+CC=gcc-12 CXX=g++-12 cmake -B build-cov -DMOTOR_COBERTURA=ON && cmake --build build-cov --target cobertura
+```
+
+- Muestra en la consola la cobertura por archivo, con las líneas sin cubrir.
+- Deja el reporte HTML con el código anotado en `build-cov/cobertura/index.html`.
+- Falla si la cobertura de líneas baja del 70 % (`-DMOTOR_COBERTURA_MIN=<n>` lo cambia). Usa las
+  mismas opciones de gcovr que la CI.
+
+gcov tiene que ser de la misma versión que el compilador: con `g++-12`, el `gcov` por defecto de
+Ubuntu 22.04 (11.x) no lee los datos y gcovr falla. CMake elige el que acompaña al compilador
+(`gcov-12`, o `llvm-cov gcov` con Clang) y avisa si la versión no coincide. Clang cuenta las
+líneas de otra forma, así que su porcentaje no es comparable con el de GCC. La CI mide con GCC.
+
+No se combina con `MOTOR_SANITIZERS`: usa un directorio de build distinto para cada uno.
+
 ## Compilar con sanitizers (ASan + UBSan)
 
 ```
