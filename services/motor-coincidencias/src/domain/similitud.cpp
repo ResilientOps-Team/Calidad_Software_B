@@ -89,11 +89,36 @@ double jaro(std::u32string_view a, std::u32string_view b) {
   const auto m = static_cast<double>(coincidencias);
   const auto largo_a = static_cast<double>(a.size());
   const auto largo_b = static_cast<double>(b.size());
-  const double transposiciones = static_cast<double>(desordenadas) / 2.0;
+  // strcmp95: la mitad truncada, no la mitad exacta (3 desajustes -> 1).
+  const auto transposiciones = static_cast<double>(desordenadas / 2);
   return (m / largo_a + m / largo_b + (m - transposiciones) / m) / 3.0;
 }
 
 }  // namespace
+
+std::size_t levenshtein(std::string_view a, std::string_view b) {
+  const std::u32string puntos_a = decodificar_utf8(a);
+  const std::u32string puntos_b = decodificar_utf8(b);
+
+  // Programacion dinamica con dos filas: fila[j] = distancia entre los
+  // primeros i puntos de a y los primeros j puntos de b.
+  std::vector<std::size_t> fila(puntos_b.size() + 1);
+  for (std::size_t j = 0; j <= puntos_b.size(); ++j) {
+    fila[j] = j;
+  }
+  for (std::size_t i = 1; i <= puntos_a.size(); ++i) {
+    std::size_t diagonal = fila[0];
+    fila[0] = i;
+    for (std::size_t j = 1; j <= puntos_b.size(); ++j) {
+      const std::size_t anterior = fila[j];
+      const std::size_t sustitucion =
+          diagonal + (puntos_a[i - 1] == puntos_b[j - 1] ? 0 : 1);
+      fila[j] = std::min({fila[j] + 1, fila[j - 1] + 1, sustitucion});
+      diagonal = anterior;
+    }
+  }
+  return fila[puntos_b.size()];
+}
 
 double jaro_winkler(std::string_view a, std::string_view b) {
   if (a.empty() && b.empty()) {
@@ -106,6 +131,13 @@ double jaro_winkler(std::string_view a, std::string_view b) {
   const std::u32string puntos_a = decodificar_utf8(a);
   const std::u32string puntos_b = decodificar_utf8(b);
   const double base = jaro(puntos_a, puntos_b);
+
+  // strcmp95: el bono de prefijo solo se aplica si el Jaro base supera 0.7
+  // (boost threshold de Winkler); igual que rapidfuzz y jellyfish.
+  constexpr double kUmbralDeBono = 0.7;
+  if (base <= kUmbralDeBono) {
+    return base;
+  }
 
   constexpr double kPesoPrefijo = 0.1;
   constexpr std::size_t kMaxPrefijo = 4;
