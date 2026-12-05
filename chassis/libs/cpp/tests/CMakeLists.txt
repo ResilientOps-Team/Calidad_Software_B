@@ -37,3 +37,18 @@ include(GoogleTest)
 # (p. ej. .../Vacia), sin los bytes del parametro, que cambian en cada ejecucion
 # y rompen `ctest --rerun-failed`.
 gtest_discover_tests(chasis_tests DISCOVERY_MODE PRE_TEST NO_PRETTY_VALUES)
+
+# Conformidad (chassis/tests, PLT-11) contra el servidor de ejemplo, con --logs.
+# Necesita Python 3.12+ (requires-python del paquete); si no esta, se omite.
+# Python3_FOUND y no Python3_Interpreter_FOUND: este sigue en TRUE si el unico
+# Python encontrado es mas viejo (GoogleTest ya busco uno sin version).
+find_package(Python3 3.12 COMPONENTS Interpreter)
+if(Python3_FOUND AND TARGET chasis_ejemplo)
+  set(CHASIS_PUERTO_CONFORMIDAD 18090 CACHE STRING "Puerto del servidor de ejemplo en la prueba de conformidad")
+  add_test(NAME conformidad
+    COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/conformidad.sh $<TARGET_FILE:chasis_ejemplo>
+            ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/../../tests/src ${CHASIS_PUERTO_CONFORMIDAD})
+  set_tests_properties(conformidad PROPERTIES TIMEOUT 60)
+else()
+  message(STATUS "Prueba de conformidad omitida: hace falta Python 3.12+ (-DPython3_EXECUTABLE=...)")
+endif()
