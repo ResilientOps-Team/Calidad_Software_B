@@ -13,4 +13,3 @@ includePaths:
 excludePaths:
  - .*_deps.*
  - .*/tests/.*
-timeout: 15000

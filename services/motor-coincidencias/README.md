@@ -164,16 +164,17 @@ cmake --build build-mull
 mull-runner-18 build-mull/tests/motor_tests
 ```
 
-Resultado actual: 88 % de mutation score (criterio: >= 60 %). Los sobrevivientes están
-analizados uno por uno en el PR de MOT-15; son de dos familias y ninguno indica una prueba
-faltante:
+Resultado actual: 88 % de mutation score (criterio: >= 60 %), medido con Mull 0.39.1 /
+LLVM 18.1.3. Los sobrevivientes están analizados uno por uno en el PR de MOT-15; son de
+dos familias y ninguno indica una prueba faltante:
 
-- Equivalentes estrictos: no cambian el comportamiento observable (p. ej. la ventana de
-  Jaro con cadenas de una letra, o índices que caen en el terminador nulo de
-  `basic_string`, que es un acceso definido).
+- Equivalentes estrictos: no cambian el comportamiento observable (p. ej. índices que
+  caen en el terminador nulo de `basic_string`, que es un acceso definido, o un Jaro base
+  que en `double` nunca iguala exactamente el umbral 0.7 del bono de Winkler).
 - Observables solo con UTF-8 inválido: cambian cómo se decodifica un byte líder `0xC0` o
-  una secuencia truncada. La API rechaza ese cuerpo con 400 antes de llegar al dominio, y
-  la suite de fuzz bajo sanitizers cubre que no haya UB.
+  una secuencia truncada. La API deberá rechazar ese cuerpo con 400 (contrato, decisión
+  D7; llega con MOT-08); mientras tanto el dominio es total y no tiene UB con esas
+  entradas (verificado con sanitizers).
 
 Si un cambio en `src/domain` baja el score o revive un mutante no documentado, falta una
 prueba.
