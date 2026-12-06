@@ -116,9 +116,39 @@ jobs:
       - name: pylint (mínimo 9.0, ver pyproject.toml)
         run: python -m pylint src
 
+  auditoria:
+    name: Auditoría de dependencias (pip-audit)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.servicio == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/eventos-trazabilidad
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar pip-audit
+        run: python -m pip install --upgrade pip pip-audit
+      - name: Auditar las dependencias del servicio
+        # Falla ante cualquier vulnerabilidad conocida, también las altas (EVT-16).
+        run: |
+          python -m pip_audit . --progress-spinner off --format json --output pip-audit.json || estado=$?
+          python -m pip_audit . --progress-spinner off --format markdown >> "$GITHUB_STEP_SUMMARY" || true
+          exit "${estado:-0}"
+      - name: Publicar reporte
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pip-audit-eventos
+          path: services/eventos-trazabilidad/pip-audit.json
+          if-no-files-found: ignore
+
   resultado:
     name: Eventos · Resultado
-    needs: [cambios, python, bdd, estatico]
+    needs: [cambios, python, bdd, estatico, auditoria]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
