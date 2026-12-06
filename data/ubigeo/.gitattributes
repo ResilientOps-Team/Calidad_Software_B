@@ -1,0 +1,4 @@
+# La fuente se guarda byte a byte como se descargó (cp1252, ";" y CRLF): git no la convierte.
+fuente/** -text
+# El CSV normalizado usa LF en todos los sistemas.
+ubigeo_distritos.csv text eol=lf
