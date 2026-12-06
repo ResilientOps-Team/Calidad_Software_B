@@ -1,0 +1,14 @@
+# Servicio mínimo para probar chassis/build-logic/docker/python.Dockerfile (no es un servicio real).
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ejemplo-docker-python"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["uvicorn==0.32.1"]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = ["main"]

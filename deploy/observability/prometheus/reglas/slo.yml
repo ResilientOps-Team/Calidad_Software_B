@@ -1,0 +1,155 @@
+# SLIs, SLOs y alertas de burn rate de ATED-Perú (PLT-26).
+#
+# SLOs (docs/proyecto/04-plan-por-modulos.md, módulo 7):
+#   1. Disponibilidad del gateway ≥ 99 %        → presupuesto de error 1 %
+#   2. p95 de /api/v1/* ≤ 300 ms                 → ≥ 95 % de peticiones en ≤ 0,3 s (presupuesto 5 %)
+#   3. 0 errores 5xx al caer un nodo de BD       → panel de errores 5xx junto al estado de nodos
+#   4. 99 % de mensajes de campaña en < 60 s     → pendiente de las métricas de notificaciones (G4)
+#
+# Burn rate = tasa de error observada / presupuesto de error. Un burn rate de 1 gasta justo el
+# presupuesto en la ventana del SLO; 14,4 lo agota en ~2 días y 6 en ~5 días (de 30).
+# Alertas multiventana del libro de SRE de Google: una ventana larga y una corta deben superar
+# el umbral a la vez, para alertar rápido y dejar de alertar en cuanto el problema se corrige.
+
+groups:
+  # --------------------------------------------------------------------------------------
+  # SLO 1 · Disponibilidad del gateway (respuestas que no son 5xx)
+  # --------------------------------------------------------------------------------------
+  - name: slo-disponibilidad-gateway
+    rules:
+      - record: ated:gateway_errores:ratio_rate5m
+        expr: |
+          sum(rate(traefik_entrypoint_requests_total{entrypoint="web",code=~"5.."}[5m]))
+          / sum(rate(traefik_entrypoint_requests_total{entrypoint="web"}[5m]))
+      - record: ated:gateway_errores:ratio_rate30m
+        expr: |
+          sum(rate(traefik_entrypoint_requests_total{entrypoint="web",code=~"5.."}[30m]))
+          / sum(rate(traefik_entrypoint_requests_total{entrypoint="web"}[30m]))
+      - record: ated:gateway_errores:ratio_rate1h
+        expr: |
+          sum(rate(traefik_entrypoint_requests_total{entrypoint="web",code=~"5.."}[1h]))
+          / sum(rate(traefik_entrypoint_requests_total{entrypoint="web"}[1h]))
+      - record: ated:gateway_errores:ratio_rate6h
+        expr: |
+          sum(rate(traefik_entrypoint_requests_total{entrypoint="web",code=~"5.."}[6h]))
+          / sum(rate(traefik_entrypoint_requests_total{entrypoint="web"}[6h]))
+
+      - record: ated:gateway_disponibilidad:ratio_rate1h
+        expr: 1 - ated:gateway_errores:ratio_rate1h
+
+      - record: ated:gateway_burn_rate:5m
+        expr: ated:gateway_errores:ratio_rate5m / 0.01
+      - record: ated:gateway_burn_rate:30m
+        expr: ated:gateway_errores:ratio_rate30m / 0.01
+      - record: ated:gateway_burn_rate:1h
+        expr: ated:gateway_errores:ratio_rate1h / 0.01
+      - record: ated:gateway_burn_rate:6h
+        expr: ated:gateway_errores:ratio_rate6h / 0.01
+
+      - alert: SLODisponibilidadQuemaRapida
+        expr: ated:gateway_burn_rate:1h > 14.4 and ated:gateway_burn_rate:5m > 14.4
+        for: 2m
+        labels: { severity: critica, slo: disponibilidad-gateway }
+        annotations:
+          summary: El gateway gasta el presupuesto de error 14 veces más rápido de lo permitido
+          description: "Burn rate 1h = {{ $value | printf \"%.1f\" }}. A este ritmo el presupuesto de 1 % se agota en ~2 días."
+      - alert: SLODisponibilidadQuemaLenta
+        expr: ated:gateway_burn_rate:6h > 6 and ated:gateway_burn_rate:30m > 6
+        for: 15m
+        labels: { severity: aviso, slo: disponibilidad-gateway }
+        annotations:
+          summary: El gateway gasta el presupuesto de error 6 veces más rápido de lo permitido
+          description: "Burn rate 6h = {{ $value | printf \"%.1f\" }}. A este ritmo el presupuesto se agota en ~5 días."
+
+  # --------------------------------------------------------------------------------------
+  # SLO 2 · Latencia de las APIs: ≥ 95 % de las peticiones en ≤ 300 ms (p95 ≤ 300 ms)
+  # Se mide en el gateway, por servicio de Traefik, con el bucket le="0.3".
+  # --------------------------------------------------------------------------------------
+  - name: slo-latencia-api
+    rules:
+      - record: ated:api_lentas:ratio_rate5m
+        expr: |
+          1 - (
+            sum(rate(traefik_service_request_duration_seconds_bucket{service=~"(padron-ciudadano|eventos-trazabilidad|notificaciones)@file",le="0.3"}[5m]))
+            / sum(rate(traefik_service_request_duration_seconds_count{service=~"(padron-ciudadano|eventos-trazabilidad|notificaciones)@file"}[5m]))
+          )
+      - record: ated:api_lentas:ratio_rate30m
+        expr: |
+          1 - (
+            sum(rate(traefik_service_request_duration_seconds_bucket{service=~"(padron-ciudadano|eventos-trazabilidad|notificaciones)@file",le="0.3"}[30m]))
+            / sum(rate(traefik_service_request_duration_seconds_count{service=~"(padron-ciudadano|eventos-trazabilidad|notificaciones)@file"}[30m]))
+          )
+      - record: ated:api_lentas:ratio_rate1h
+        expr: |
+          1 - (
+            sum(rate(traefik_service_request_duration_seconds_bucket{service=~"(padron-ciudadano|eventos-trazabilidad|notificaciones)@file",le="0.3"}[1h]))
+            / sum(rate(traefik_service_request_duration_seconds_count{service=~"(padron-ciudadano|eventos-trazabilidad|notificaciones)@file"}[1h]))
+          )
+      - record: ated:api_lentas:ratio_rate6h
+        expr: |
+          1 - (
+            sum(rate(traefik_service_request_duration_seconds_bucket{service=~"(padron-ciudadano|eventos-trazabilidad|notificaciones)@file",le="0.3"}[6h]))
+            / sum(rate(traefik_service_request_duration_seconds_count{service=~"(padron-ciudadano|eventos-trazabilidad|notificaciones)@file"}[6h]))
+          )
+
+      - record: ated:api_burn_rate:5m
+        expr: ated:api_lentas:ratio_rate5m / 0.05
+      - record: ated:api_burn_rate:30m
+        expr: ated:api_lentas:ratio_rate30m / 0.05
+      - record: ated:api_burn_rate:1h
+        expr: ated:api_lentas:ratio_rate1h / 0.05
+      - record: ated:api_burn_rate:6h
+        expr: ated:api_lentas:ratio_rate6h / 0.05
+
+      # p95 por servicio con el histograma del estándar de métricas del chasis.
+      - record: ated:servicio_latencia_p95:5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, service) (rate(http_request_duration_seconds_bucket{route=~"/api/v1/.*"}[5m])))
+      - record: ated:servicio_errores:ratio_rate5m
+        expr: |
+          sum by (service) (rate(http_requests_total{route=~"/api/v1/.*",status=~"5.."}[5m]))
+          / sum by (service) (rate(http_requests_total{route=~"/api/v1/.*"}[5m]))
+
+      - alert: SLOLatenciaQuemaRapida
+        expr: ated:api_burn_rate:1h > 14.4 and ated:api_burn_rate:5m > 14.4
+        for: 2m
+        labels: { severity: critica, slo: latencia-api }
+        annotations:
+          summary: Demasiadas peticiones a /api/v1/* tardan más de 300 ms
+          description: "Burn rate 1h = {{ $value | printf \"%.1f\" }} sobre un presupuesto de 5 % de peticiones lentas."
+      - alert: SLOLatenciaQuemaLenta
+        expr: ated:api_burn_rate:6h > 6 and ated:api_burn_rate:30m > 6
+        for: 15m
+        labels: { severity: aviso, slo: latencia-api }
+        annotations:
+          summary: Las peticiones lentas a /api/v1/* gastan el presupuesto 6 veces más rápido
+          description: "Burn rate 6h = {{ $value | printf \"%.1f\" }}."
+
+  # --------------------------------------------------------------------------------------
+  # Estado de la plataforma
+  # --------------------------------------------------------------------------------------
+  - name: plataforma
+    rules:
+      - alert: NodoBDCaido
+        expr: up{job="cockroachdb"} == 0
+        for: 30s
+        labels: { severity: critica }
+        annotations:
+          summary: "{{ $labels.nodo }} no responde"
+          description: El cluster sigue con 2 de 3 réplicas; si cae otro nodo se pierde el quórum.
+      # Solo alerta por servicios que estuvieron arriba en la última hora (los que aún no se
+      # levantan no generan ruido).
+      - alert: ServicioCaido
+        expr: up{job="servicios"} == 0 and max_over_time(up{job="servicios"}[1h]) == 1
+        for: 1m
+        labels: { severity: critica }
+        annotations:
+          summary: "{{ $labels.componente }} dejó de responder /metrics"
+      - alert: Errores5xxConNodoCaido
+        expr: |
+          sum(increase(traefik_entrypoint_requests_total{entrypoint="web",code=~"5.."}[5m])) > 0
+          and on() (count(up{job="cockroachdb"} == 0) > 0)
+        labels: { severity: aviso, slo: cero-5xx-con-nodo-caido }
+        annotations:
+          summary: Hubo respuestas 5xx mientras un nodo de BD estaba caído
