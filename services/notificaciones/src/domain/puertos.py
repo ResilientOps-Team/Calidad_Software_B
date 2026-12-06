@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Protocol
 from uuid import UUID
 
@@ -55,6 +55,14 @@ class RepositorioCampanas(Protocol):
     def guardar(self, campana: Campana) -> None: ...
 
     def obtener(self, campana_id: UUID) -> Campana: ...
+
+    def modificar(self, campana_id: UUID, cambio: Callable[[Campana], None]) -> Campana:
+        """Aplica `cambio` a la campaña de forma atómica y devuelve el resultado.
+
+        Varios workers actualizan la misma campaña a la vez: leer, cambiar y guardar por separado
+        perdería contadores. Si `cambio` lanza un error, la campaña no se modifica.
+        """
+        ...
 
 
 class EnviadorCorreo(Protocol):

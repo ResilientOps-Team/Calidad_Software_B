@@ -73,6 +73,9 @@ class CrearCampana:
             self._repositorio.guardar(campana)
             return campana
         campana.encolar(len(destinatarios))
+        # Primero se guarda: un worker en otro proceso puede recibir el primer mensaje antes de que
+        # termine el bucle y necesita encontrar la campaña.
+        self._repositorio.guardar(campana)
 
         for productor in destinatarios:
             self._cola.publicar(
@@ -86,7 +89,6 @@ class CrearCampana:
                 ),
             )
 
-        self._repositorio.guardar(campana)
         return campana
 
     def _recolectar_productores(self, criterios: CriteriosSegmentacion) -> list[Productor]:

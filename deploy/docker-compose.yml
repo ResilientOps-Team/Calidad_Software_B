@@ -290,6 +290,9 @@ services:
       ATED_DB_PORT: "26257"
       ATED_DB_NAME: notificaciones
       ATED_DB_USER: notificaciones
+      # La API y los workers son procesos distintos: comparten la cola y las campañas.
+      ATED_COLA: rabbitmq
+      ATED_REPOSITORIO: cockroach
       ATED_RABBITMQ_URL: amqp://${ATED_RABBITMQ_USER:-ated}:${ATED_RABBITMQ_PASSWORD:-ated-dev}@rabbitmq:5672/
       ATED_SMTP_HOST: mailpit
       ATED_SMTP_PORT: "1025"

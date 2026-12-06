@@ -7,11 +7,11 @@ from api.errores import registrar_manejadores
 from api.metricas import Metricas, middleware_metricas
 from api.trazabilidad import middleware_traceparent
 from application.casos_uso import CrearCampana, ObtenerCampana
-from domain.puertos import ColaMensajes
+from domain.puertos import ColaMensajes, RepositorioCampanas
 from infrastructure.config import Config
 from infrastructure.fabrica_cola import crear_cola
+from infrastructure.fabrica_repositorio import crear_repositorio
 from infrastructure.padron_memoria import PadronEnMemoria
-from infrastructure.repositorio_memoria import RepositorioCampanasEnMemoria
 from infrastructure.sli import SliEntrega
 
 
@@ -20,13 +20,13 @@ def crear_app(
     *,
     padron: PadronEnMemoria | None = None,
     cola: ColaMensajes | None = None,
-    repositorio: RepositorioCampanasEnMemoria | None = None,
+    repositorio: RepositorioCampanas | None = None,
     sli: SliEntrega | None = None,
 ) -> FastAPI:
     config = config or Config.desde_entorno()
     padron = padron or PadronEnMemoria()
     cola = cola or crear_cola(config)
-    repositorio = repositorio or RepositorioCampanasEnMemoria()
+    repositorio = repositorio or crear_repositorio(config)
 
     aplicacion = FastAPI(
         title="ATED-Perú · notificaciones",
