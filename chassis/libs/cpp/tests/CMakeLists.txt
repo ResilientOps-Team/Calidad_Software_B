@@ -21,6 +21,8 @@ add_executable(chasis_tests
   test_problema.cpp
   test_log.cpp
   test_metricas.cpp
+  test_config.cpp
+  test_salud.cpp
 )
 # nlohmann/json tambien en las pruebas, para leer el JSON que genera la libreria.
 target_link_libraries(chasis_tests
@@ -30,4 +32,7 @@ include(GoogleTest)
 # PRE_TEST: los tests se listan al ejecutar ctest, no al compilar. Con un kernel
 # con ASLR de 32 bits (vm.mmap_rnd_bits=32), el binario con TSan de GCC 12 y 14
 # aborta ("unexpected memory mapping") salvo con `setarch -R`; asi al menos compila.
-gtest_discover_tests(chasis_tests DISCOVERY_MODE PRE_TEST)
+# NO_PRETTY_VALUES: el nombre de un caso parametrizado es el que le da el test
+# (p. ej. .../Vacia), sin los bytes del parametro, que cambian en cada ejecucion
+# y rompen `ctest --rerun-failed`.
+gtest_discover_tests(chasis_tests DISCOVERY_MODE PRE_TEST NO_PRETTY_VALUES)

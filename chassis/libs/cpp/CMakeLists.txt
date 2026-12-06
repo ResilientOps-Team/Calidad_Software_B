@@ -62,6 +62,8 @@ add_library(ated_chasis
   src/problema.cpp
   src/log.cpp
   src/metricas.cpp
+  src/config.cpp
+  src/salud.cpp
 )
 add_library(ated::chasis ALIAS ated_chasis)
 target_include_directories(ated_chasis PUBLIC include)
