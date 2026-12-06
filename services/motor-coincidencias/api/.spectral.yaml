@@ -1,0 +1,2 @@
+# Reglas del linter del contrato (MOT-03). Ver ../README.md, sección "Contrato".
+extends: ["spectral:oas"]

@@ -1,0 +1,23 @@
+{
+  "semilla": 2026,
+  "personas": 200,
+  "duplicados_porcentaje": 15.0,
+  "personas_con_duplicado": 30,
+  "registros_totales": 237,
+  "registros_por_fuente": {
+    "MINSA": 101,
+    "MINAGRI": 92,
+    "PRODUCE": 44
+  },
+  "errores": {
+    "sin_tildes": 50,
+    "typo": 17,
+    "apellidos_juntos": 9,
+    "sin_apellido_materno": 9,
+    "segundo_nombre_omitido": 20,
+    "espacios_extra": 13,
+    "dni_faltante": 12,
+    "dni_sin_cero": 1,
+    "fecha_faltante": 2
+  }
+}

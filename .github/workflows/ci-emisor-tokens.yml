@@ -1,0 +1,23 @@
+name: CI · Plataforma (emisor de tokens del gateway)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - deploy/gateway/emisor-tokens/**
+      - .github/workflows/ci-emisor-tokens.yml
+  push:
+    branches: [main]
+    paths:
+      - deploy/gateway/emisor-tokens/**
+      - .github/workflows/ci-emisor-tokens.yml
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    uses: ./.github/workflows/reutilizable-python.yml
+    with:
+      working-directory: deploy/gateway/emisor-tokens
+      coverage-min: 80

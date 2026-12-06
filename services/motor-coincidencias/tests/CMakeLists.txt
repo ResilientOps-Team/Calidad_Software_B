@@ -18,8 +18,32 @@ add_executable(motor_tests
   test_servicio_info.cpp
   test_normalizador.cpp
   test_similitud.cpp
+  test_comparador.cpp
+  test_agrupador.cpp
+  test_config_motor.cpp
+  test_puntero.cpp
+  test_lectura.cpp
 )
-target_link_libraries(motor_tests PRIVATE motor_dominio motor_avisos GTest::gtest_main)
+target_link_libraries(motor_tests PRIVATE motor_dominio motor_api motor_avisos GTest::gtest_main)
 
 include(GoogleTest)
-gtest_discover_tests(motor_tests)
+# PRE_TEST: las pruebas se listan al correr ctest, no al compilar. Con
+# MOTOR_TSAN el binario aborta fuera de `setarch -R` en kernels con
+# vm.mmap_rnd_bits=32, y el listado en POST_BUILD rompia la compilacion.
+gtest_discover_tests(motor_tests DISCOVERY_MODE PRE_TEST)
+
+# Conformidad del chasis (chassis/tests, PLT-11) contra el motor, con el mismo
+# script que la libreria. Necesita Python 3.12+ (requires-python del paquete);
+# si no esta, se omite. Python3_FOUND y no Python3_Interpreter_FOUND: este sigue
+# en TRUE si el unico Python encontrado es mas viejo.
+find_package(Python3 3.12 COMPONENTS Interpreter)
+if(Python3_FOUND)
+  set(MOTOR_PUERTO_CONFORMIDAD 18082 CACHE STRING "Puerto del motor en la prueba de conformidad")
+  set(_chasis ${PROJECT_SOURCE_DIR}/../../chassis)
+  add_test(NAME conformidad
+    COMMAND sh ${_chasis}/libs/cpp/tests/conformidad.sh $<TARGET_FILE:motor>
+            ${Python3_EXECUTABLE} ${_chasis}/tests/src ${MOTOR_PUERTO_CONFORMIDAD})
+  set_tests_properties(conformidad PROPERTIES TIMEOUT 60)
+else()
+  message(STATUS "Prueba de conformidad omitida: hace falta Python 3.12+ (-DPython3_EXECUTABLE=...)")
+endif()

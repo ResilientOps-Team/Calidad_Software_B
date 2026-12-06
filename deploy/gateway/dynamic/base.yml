@@ -1,0 +1,9 @@
+# Configuración dinámica del gateway (Traefik, proveedor de archivos).
+# Middlewares comunes. Las rutas /api/v1/* y la validación de JWT están en rutas.yml (PLT-15).
+http:
+  middlewares:
+    cabeceras-seguras:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: no-referrer

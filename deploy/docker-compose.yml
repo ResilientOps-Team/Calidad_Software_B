@@ -1,0 +1,414 @@
+# ATED-Perú · sistema completo con una sola orden (PLT-13).
+#
+#   cd deploy
+#   docker compose up -d
+#
+# Guía de uso, puertos y ensayo de caída de un nodo: deploy/README.md
+
+name: ated
+
+x-nodo-cockroach: &nodo-cockroach
+  image: cockroachdb/cockroach:v24.2.5
+  restart: unless-stopped
+  networks: [ated]
+  # Al apagar un nodo (docker stop), CockroachDB primero cede sus leases a los otros nodos.
+  # Con los 10 s por defecto Docker lo mataría a medio camino.
+  stop_grace_period: 60s
+  healthcheck:
+    # La imagen no trae curl: se consulta /health?ready=1 con bash.
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health?ready=1 HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+    interval: 5s
+    timeout: 3s
+    retries: 30
+    start_period: 10s
+
+# Valores comunes de los componentes (descubrimiento por nombre DNS, configuración ATED_*).
+x-componente: &componente
+  restart: unless-stopped
+  networks: [ated]
+
+x-depende-de-bd: &depende-de-bd
+  haproxy:
+    condition: service_healthy
+  db-init:
+    condition: service_completed_successfully
+
+services:
+  # ---------------------------------------------------------------------------
+  # Base de datos distribuida: 3 nodos, factor de replicación 3 (sección 2.4)
+  # ---------------------------------------------------------------------------
+  nodo-norte:
+    <<: *nodo-cockroach
+    container_name: nodo-norte
+    hostname: nodo-norte
+    command: >-
+      start --insecure
+      --join=nodo-norte:26257,nodo-centro:26257,nodo-sur:26257
+      --listen-addr=:26257 --advertise-addr=nodo-norte:26257 --http-addr=:8080
+      --locality=region=norte --cache=256MiB --max-sql-memory=256MiB
+    volumes:
+      - datos-norte:/cockroach/cockroach-data
+
+  nodo-centro:
+    <<: *nodo-cockroach
+    container_name: nodo-centro
+    hostname: nodo-centro
+    command: >-
+      start --insecure
+      --join=nodo-norte:26257,nodo-centro:26257,nodo-sur:26257
+      --listen-addr=:26257 --advertise-addr=nodo-centro:26257 --http-addr=:8080
+      --locality=region=centro --cache=256MiB --max-sql-memory=256MiB
+    volumes:
+      - datos-centro:/cockroach/cockroach-data
+
+  nodo-sur:
+    <<: *nodo-cockroach
+    container_name: nodo-sur
+    hostname: nodo-sur
+    command: >-
+      start --insecure
+      --join=nodo-norte:26257,nodo-centro:26257,nodo-sur:26257
+      --listen-addr=:26257 --advertise-addr=nodo-sur:26257 --http-addr=:8080
+      --locality=region=sur --cache=256MiB --max-sql-memory=256MiB
+    volumes:
+      - datos-sur:/cockroach/cockroach-data
+
+  # Inicializa el cluster y ejecuta deploy/database/init/*.sql en orden (bases lógicas,
+  # usuarios, factor de replicación 3). Todo es idempotente: corre en cada `up`.
+  db-init:
+    image: cockroachdb/cockroach:v24.2.5
+    networks: [ated]
+    restart: "no"
+    depends_on: [nodo-norte, nodo-centro, nodo-sur]
+    volumes:
+      - ./database/init:/init:ro
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -e
+        until cockroach init --insecure --host=nodo-norte:26257 > /tmp/init.log 2>&1 \
+              || grep -q "already been initialized" /tmp/init.log; do
+          echo "db-init: esperando a los nodos..."
+          sleep 2
+        done
+        echo "db-init: cluster inicializado"
+        until cockroach sql --insecure --host=nodo-norte:26257 -e "SELECT 1" > /dev/null 2>&1; do
+          echo "db-init: esperando SQL..."
+          sleep 2
+        done
+        for script in /init/*.sql; do
+          echo "db-init: ejecutando $$(basename "$$script")"
+          cockroach sql --insecure --host=nodo-norte:26257 --file="$$script"
+        done
+        echo "db-init: bases, usuarios y replicación listos"
+
+  # Punto de entrada único a la BD: los servicios usan haproxy:26257.
+  haproxy:
+    image: haproxy:2.8-alpine
+    container_name: haproxy
+    restart: unless-stopped
+    networks: [ated]
+    depends_on: [nodo-norte, nodo-centro, nodo-sur]
+    volumes:
+      - ./database/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "26257:26257"   # SQL (PostgreSQL)
+      - "8088:8088"     # consola web de CockroachDB
+      - "8404:8404"     # estado del balanceador
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8404/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---------------------------------------------------------------------------
+  # Mensajería, correo de pruebas y gateway
+  # ---------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    networks: [ated]
+    environment:
+      # El usuario guest solo entra desde localhost: los servicios usan este usuario.
+      RABBITMQ_DEFAULT_USER: ${ATED_RABBITMQ_USER:-ated}
+      RABBITMQ_DEFAULT_PASS: ${ATED_RABBITMQ_PASSWORD:-ated-dev}
+    ports:
+      - "5672:5672"     # AMQP (para correr un servicio fuera de Docker)
+      - "15672:15672"   # consola de administración
+    volumes:
+      - datos-rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  # Servidor SMTP de pruebas: ningún correo sale a internet.
+  mailpit:
+    image: axllent/mailpit:v1.21.0
+    container_name: mailpit
+    restart: unless-stopped
+    networks: [ated]
+    environment:
+      MP_MAX_MESSAGES: 20000
+    ports:
+      - "1025:1025"     # SMTP
+      - "8025:8025"     # bandeja web
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # Gateway Traefik: único punto de entrada HTTP. Las rutas /api/v1/* y la validación de JWT
+  # se agregan en deploy/gateway/dynamic/ (PLT-15).
+  gateway:
+    image: traefik:v3.2
+    container_name: gateway
+    restart: unless-stopped
+    networks: [ated]
+    command:
+      - --entrypoints.web.address=:8080
+      - --ping=true
+      - --ping.entrypoint=web
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --providers.file.watch=true
+      - --log.format=json
+      - --accesslog=true
+      - --accesslog.format=json
+      # El access log guarda la cabecera traceparent: así el gateway aparece al buscar un
+      # trace_id en Loki (PLT-27). El resto de cabeceras no se registra.
+      - --accesslog.fields.headers.defaultmode=drop
+      - --accesslog.fields.headers.names.traceparent=keep
+      # Métricas para Prometheus en un entrypoint interno (no se publica en el host).
+      - --entrypoints.metrics.address=:8082
+      - --metrics.prometheus=true
+      - --metrics.prometheus.entrypoint=metrics
+      - --metrics.prometheus.addServicesLabels=true
+      - --metrics.prometheus.buckets=0.05,0.1,0.3,0.5,1,2.5,5
+    volumes:
+      - ./gateway/dynamic:/etc/traefik/dynamic:ro
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping", "--ping.entrypoint=web", "--entrypoints.web.address=:8080"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # Emisor de tokens de desarrollo y validador de JWT del gateway (PLT-15). Interno: Traefik
+  # publica solo POST /auth/token y lo consulta en /verificar antes de cada API no pública.
+  emisor-tokens:
+    <<: *componente
+    build: ./gateway/emisor-tokens
+    image: ated/emisor-tokens:dev
+    environment:
+      ATED_SERVICE_NAME: emisor-tokens
+      ATED_PORT: "8099"
+      ATED_NODO: centro
+      ATED_JWT_SECRET: ${ATED_JWT_SECRET:-solo-desarrollo-cambiar}
+      ATED_JWT_TTL: ${ATED_JWT_TTL:-3600}
+
+  # ---------------------------------------------------------------------------
+  # Los 5 componentes (sección 2.2). Cada uno se construye desde services/<componente>/.
+  #
+  # Mientras un grupo no agregue su Dockerfile, su servicio queda detrás de un perfil para que
+  # `docker compose up` no falle. Cuando el Dockerfile llegue a main, se borra la línea
+  # `profiles:` de ese servicio y pasa a levantarse con el resto. Para probarlo antes:
+  #   docker compose --profile eventos up -d
+  # ---------------------------------------------------------------------------
+  padron-ciudadano:
+    <<: *componente
+    profiles: [padron]   # quitar cuando exista services/padron-ciudadano/Dockerfile (G2)
+    build: ../services/padron-ciudadano
+    image: ated/padron-ciudadano:dev
+    depends_on: *depende-de-bd
+    environment:
+      ATED_SERVICE_NAME: padron-ciudadano
+      ATED_PORT: "8081"
+      ATED_NODO: centro
+      ATED_DB_HOST: haproxy
+      ATED_DB_PORT: "26257"
+      ATED_DB_NAME: padron
+      ATED_DB_USER: padron
+      ATED_MOTOR_URL: http://motor-coincidencias:8082
+    ports:
+      - "8081:8081"
+
+  motor-coincidencias:
+    <<: *componente
+    profiles: [motor]    # quitar cuando exista services/motor-coincidencias/Dockerfile (G3)
+    build: ../services/motor-coincidencias
+    image: ated/motor-coincidencias:dev
+    environment:
+      ATED_SERVICE_NAME: motor-coincidencias
+      ATED_PORT: "8082"
+      ATED_NODO: centro
+    ports:
+      - "8082:8082"
+
+  eventos-trazabilidad:
+    <<: *componente
+    profiles: [eventos]  # quitar cuando exista services/eventos-trazabilidad/Dockerfile (G4)
+    build: ../services/eventos-trazabilidad
+    image: ated/eventos-trazabilidad:dev
+    depends_on:
+      <<: *depende-de-bd
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      ATED_SERVICE_NAME: eventos-trazabilidad
+      ATED_PORT: "8083"
+      ATED_NODO: centro
+      ATED_DB_HOST: haproxy
+      ATED_DB_PORT: "26257"
+      ATED_DB_NAME: eventos
+      ATED_DB_USER: eventos
+      ATED_RABBITMQ_URL: amqp://${ATED_RABBITMQ_USER:-ated}:${ATED_RABBITMQ_PASSWORD:-ated-dev}@rabbitmq:5672/
+    ports:
+      - "8083:8083"
+
+  notificaciones:
+    <<: *componente
+    profiles: [notificaciones]  # quitar cuando exista services/notificaciones/Dockerfile (G4)
+    build: ../services/notificaciones
+    image: ated/notificaciones:dev
+    depends_on: &depende-notificaciones
+      <<: *depende-de-bd
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    environment: &entorno-notificaciones
+      ATED_SERVICE_NAME: notificaciones
+      ATED_PORT: "8084"
+      ATED_NODO: centro
+      ATED_DB_HOST: haproxy
+      ATED_DB_PORT: "26257"
+      ATED_DB_NAME: notificaciones
+      ATED_DB_USER: notificaciones
+      ATED_RABBITMQ_URL: amqp://${ATED_RABBITMQ_USER:-ated}:${ATED_RABBITMQ_PASSWORD:-ated-dev}@rabbitmq:5672/
+      ATED_SMTP_HOST: mailpit
+      ATED_SMTP_PORT: "1025"
+      ATED_PADRON_URL: http://padron-ciudadano:8081
+    ports:
+      - "8084:8084"
+
+  # Workers que consumen la cola y envían los correos a Mailpit (x N réplicas).
+  notificaciones-worker:
+    <<: *componente
+    profiles: [notificaciones]  # mismo perfil que notificaciones
+    build: ../services/notificaciones
+    image: ated/notificaciones:dev
+    command: ["python", "-m", "worker"]
+    depends_on: *depende-notificaciones
+    environment:
+      <<: *entorno-notificaciones
+      ATED_SERVICE_NAME: notificaciones-worker
+    deploy:
+      replicas: ${ATED_WORKERS:-2}
+    healthcheck:
+      disable: true      # el worker no expone HTTP; el HEALTHCHECK de la imagen es de la API
+
+  app-tablero:
+    <<: *componente
+    profiles: [tablero]  # quitar cuando exista services/app-tablero/Dockerfile (G5)
+    build: ../services/app-tablero
+    image: ated/app-tablero:dev
+    depends_on: [gateway]
+    environment:
+      ATED_SERVICE_NAME: app-tablero
+      ATED_PORT: "8090"
+      ATED_GATEWAY_URL: http://localhost:8080
+    ports:
+      - "8090:8090"
+
+  # ---------------------------------------------------------------------------
+  # Observabilidad (PLT-26): métricas, SLOs y tableros. Ver deploy/observability/README.md
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    restart: unless-stopped
+    networks: [ated]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - datos-prometheus:/prometheus
+    ports:
+      - "9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: grafana
+    restart: unless-stopped
+    networks: [ated]
+    depends_on: [prometheus]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${ATED_GRAFANA_PASSWORD:-ated-dev}
+      # Cualquiera puede ver los tableros sin iniciar sesión (solo lectura).
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/slos.json
+      GF_USERS_DEFAULT_LANGUAGE: es-ES
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - datos-grafana:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # Logs (PLT-27): Promtail lee la salida de cada contenedor del proyecto y la envía a Loki.
+  # En Grafana, el tablero "ATED · Logs y trazas" busca por trace_id.
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: loki
+    restart: unless-stopped
+    networks: [ated]
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - datos-loki:/loki
+    ports:
+      - "3100:3100"
+
+  promtail:
+    image: grafana/promtail:3.3.2
+    container_name: promtail
+    restart: unless-stopped
+    networks: [ated]
+    depends_on: [loki]
+    command: ["-config.file=/etc/promtail/promtail.yml"]
+    volumes:
+      - ./observability/promtail/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+networks:
+  ated:
+    name: ated
+
+volumes:
+  datos-norte:
+  datos-centro:
+  datos-sur:
+  datos-rabbitmq:
+  datos-prometheus:
+  datos-grafana:
+  datos-loki:
