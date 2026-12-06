@@ -257,9 +257,11 @@ pesos; los de `normalizar` son la salida real del dominio.
 ## Fuzzing (MOT-18)
 
 Fuzzing guiado por cobertura de `normalizar` y las primitivas de similitud, con libFuzzer
-(requiere Clang). Además de crashes y errores de ASan+UBSan, el fuzzer verifica tres
+(requiere Clang). Además de crashes y errores de ASan+UBSan, el fuzzer verifica cuatro
 propiedades en cada entrada: `normalizar` es idempotente, el score de `jaro_winkler` queda
-en [0, 1] y `levenshtein` es simétrica; violar cualquiera cuenta como crash.
+en [0, 1], y `levenshtein` y `jaro_winkler` son simétricas; violar cualquiera cuenta como
+crash. La simetría de `jaro_winkler` se validó antes como invariante exacto sobre 200 000
+pares aleatorios (revisión del PR #171).
 
 ```
 CC=clang-18 CXX=clang++-18 cmake -B build-fuzz -DMOTOR_FUZZING=ON
@@ -269,12 +271,16 @@ mkdir -p corpus-trabajo
 ```
 
 `fuzz/corpus/` trae las semillas (tildes, Ñ, partículas, NBSP, UTF-8 truncado e inválido);
-el primer directorio es de trabajo y no se versiona. Las fuentes del dominio se compilan
-dentro del target del fuzzer para que la cobertura las instrumente: sin eso el fuzzing es
-ciego (17 aristas frente a 279 con instrumentación).
+el primer directorio es de trabajo y no se versiona. Las fuentes del dominio (la lista
+`MOTOR_FUENTES_DOMINIO` del CMake raíz, compartida con `motor_dominio`) se compilan dentro
+del target del fuzzer para que la cobertura las instrumente: enlazando la librería sin
+instrumentar, el fuzzing es ciego (17 aristas, solo las del propio fuzzer, frente a ~280
+instrumentado). Se midió también la alternativa de `-fsanitize=fuzzer-no-link` sobre una
+librería instrumentada: cobertura y rendimiento idénticos, así que se mantiene la forma
+simple con la lista compartida.
 
-Resultado del criterio (sin crashes en 10 min): 291 809 ejecuciones en 601 s, 0 crashes,
-0 violaciones de propiedades, 279 aristas cubiertas y 285 entradas interesantes
+Resultado del criterio (sin crashes en 10 min): 397 482 ejecuciones en 601 s, 0 crashes,
+0 violaciones de propiedades, 281 aristas cubiertas y 347 entradas interesantes
 encontradas (entre ellas, libFuzzer redescubrió solo la partícula `DELOS`).
 
 ## Mutation testing (MOT-15)
