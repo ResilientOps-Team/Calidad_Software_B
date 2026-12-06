@@ -68,6 +68,15 @@ TEST(JaroWinkler, TransposicionesImparesSeTruncan) {
   EXPECT_NEAR(jaro_winkler("TICONA", "HANCCO"), 0.555556, kTolerancia);
 }
 
+TEST(JaroWinkler, DosCadenasDeUnaLetraIgualesValenUno) {
+  // Mutante MOT-15 (revision del PR): con una sola letra la ventana de Jaro
+  // es 0 porque max(1,1)/2 - 1 se topa en 0. Si la formula de la ventana se
+  // rompe, el desborde en size_t deja sin coincidencias y "A" frente a "A"
+  // daria 0 en vez de 1.
+  EXPECT_DOUBLE_EQ(jaro_winkler("A", "A"), 1.0);
+  EXPECT_DOUBLE_EQ(jaro_winkler("Ñ", "Ñ"), 1.0);
+}
+
 TEST(JaroWinkler, DosLetrasMultibyteDistintasNoSonIguales) {
   // Mutante MOT-15: el lazo que acumula los bytes de continuacion. Si se
   // pierde, Ñ y á colapsan al mismo code point y parecerian identicas.
