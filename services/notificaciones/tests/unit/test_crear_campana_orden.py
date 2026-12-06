@@ -15,13 +15,14 @@ class ColaEspia(ColaEnMemoria):
         self._repositorio = repositorio
         self.existia_al_publicar: list[bool] = []
 
-    def publicar(self, cola, mensaje) -> None:
-        try:
-            self._repositorio.obtener(mensaje.campana_id)
-            self.existia_al_publicar.append(True)
-        except Exception:  # noqa: BLE001
-            self.existia_al_publicar.append(False)
-        super().publicar(cola, mensaje)
+    def publicar_lote(self, cola, mensajes) -> None:
+        for mensaje in mensajes:
+            try:
+                self._repositorio.obtener(mensaje.campana_id)
+                self.existia_al_publicar.append(True)
+            except Exception:  # noqa: BLE001
+                self.existia_al_publicar.append(False)
+        super().publicar_lote(cola, mensajes)
 
 
 def test_la_campana_se_guarda_antes_de_publicar_el_primer_mensaje() -> None:
