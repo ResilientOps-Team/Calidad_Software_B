@@ -65,6 +65,38 @@ La prueba `conformidad` de `ctest` arranca el motor en el puerto 18082
 (`-DMOTOR_PUERTO_CONFORMIDAD=...` lo cambia), le pasa la prueba de conformidad del chasis
 (PLT-11) con sus logs y lo apaga con SIGTERM.
 
+La prueba `contrato_ejemplos` (puerto 18083, `-DMOTOR_PUERTO_CONTRATO=...`) valida cada ejemplo de
+`api/openapi.yaml` contra su esquema y comprueba que el motor lo reproduce: cada petición de
+ejemplo devuelve, idéntico, el 200 del mismo nombre, y cada error que se puede provocar (422,
+400, 413, 415, 404) devuelve su ejemplo, salvo el `trace_id`. Necesita PyYAML y jsonschema
+(`apt install python3-yaml python3-jsonschema`); sin ellos, `ctest` la marca como omitida.
+
+### Probar las rutas
+
+Con el motor en marcha (las respuestas son las reales):
+
+```
+curl -s -X POST localhost:8082/api/v1/normalizar -H 'Content-Type: application/json' \
+  -d '{"valores":["  maría   elena ","Núñez","de la Cruz"]}'
+# {"normalizados":["MARIA ELENA","NUÑEZ","DE LA CRUZ"]}
+
+curl -s -X POST localhost:8082/api/v1/comparar -H 'Content-Type: application/json' \
+  -d '{"a":{"id":"A1","nombres":"José","apellido_paterno":"Quispe","apellido_materno":"Mamani"},
+       "b":{"id":"B1","nombres":"JOSE","apellido_paterno":"QUISPE"}}'
+# {"algoritmo":"jw-ponderado-1","campos":{"apellido_materno":null,"apellido_paterno":1.0,"nombres":1.0},"total":1.0}
+
+curl -s -X POST localhost:8082/api/v1/agrupar -H 'Content-Type: application/json' \
+  -d '{"umbral":0.92,"registros":[
+        {"id":"A1","nombres":"José","apellido_paterno":"Quispe","fecha_nacimiento":"1985-03-14"},
+        {"id":"B1","nombres":"JOSE","apellido_paterno":"QUISPE"},
+        {"id":"C1","nombres":"Rosa","apellido_paterno":"Flores"}]}'
+# {"algoritmo":"jw-ponderado-1","grupos":[["A1","B1"]],"pares":[{"a":"A1","b":"B1","score":1.0}]}
+```
+
+Una entrada inválida da **422** con un error por campo (`errors[].pointer` es un JSON Pointer).
+Por ejemplo, `"fecha_nacimiento":"1990-02-30"` en `b` da
+`{"pointer":"#/b/fecha_nacimiento","detail":"la fecha no existe en el calendario"}`.
+
 ### ThreadSanitizer
 
 El servidor usa varios hilos:
@@ -163,6 +195,8 @@ El workflow [`ci-motor.yml`](../../.github/workflows/ci-motor.yml) se ejecuta en
 - compila y prueba con GCC y Clang, mide la cobertura (mínimo 70 %) y corre los sanitizers,
   con el workflow reutilizable de C++ de la plataforma;
 - compila y prueba con **CMake 3.22 y GCC 12**, las versiones mínimas declaradas;
+- comprueba que el motor reproduce los ejemplos del contrato (`contrato_ejemplos`, con PyYAML y
+  jsonschema instalados: aquí no se puede omitir);
 - si cambia `api/`, revisa el contrato con Spectral.
 
 El check obligatorio es **Motor · Resultado**: falla si algún job falla y pasa si los jobs no aplican al
@@ -192,8 +226,9 @@ Umbrales comprometidos para este servicio (MOT-01):
 ## Contrato (API)
 
 El contrato está en [`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1). Se escribe **antes**
-de implementar (ADR 0006): `padron-ciudadano` programa contra un mock del contrato mientras el
-motor no existe.
+de implementar (ADR 0006): `padron-ciudadano` pudo programar contra un mock del contrato antes de
+que existiera el motor. Sus ejemplos son respuestas reales del motor: la prueba
+`contrato_ejemplos` lo verifica en cada PR.
 
 | Operación | Para qué |
 |-----------|----------|
@@ -240,9 +275,6 @@ curl -X POST localhost:4010/api/v1/comparar -H 'Content-Type: application/json' 
 curl -X POST localhost:4010/api/v1/agrupar -H 'Content-Type: application/json' \
   -H 'Prefer: code=503' -d '{"registros":[],"umbral":0.92}'
 ```
-
-Los scores de los ejemplos de `comparar` y `agrupar` son ilustrativos hasta que MOT-06 fije los
-pesos; los de `normalizar` son la salida real del dominio.
 
 **Diferencias conocidas entre el mock y el motor:**
 
