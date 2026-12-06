@@ -58,7 +58,7 @@ on:
     paths: [services/eventos-trazabilidad/**]
     tags: ["eventos-trazabilidad-v*"]
 permissions:
-  contents: read
+  contents: write   # solo para adjuntar el SBOM al release (tags); en PR y main basta read
   packages: write
 jobs:
   imagen:
@@ -87,6 +87,27 @@ La primera publicación crea el paquete en la organización como privado; un own
 El resumen del job muestra el usuario, el `HEALTHCHECK`, el tamaño de la imagen y los tags
 publicados.
 
+### Escaneo de vulnerabilidades y SBOM (PLT-24)
+
+Con `scan: true` (el valor por defecto) el workflow, además:
+
+1. **Escanea la imagen con Trivy** y lista las vulnerabilidades `CRITICAL` y `HIGH` que ya tienen
+   corrección disponible. Con `scan-bloquea: false` (por defecto) solo informa; con `true`,
+   el job falla si encuentra alguna.
+2. **Genera el SBOM con Syft** en formato SPDX JSON (`sbom-<image-name>.spdx.json`) y lo sube
+   como artefacto del job.
+3. **Adjunta el SBOM al GitHub Release** cuando el workflow corre por un tag
+   (`<servicio>-vX.Y.Z`). El workflow que llama debe conceder `contents: write`.
+
+`scan-bloquea` sigue en `false` mientras las imágenes base estén desactualizadas: el primer
+escaneo encontró 22 vulnerabilidades críticas y 231 altas en las 4 imágenes de ejemplo
+([#178](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/178)). Cuando ese issue
+se cierre, pasa a `true`.
+
+Las acciones `aquasecurity/trivy-action` y `anchore/sbom-action` van fijadas por commit y no
+por tag, porque en marzo de 2026 se comprometieron tags de `trivy-action`
+([GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23)).
+
 ## Parámetros
 
 | Parámetro | Por defecto | Para qué |
@@ -98,6 +119,8 @@ publicados.
 | `push` | `false` | Publica en GHCR; el workflow que llama debe dar `packages: write` |
 | `verify-health` | `true` | Arranca el contenedor y espera `healthy`; desactívalo solo si `/health` necesita la BD |
 | `health-timeout` | `120` | Segundos máximos de espera |
+| `scan` | `true` | Escanea con Trivy y genera el SBOM con Syft |
+| `scan-bloquea` | `false` | Falla el job si Trivy encuentra vulnerabilidades `CRITICAL` o `HIGH` con corrección; con `false` solo informa |
 
 ## Autoprueba
 
