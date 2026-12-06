@@ -32,6 +32,13 @@ ResultadoComparacion comparar(const RegistroPersona& a, const RegistroPersona& b
   return resultado;
 }
 
+RegistroNormalizado normalizar_registro(const RegistroPersona&) { return {}; }
+
+ResultadoComparacion comparar_normalizados(const RegistroNormalizado&,
+                                           const RegistroNormalizado&) {
+  return {};
+}
+
 double redondear_score(double score) {
   return std::round(score * 10000.0) / 10000.0;
 }
