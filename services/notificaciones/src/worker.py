@@ -6,8 +6,11 @@ import logging
 import os
 import signal
 import time
+from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 
 from application.casos_uso import COLA_ENVIOS
 from domain.campana import Campana, EstadoCampana
@@ -26,9 +29,21 @@ MAX_INTENTOS = 3
 PUERTO_METRICAS = 9094  # el worker no tiene HTTP propio: expone solo /metrics
 
 
-def _contar_envio(campana: Campana) -> None:
+@dataclass(frozen=True)
+class PoliticaVolcado:
+    """Cuándo se vuelcan a la base los envíos acumulados.
+
+    Cada escritura cuesta decenas de ms y todos los workers actualizan la misma campaña, así que
+    contar mensaje a mensaje limita el rendimiento total sin importar cuántos workers haya.
+    """
+
+    lote: int = 50  # se vuelca al acumular tantos envíos...
+    intervalo: float = 0.2  # ...o al pasar tantos segundos desde el primero pendiente
+
+
+def _contar_envios(campana: Campana, cantidad: int) -> None:
     if campana.estado is EstadoCampana.ENVIANDO:
-        campana.registrar_envio()
+        campana.registrar_resultados(enviados=cantidad)
 
 
 def _contar_fallo(campana: Campana) -> None:
@@ -47,6 +62,7 @@ class WorkerNotificaciones:
         max_intentos: int = MAX_INTENTOS,
         sli: SliEntrega | None = None,
         reloj: Callable[[], float] = time.time,
+        volcado: PoliticaVolcado | None = None,
     ) -> None:
         self.config = config or Config.desde_entorno()
         self.cola = cola or crear_cola(self.config)
@@ -55,6 +71,11 @@ class WorkerNotificaciones:
         self.max_intentos = max_intentos
         self.sli = sli
         self._reloj = reloj
+        self._volcado = volcado or PoliticaVolcado()
+        # Enviados cuyo conteo y ack siguen pendientes: se confirman juntos al volcar, así que si
+        # el worker cae antes el broker los reentrega y no se pierde ningún conteo.
+        self._por_confirmar: list[MensajeCampana] = []
+        self._pendiente_desde = 0.0
         self._activo = False
 
     @property
@@ -73,8 +94,13 @@ class WorkerNotificaciones:
             self.config.smtp_port,
         )
 
+    def solicitar_parada(self) -> None:
+        """Pide detenerse sin tocar la base: es seguro llamarlo desde un manejador de señal."""
+        self._activo = False
+
     def detener(self) -> None:
         self._activo = False
+        self._volcar()
         logger.info("worker detenido")
 
     def ciclo(self) -> bool:
@@ -83,9 +109,12 @@ class WorkerNotificaciones:
             raise RuntimeError("el worker no está arrancado")
         mensaje = self.cola.consumir(COLA_ENVIOS)
         if mensaje is None:
+            self._volcar()  # sin trabajo: no dejar conteos esperando
             time.sleep(0.01)
             return False
         self._procesar(mensaje)
+        if self._toca_volcar():
+            self._volcar()
         return True
 
     def _procesar(self, mensaje: MensajeCampana) -> None:
@@ -104,9 +133,10 @@ class WorkerNotificaciones:
             self._reintentar_o_dlq(mensaje)
             return
 
-        self.cola.ack(COLA_ENVIOS, mensaje)
         self._registrar_entrega(mensaje, enviado=True)
-        self.repositorio.modificar(mensaje.campana_id, _contar_envio)
+        if not self._por_confirmar:
+            self._pendiente_desde = self._reloj()
+        self._por_confirmar.append(mensaje)  # se cuenta y se confirma al volcar
 
     @staticmethod
     def _iniciar_si_en_cola(campana: Campana) -> None:
@@ -114,6 +144,23 @@ class WorkerNotificaciones:
         # en curso.
         if campana.estado is EstadoCampana.EN_COLA:
             campana.iniciar_envio(ahora=datetime.now(UTC))
+
+    def _toca_volcar(self) -> bool:
+        if not self._por_confirmar:
+            return False
+        if len(self._por_confirmar) >= self._volcado.lote:
+            return True
+        return self._reloj() - self._pendiente_desde >= self._volcado.intervalo
+
+    def _volcar(self) -> None:
+        """Una escritura por campaña con todo lo acumulado y, solo entonces, el ack."""
+        if not self._por_confirmar:
+            return
+        for campana_id, cantidad in Counter(m.campana_id for m in self._por_confirmar).items():
+            self.repositorio.modificar(campana_id, partial(_contar_envios, cantidad=cantidad))
+        for mensaje in self._por_confirmar:
+            self.cola.ack(COLA_ENVIOS, mensaje)
+        self._por_confirmar.clear()
 
     def _registrar_entrega(self, mensaje: MensajeCampana, *, enviado: bool) -> None:
         """SLI de entrega: segundos desde el primer encolado hasta el resultado final."""
@@ -177,7 +224,7 @@ def main() -> None:
     worker = WorkerNotificaciones(sli=sli)
 
     def _senal(_signum: int, _frame: object) -> None:
-        worker.detener()
+        worker.solicitar_parada()  # el volcado lo hace el bucle principal al salir
 
     signal.signal(signal.SIGINT, _senal)
     signal.signal(signal.SIGTERM, _senal)
