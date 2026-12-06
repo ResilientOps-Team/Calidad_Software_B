@@ -1,0 +1,12 @@
+# Salida por defecto del generador: con 100 000 personas pesa decenas de MB.
+salida/
+.venv/
+__pycache__/
+*.egg-info/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
