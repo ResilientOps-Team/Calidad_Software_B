@@ -195,6 +195,7 @@ El workflow [`ci-motor.yml`](../../.github/workflows/ci-motor.yml) se ejecuta en
 - compila y prueba con GCC y Clang, mide la cobertura (mínimo 70 %) y corre los sanitizers,
   con el workflow reutilizable de C++ de la plataforma;
 - compila y prueba con **CMake 3.22 y GCC 12**, las versiones mínimas declaradas;
+- corre clang-tidy y cppcheck (ver [Análisis estático](#análisis-estático-mot-13));
 - comprueba que el motor reproduce los ejemplos del contrato (`contrato_ejemplos`, con PyYAML y
   jsonschema instalados: aquí no se puede omitir);
 - si cambia `api/`, revisa el contrato con Spectral.
@@ -212,6 +213,35 @@ docker run --rm -v "$PWD":/src:ro ubuntu:22.04 bash -c '
   ctest --test-dir build --output-on-failure'
 ```
 
+## Análisis estático (MOT-13)
+
+El job **Análisis estático (clang-tidy, cppcheck)** revisa el código de producción: `src/` del
+motor y `chassis/libs/cpp`. Las pruebas quedan fuera porque sus avisos son falsos positivos de
+GoogleTest (un `optional` usado tras `ASSERT_TRUE`, el registro estático de cada `TEST`).
+
+- **clang-tidy 18** con `bugprone-*` y `cert-*`, reglas en [`.clang-tidy`](.clang-tidy). Todo aviso es un
+  error. `bugprone-easily-swappable-parameters` avisa desde 3 parámetros contiguos del mismo
+  tipo, no desde 2.
+- **cppcheck 2.13** con `warning`, `performance` y `portability`.
+
+Una excepción va en la línea, con su motivo: `// NOLINTNEXTLINE(<check>): <motivo>` o
+`// cppcheck-suppress <id>` (hoy hay una de cada: la división entera de Jaro y `leer_o`).
+
+Para correrlo en local, desde esta carpeta (monta el repositorio en solo lectura):
+
+```
+docker run --rm -v "$PWD/../..":/src:ro ubuntu:24.04 bash -c '
+  apt-get update && apt-get install -y --no-install-recommends \
+    clang-tidy cppcheck cmake g++ make ca-certificates &&
+  cd /src/services/motor-coincidencias &&
+  cmake -B /tmp/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON &&
+  run-clang-tidy -p /tmp/build -config-file "$PWD/.clang-tidy" -quiet \
+    "/(services/motor-coincidencias|chassis/libs/cpp)/src/" &&
+  cppcheck --error-exitcode=1 --inline-suppr --quiet --std=c++20 \
+    --enable=warning,performance,portability \
+    -I src -I ../../chassis/libs/cpp/include src ../../chassis/libs/cpp/src'
+```
+
 ## Calidad
 
 Umbrales comprometidos para este servicio (MOT-01):
@@ -220,6 +250,7 @@ Umbrales comprometidos para este servicio (MOT-01):
 |----------|--------|
 | Cobertura de pruebas | >= 70 % (>= 80 % en `chassis/libs/cpp`) |
 | Errores de sanitizers en `main` | 0 |
+| Avisos de clang-tidy (`bugprone-*`, `cert-*`) y de cppcheck | 0 |
 | Rendimiento de comparación | >= 50 000 comparaciones/s |
 | `POST /agrupar` con 10 000 registros | < 2 s |
 
