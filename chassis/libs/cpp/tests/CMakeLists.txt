@@ -1,0 +1,28 @@
+include(FetchContent)
+
+# CMP0135 (CMake >= 3.24): fija la fecha de los archivos extraidos a la de
+# extraccion. En 3.22-3.23 la politica no existe y el bloque se omite.
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+
+# Misma version que el motor, fijada por hash: si el archivo cambia, la
+# descarga falla en lugar de compilar otro codigo.
+FetchContent_Declare(
+  googletest
+  URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
+  URL_HASH SHA256=1f357c27ca988c3f7c6b4bf68a9395005ac6761f034046e9dde0896e3aba00e4
+)
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest)
+
+add_executable(chasis_tests
+  test_traza.cpp
+  test_problema.cpp
+)
+# nlohmann/json tambien en las pruebas, para leer el JSON que genera la libreria.
+target_link_libraries(chasis_tests
+  PRIVATE ated_chasis chasis_avisos nlohmann_json::nlohmann_json GTest::gtest_main)
+
+include(GoogleTest)
+gtest_discover_tests(chasis_tests)

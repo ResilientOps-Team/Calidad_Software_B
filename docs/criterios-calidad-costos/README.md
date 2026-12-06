@@ -16,4 +16,10 @@ flowchart TD
 | 4 | [Indicadores de calidad](04-indicadores-de-calidad.md) |
 | 5 | [Deuda técnica](05-deuda-tecnica.md) |
 
-Plantillas: [registro-defectos.csv](plantillas/registro-defectos.csv), [costos-calidad.csv](plantillas/costos-calidad.csv), [deuda-tecnica.csv](plantillas/deuda-tecnica.csv).
+Requisitos de calidad por servicio:
+
+| Grupo | Documento |
+|-------|-----------|
+| G4 · eventos-trazabilidad y notificaciones | [g4-eventos-notificaciones.md](requisitos-servicios/g4-eventos-notificaciones.md) |
+
+Plantillas: [registro-defectos.csv](plantillas/registro-defectos.csv), [costos-calidad.csv](plantillas/costos-calidad.csv).

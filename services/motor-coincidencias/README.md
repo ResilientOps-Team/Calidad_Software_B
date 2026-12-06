@@ -36,6 +36,27 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+## Cobertura
+
+Requiere [gcovr](https://gcovr.com) (`pipx install gcovr`). Un solo comando compila con
+`--coverage`, ejecuta las pruebas y genera el reporte:
+
+```
+CC=gcc-12 CXX=g++-12 cmake -B build-cov -DMOTOR_COBERTURA=ON && cmake --build build-cov --target cobertura
+```
+
+- Muestra en la consola la cobertura por archivo, con las líneas sin cubrir.
+- Deja el reporte HTML con el código anotado en `build-cov/cobertura/index.html`.
+- Falla si la cobertura de líneas baja del 70 % (`-DMOTOR_COBERTURA_MIN=<n>` lo cambia). Usa las
+  mismas opciones de gcovr que la CI.
+
+gcov tiene que ser de la misma versión que el compilador: con `g++-12`, el `gcov` por defecto de
+Ubuntu 22.04 (11.x) no lee los datos y gcovr falla. CMake elige el que acompaña al compilador
+(`gcov-12`, o `llvm-cov gcov` con Clang) y avisa si la versión no coincide. Clang cuenta las
+líneas de otra forma, así que su porcentaje no es comparable con el de GCC. La CI mide con GCC.
+
+No se combina con `MOTOR_SANITIZERS`: usa un directorio de build distinto para cada uno.
+
 ## Compilar con sanitizers (ASan + UBSan)
 
 ```
@@ -153,6 +174,34 @@ pesos; los de `normalizar` son la salida real del dominio.
 - Agregar un campo a una respuesta o un campo opcional a una petición es compatible.
 - Si cambia la fórmula del score, cambia `algoritmo` y se avisa al padrón, que calibra su umbral
   con ella.
+
+## Algoritmo de similitud (`jw-ponderado-1`)
+
+Es el `algoritmo` que declaran las respuestas de `/comparar` y `/agrupar` (MOT-06):
+
+- Cada campo (nombres, apellido paterno, apellido materno) se normaliza y se compara con
+  Jaro-Winkler sobre code points UTF-8 (la Ñ cuenta como una letra).
+- El total es la media con pesos iguales de los campos comparables. Un apellido materno
+  ausente o `null` en cualquiera de los dos registros no se compara y no entra en el total.
+- La fecha de nacimiento no entra en el score: se usa para el *blocking* de `/agrupar`
+  (inicial del apellido paterno normalizado + año; un registro sin fecha se compara con
+  todos los de su inicial).
+- El umbral de `/agrupar` es inclusivo sobre el score publicado (redondeado a 4
+  decimales), no sobre el valor crudo de punto flotante: un total exacto de 0.92 entra
+  con umbral 0.92.
+
+Límite conocido del *blocking*: dos registros de la misma persona con una errata en la
+inicial del apellido paterno ("Quispe" / "Wuispe") o con el año de nacimiento distinto
+(1985 / 1986, salvo que uno no tenga fecha) caen en bloques diferentes y no se comparan
+nunca, aunque el resto de los campos coincida. Es el costo de no comparar todos contra
+todos; el consumidor puede mitigarlo enviando sin fecha los registros de fecha dudosa.
+
+Sobre "Levenshtein como desempate" (pregunta abierta del PR #143): la métrica se elige por
+tipo de campo, no se mezclan en un mismo score. Jaro-Winkler es la adecuada para nombres de
+persona (favorece el prefijo); Levenshtein normalizado está implementado en el dominio y es
+la opción para campos largos de texto libre (p. ej. direcciones) si el contrato los incorpora.
+Mezclar ambas en un campo cambiaría los scores de los ejemplos del contrato y obligaría a
+renombrar el `algoritmo`.
 
 ## Tareas
 

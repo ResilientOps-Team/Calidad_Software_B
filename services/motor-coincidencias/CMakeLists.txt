@@ -18,6 +18,18 @@ if(MOTOR_SANITIZERS)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
+# MOT-07: compila con instrumentacion de cobertura y agrega el target
+# `cobertura` (gcovr), con las mismas opciones que el job de CI.
+option(MOTOR_COBERTURA "Compila con --coverage y agrega el target cobertura (gcovr)" OFF)
+set(MOTOR_COBERTURA_MIN 70 CACHE STRING "Cobertura minima de lineas (%) del target cobertura")
+if(MOTOR_COBERTURA)
+  if(MOTOR_SANITIZERS)
+    message(FATAL_ERROR "MOTOR_COBERTURA y MOTOR_SANITIZERS no se combinan: usa un directorio de build para cada uno.")
+  endif()
+  add_compile_options(--coverage)
+  add_link_options(--coverage)
+endif()
+
 # Avisos comunes para todos los targets propios; no se propaga a dependencias
 # descargadas (GoogleTest) porque cada target decide enlazarla.
 add_library(motor_avisos INTERFACE)
@@ -27,6 +39,8 @@ add_library(motor_dominio
   src/domain/servicio_info.cpp
   src/domain/normalizador.cpp
   src/domain/similitud.cpp
+  src/domain/comparador.cpp
+  src/domain/agrupador.cpp
 )
 target_include_directories(motor_dominio PUBLIC src)
 target_compile_definitions(motor_dominio PRIVATE MOTOR_VERSION="${PROJECT_VERSION}")
@@ -35,4 +49,7 @@ target_link_libraries(motor_dominio PRIVATE motor_avisos)
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()
   add_subdirectory(tests)
+  if(MOTOR_COBERTURA)
+    include(cmake/cobertura.cmake)
+  endif()
 endif()
