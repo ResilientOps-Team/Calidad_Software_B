@@ -24,7 +24,7 @@ def crear_app(
     cola = cola or ColaEnMemoria()
     repositorio = repositorio or RepositorioCampanasEnMemoria()
 
-    app = FastAPI(
+    aplicacion = FastAPI(
         title="ATED-Perú · notificaciones",
         version=config.version,
         description=(
@@ -32,19 +32,19 @@ def crear_app(
             "y reporta avance/throughput de los workers."
         ),
     )
-    app.state.config = config
-    app.state.padron = padron
-    app.state.cola = cola
-    app.state.repositorio = repositorio
-    app.state.crear_campana = CrearCampana(padron, cola, repositorio)
+    aplicacion.state.config = config
+    aplicacion.state.padron = padron
+    aplicacion.state.cola = cola
+    aplicacion.state.repositorio = repositorio
+    aplicacion.state.crear_campana = CrearCampana(padron, cola, repositorio)
     # NOT-05 activará la consulta real; por ahora sigue el stub.
-    app.state.obtener_campana = ObtenerCampana()
+    aplicacion.state.obtener_campana = ObtenerCampana()
 
-    app.middleware("http")(middleware_traceparent)
-    registrar_manejadores(app)
-    app.include_router(rutas.salud)
-    app.include_router(rutas.campanas)
-    return app
+    aplicacion.middleware("http")(middleware_traceparent)
+    registrar_manejadores(aplicacion)
+    aplicacion.include_router(rutas.salud)
+    aplicacion.include_router(rutas.campanas)
+    return aplicacion
 
 
 app = crear_app()

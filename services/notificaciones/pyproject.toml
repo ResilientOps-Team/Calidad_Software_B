@@ -21,6 +21,7 @@ dev = [
     "httpx>=0.27",
     "ruff>=0.6",
     "mypy>=1.11",
+    "pylint>=3.2",
     "pyyaml>=6",
     "openapi-spec-validator>=0.7",
     "jsonschema>=4.18",
@@ -64,3 +65,20 @@ files = ["src"]
 [[tool.mypy.overrides]]
 module = "domain.*"
 strict = true
+
+[tool.pylint.main]
+source-roots = ["src"]
+fail-under = 9.0
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pylint."messages control"]
+# C0114-C0116: no se exigen docstrings en todo (solo donde explican una regla).
+# R0903: casos de uso y puertos tienen un único método público por diseño.
+# R0801: los esquemas de la API y las entidades del dominio repiten campos a propósito.
+disable = ["C0114", "C0115", "C0116", "R0903", "R0801"]
+
+[tool.pylint.design]
+# Las entidades del dominio son dataclasses con muchos campos (el evento deriva > 20 datos).
+max-attributes = 25

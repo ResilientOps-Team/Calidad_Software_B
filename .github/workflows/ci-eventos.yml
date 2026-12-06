@@ -91,9 +91,34 @@ jobs:
       - name: Escenarios Gherkin
         run: PYTHONPATH=src python -m behave
 
+  estatico:
+    name: Análisis estático (pylint, mypy)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.servicio == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/eventos-trazabilidad
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/eventos-trazabilidad/pyproject.toml
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: mypy (--strict en domain, ver pyproject.toml)
+        run: python -m mypy
+      - name: pylint (mínimo 9.0, ver pyproject.toml)
+        run: python -m pylint src
+
   resultado:
     name: Eventos · Resultado
-    needs: [cambios, python, bdd]
+    needs: [cambios, python, bdd, estatico]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
