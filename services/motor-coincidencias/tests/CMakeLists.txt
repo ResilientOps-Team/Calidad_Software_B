@@ -27,6 +27,7 @@ add_executable(motor_tests
   test_casos.cpp
   test_conversion.cpp
   test_rutas.cpp
+  test_admision.cpp
 )
 target_link_libraries(motor_tests PRIVATE motor_dominio motor_api motor_avisos GTest::gtest_main)
 
