@@ -94,4 +94,4 @@ max-args = 10
 source_paths = ["src/domain/"]
 pytest_add_cli_args_test_selection = ["tests/unit/"]
 pytest_add_cli_args = ["-o", "addopts=", "-p", "no:cacheprovider"]
-also_copy = ["src/", "tests/", "pyproject.toml"]
+also_copy = ["src/", "tests/", "carga/", "pyproject.toml"]
