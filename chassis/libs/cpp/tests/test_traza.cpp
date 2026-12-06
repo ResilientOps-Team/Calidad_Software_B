@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <ostream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -53,6 +54,13 @@ struct CasoInvalido {
   const char* nombre;
   std::string cabecera;
 };
+
+// Sin PrintTo, GoogleTest imprime los bytes crudos del caso al registrar la
+// prueba, incluido el bufer sin inicializar del std::string (Valgrind:
+// "Use of uninitialised value" en PrintBytesInObjectTo).
+void PrintTo(const CasoInvalido& caso, std::ostream* salida) {
+  *salida << caso.nombre << ": '" << caso.cabecera << "'";
+}
 
 class TraceparentInvalido : public ::testing::TestWithParam<CasoInvalido> {};
 
