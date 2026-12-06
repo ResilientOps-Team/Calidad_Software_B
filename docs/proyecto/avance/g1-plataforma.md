@@ -11,8 +11,8 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 
 | Estado | Tareas | Issues |
 |--------|--------|--------|
-| Hecho (22 de 30) | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-11, PLT-12, PLT-13, PLT-14, PLT-15, PLT-16, PLT-17, PLT-18, PLT-20, PLT-21, PLT-22, PLT-25, PLT-26, PLT-27 | #12 … #15, #17 … #20, #22 … #29, #31 … #33, #36 … #38 |
-| En revisión | PLT-19 (quality gates, rama `ci/plataforma-quality-gates`), PLT-24 (Dependabot fusionado en el PR #176; Trivy y SBOM en el PR #177) | #30, #35 |
+| Hecho (23 de 30) | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-11, PLT-12, PLT-13, PLT-14, PLT-15, PLT-16, PLT-17, PLT-18, PLT-19, PLT-20, PLT-21, PLT-22, PLT-25, PLT-26, PLT-27 | #12 … #15, #17 … #20, #22 … #33, #36 … #38 |
+| En revisión | PLT-24 (Dependabot fusionado en el PR #176; Trivy y SBOM en el PR #177) | #35 |
 | En curso | PLT-05 (faltan integrantes en `g2-padron`) | #16 |
 | Listo para tomar | PLT-10, PLT-23, PLT-28 | #21, #34, #39 |
 | Backlog | PLT-29, PLT-30 | #40, #41 |
@@ -153,14 +153,16 @@ Configurada sobre `main` con branch protection:
 | Aprobaciones requeridas | 1 |
 | Revisión obligatoria del CODEOWNER | No (desde 2026-12-04, por tiempos: basta 1 aprobación de cualquier miembro; CODEOWNERS sigue pidiendo revisión al equipo dueño) |
 | Descartar aprobaciones al subir commits nuevos | Sí |
-| Checks obligatorios | `Validar mensajes de commit` (commitlint) |
+| Checks obligatorios | `Validar mensajes de commit`, `Quality gates · Resultado`, `Motor · Resultado`, `Eventos · Resultado` y `Notificaciones · Resultado` (desde 2026-12-06, PLT-19) |
 | Rama actualizada con `main` antes del merge | Sí |
 | Conversaciones resueltas antes del merge | Sí |
 | Aplica también a administradores | Sí |
 | Force-push y borrado de `main` | Bloqueados |
 
-Cuando existan los workflows de cada servicio (PLT-19), sus checks se agregan a la lista de
-obligatorios.
+Cuando un grupo cree el workflow propio de su servicio, con un job `<Componente> · Resultado`,
+ese check se agrega a la lista de obligatorios. **No se debe renombrar ni borrar un job
+`· Resultado` obligatorio:** GitHub seguiría esperando ese check y todos los PRs quedarían
+bloqueados hasta que un admin actualice la lista.
 
 ### 2.7 CI reutilizable por stack (PLT-18)
 
@@ -203,7 +205,7 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 
 ### 2.9 Quality gates (PLT-19)
 
-Rama `ci/plataforma-quality-gates`. Guía en
+Fusionado en el PR #234. Guía en
 [chassis/build-logic/ci/README.md § Quality gates](../../../chassis/build-logic/ci/README.md#quality-gates).
 
 | Archivo | Qué hace |
@@ -224,9 +226,13 @@ Decisiones:
   librería del chasis (EVT-05).
 - Se corrigió un error de la herramienta de conformidad en consolas Windows (cp1252).
 
-Checks obligatorios a configurar en `main` después del merge: `Validar mensajes de commit`,
+Checks obligatorios en `main` desde 2026-12-06: `Validar mensajes de commit`,
 `Quality gates · Resultado`, `Motor · Resultado`, `Eventos · Resultado` y
-`Notificaciones · Resultado`.
+`Notificaciones · Resultado`. Los jobs de conformidad en modo informe no son obligatorios.
+
+En el PR #234 el gate de `app-tablero` falló sin un defecto del código: el canal estable de
+Flutter marcó `material.dart` como deprecado y `flutter analyze` termina con código 1 aun con
+avisos `info`. El reutilizable de Flutter usa ahora `--no-fatal-infos`.
 
 ## 3. Pendientes inmediatos de G1
 
@@ -240,7 +246,7 @@ Checks obligatorios a configurar en `main` después del merge: `Validar mensajes
 - [x] PLT-22 y PLT-27 fusionados (PR #180 y #181).
 - [ ] PLT-24 (#35): revisión y merge de Trivy + SBOM (PR #177); activar alertas de Dependabot y
   secret scanning en los ajustes del repositorio.
-- [ ] PLT-19 (#30): revisión y merge de los quality gates; luego configurar los checks obligatorios.
+- [x] PLT-19 (#30): quality gates fusionados (PR #234) y configurados como checks obligatorios.
 - [ ] PLT-28 (#39): runbook y simulación de incidente, ya desbloqueada por PLT-14.
 - [ ] PLT-23 (#34): crear la organización en SonarCloud.
 
@@ -273,3 +279,4 @@ Checks obligatorios a configurar en `main` después del merge: `Validar mensajes
 | 2026-12-06 | PLT-27: Loki + Promtail y búsqueda por `trace_id` en la rama `feat/deploy-logs-trazas` |
 | 2026-12-06 | PLT-22 y PLT-27 fusionados (PR #180 y #181); Dependabot de PLT-24 fusionado (PR #176) |
 | 2026-12-06 | PLT-19: quality gates con un único check obligatorio en la rama `ci/plataforma-quality-gates` |
+| 2026-12-06 | PLT-19 fusionado (PR #234); `main` exige 5 checks: commitlint, Quality gates, Motor, Eventos y Notificaciones |
