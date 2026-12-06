@@ -62,3 +62,19 @@ def test_timestamp_sin_zona_horaria_se_rechaza():
 
 def test_timestamp_utc_con_offset_explicito_es_valido():
     assert validar_linea(linea(timestamp="2026-12-04T21:15:30+00:00")) == []
+
+
+def test_trace_id_corto_se_rechaza():
+    assert validar_linea(linea(trace_id="4bf92f35")) == [
+        "trace_id no tiene 32 caracteres hexadecimales"
+    ]
+
+
+def test_trace_id_en_mayuscula_se_rechaza():
+    assert validar_linea(linea(trace_id="4BF92F3577B34DA6A3CE929D0E0E4736")) == [
+        "trace_id no tiene 32 caracteres hexadecimales"
+    ]
+
+
+def test_trace_id_vacio_se_rechaza():
+    assert validar_linea(linea(trace_id="")) == ["trace_id no tiene 32 caracteres hexadecimales"]
