@@ -373,7 +373,36 @@ vigila es la proporcion):
 
 El argumento de `agrupar` es el porcentaje de registros sin fecha de nacimiento: es el
 factor que mas pesa, porque un registro sin fecha se compara con todos los de su inicial.
-La prueba de carga HTTP de MOT-17 llega con los endpoints (MOT-08).
+
+### Prueba de carga HTTP (k6)
+
+[`carga/motor.js`](carga/motor.js) mide el servicio completo (HTTP + validación + dominio) con
+dos escenarios a la vez: `POST /comparar` a ritmo constante (50 rps por defecto) y
+`POST /agrupar` con lotes de 10 000 registros en serie. Con el motor compilado en Release y
+en marcha:
+
+```
+cmake -B build-rel -DCMAKE_BUILD_TYPE=Release && cmake --build build-rel --target motor
+./build-rel/motor &
+carga/correr-k6.sh        # k6 local si está instalado; si no, el contenedor grafana/k6
+```
+
+Sale con código 99 si no se cumple algún umbral: p95 de `/comparar` ≤ 300 ms (SLO del módulo),
+p95 de `/agrupar` con 10 000 < 2 s y errores < 1 %. Un **503 con `Retry-After`** de `/agrupar`
+es la respuesta de admisión del contrato (respuesta `Sobrecarga`), no un error: el escenario
+espera ese tiempo y reintenta. El reporte queda en `carga/reportes/`.
+
+Resultado de referencia (mismo Ryzen, 1 minuto, ambos escenarios a la vez):
+
+| Escenario | Peticiones | p95 | Errores |
+|-----------|-----------:|----:|--------:|
+| `/comparar` a 50 rps | 3001 | 0.6 ms | 0 % |
+| `/agrupar` 10 000 (5 % duplicados, 50 % sin fecha) | 40 | 1551 ms | 0 % |
+
+El lote imita un padrón: nombres casi todos distintos (8000 combinaciones con acentos y Ñ) y
+~5 % de duplicados con errata. Con pocos nombres repetidos miles de veces el blocking degenera
+en bloques gigantes (millones de pares en la respuesta, ~10 s): ese es el peor caso
+patológico, no la operación del servicio.
 
 ## Algoritmo de similitud (`jw-ponderado-1`)
 
