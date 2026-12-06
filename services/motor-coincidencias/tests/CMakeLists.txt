@@ -41,6 +41,9 @@ gtest_discover_tests(motor_tests DISCOVERY_MODE PRE_TEST)
 # BDD (MOT-10): los escenarios de features/*.feature. bdd_trazabilidad
 # comprueba que cada escenario tenga su TEST_F en bdd/ y al reves.
 # `ctest -L bdd` corre solo esto.
+add_executable(motor_bdd bdd/test_agrupar_registros.cpp)
+target_link_libraries(motor_bdd PRIVATE motor_aplicacion motor_avisos GTest::gtest_main)
+gtest_discover_tests(motor_bdd DISCOVERY_MODE PRE_TEST PROPERTIES LABELS bdd)
 add_test(NAME bdd_trazabilidad
   COMMAND ${CMAKE_COMMAND} -DFEATURES=${PROJECT_SOURCE_DIR}/features
           -DPRUEBAS=${CMAKE_CURRENT_SOURCE_DIR}/bdd -P ${PROJECT_SOURCE_DIR}/cmake/bdd_trazabilidad.cmake)
