@@ -1,0 +1,10 @@
+# Fuente de datos de Grafana (PLT-26). El uid fijo lo usan los tableros versionados.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

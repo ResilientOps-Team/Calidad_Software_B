@@ -103,7 +103,50 @@ ctest --test-dir build-san --output-on-failure
 
 Con `-fno-sanitize-recover=undefined`, cualquier comportamiento indefinido
 aborta el proceso: un test que pasa bajo sanitizers es evidencia real, no
-suerte. Es el mismo modo que usará el job de CI (MOT-16).
+suerte. Es el mismo modo que corre el job de sanitizers de la CI.
+
+## Memoria y comportamiento indefinido en CI (MOT-16)
+
+Dos jobs vigilan la memoria en cada PR del motor, con el criterio de 0 errores en `main`:
+
+- Sanitizers (ASan + UBSan): el job del workflow reutilizable de C++, con
+  `-fno-sanitize-recover=undefined`.
+- Valgrind (memcheck): el job `valgrind` de `ci-motor.yml` corre la suite completa con
+  `--leak-check=full --errors-for-leak-kinds=definite,possible --error-exitcode=99
+  --track-origins=yes`. Ve el binario sin reinstrumentar; su aporte propio son las
+  lecturas de memoria sin inicializar (las fugas también las detecta ASan, que en Linux
+  trae LeakSanitizer activado). En local:
+
+```
+cmake -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+valgrind --tool=memcheck --leak-check=full --errors-for-leak-kinds=definite,possible --error-exitcode=99 --track-origins=yes ./build/tests/motor_tests
+```
+
+Hasta hoy, ASan, UBSan y Valgrind no han encontrado errores de memoria en el motor: la
+línea base es limpia (suite completa con 0 errores y 0 fugas en ambos) y durante el PR
+#147 se ejecutaron 20 000 entradas de bytes arbitrarios bajo ASan+UBSan sin un solo
+error. Que el job detecta de verdad se comprobó con un control negativo: con una fuga
+(`new` sin `delete`) y una lectura sin inicializar sembradas, los tests pasan pero
+Valgrind reporta ambas con su origen y sale con 99.
+
+Errores reales de este servicio encontrados por otras verificaciones y corregidos con
+test:
+
+- Umbral no inclusivo por punto flotante en `agrupar`: un total exacto de 23/25 = 0.92
+  quedaba fuera con umbral 0.92 (`0.91999999999999993 < 0.92000000000000004`) y pares
+  legítimos se perdían. Encontrado en la revisión del PR #147; en el repo lo fija el test
+  `UmbralInclusivoSobreElScorePublicado` (los 20 000 pares de verificación fueron una
+  comprobación aparte de ese PR); corregido comparando el score redondeado del contrato
+  (`redondear_score`).
+- Desviaciones del Jaro-Winkler canónico (strcmp95): el bono de prefijo se aplicaba con
+  Jaro base <= 0.7 y las transposiciones impares no se truncaban. Encontradas por
+  validación diferencial contra rapidfuzz y jellyfish: 435 discrepancias en 4766 casos
+  antes del fix, 0 después (la cifra final es la que consta en el PR #147); corregidas en
+  ese mismo PR.
+- Contadores de cobertura corruptos con hilos (bug 68080 de GCC): gcov reportaba un
+  contador negativo y gcovr abortaba al medir tests multihilo. Encontrado al medir la
+  cobertura de la librería del chasis; corregido con `-fprofile-update=atomic` (PR #156).
 
 ## CI
 
@@ -210,6 +253,29 @@ pesos; los de `normalizar` son la salida real del dominio.
 - Agregar un campo a una respuesta o un campo opcional a una petición es compatible.
 - Si cambia la fórmula del score, cambia `algoritmo` y se avisa al padrón, que calibra su umbral
   con ella.
+
+## Fuzzing (MOT-18)
+
+Fuzzing guiado por cobertura de `normalizar` y las primitivas de similitud, con libFuzzer
+(requiere Clang). Además de crashes y errores de ASan+UBSan, el fuzzer verifica tres
+propiedades en cada entrada: `normalizar` es idempotente, el score de `jaro_winkler` queda
+en [0, 1] y `levenshtein` es simétrica; violar cualquiera cuenta como crash.
+
+```
+CC=clang-18 CXX=clang++-18 cmake -B build-fuzz -DMOTOR_FUZZING=ON
+cmake --build build-fuzz
+mkdir -p corpus-trabajo
+./build-fuzz/fuzz/motor_fuzz_normalizar -max_total_time=600 corpus-trabajo fuzz/corpus
+```
+
+`fuzz/corpus/` trae las semillas (tildes, Ñ, partículas, NBSP, UTF-8 truncado e inválido);
+el primer directorio es de trabajo y no se versiona. Las fuentes del dominio se compilan
+dentro del target del fuzzer para que la cobertura las instrumente: sin eso el fuzzing es
+ciego (17 aristas frente a 279 con instrumentación).
+
+Resultado del criterio (sin crashes en 10 min): 291 809 ejecuciones en 601 s, 0 crashes,
+0 violaciones de propiedades, 279 aristas cubiertas y 285 entradas interesantes
+encontradas (entre ellas, libFuzzer redescubrió solo la partícula `DELOS`).
 
 ## Mutation testing (MOT-15)
 

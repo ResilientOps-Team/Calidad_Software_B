@@ -1,0 +1,58 @@
+name: CI · Plataforma (autoprueba de imágenes Docker)
+
+# Construye cada plantilla de chassis/build-logic/docker/ contra su servicio de ejemplo y
+# verifica usuario no root, HEALTHCHECK y /health sano. No publica nada.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/reutilizable-docker.yml
+      - .github/workflows/ci-imagenes-plataforma.yml
+      - chassis/build-logic/docker/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/reutilizable-docker.yml
+      - .github/workflows/ci-imagenes-plataforma.yml
+      - chassis/build-logic/docker/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    uses: ./.github/workflows/reutilizable-docker.yml
+    with:
+      working-directory: chassis/build-logic/docker/ejemplos/python
+      dockerfile: ../../python.Dockerfile
+      image-name: ejemplo-python
+      build-args: PORT=8083
+
+  java:
+    uses: ./.github/workflows/reutilizable-docker.yml
+    with:
+      working-directory: chassis/build-logic/docker/ejemplos/java
+      dockerfile: ../../java.Dockerfile
+      image-name: ejemplo-java
+      build-args: PORT=8081
+
+  cpp:
+    uses: ./.github/workflows/reutilizable-docker.yml
+    with:
+      working-directory: chassis/build-logic/docker/ejemplos/cpp
+      dockerfile: ../../cpp.Dockerfile
+      image-name: ejemplo-cpp
+      build-args: |
+        PORT=8082
+        BINARY=servicio
+
+  flutter:
+    uses: ./.github/workflows/reutilizable-docker.yml
+    with:
+      working-directory: chassis/build-logic/docker/ejemplos/flutter
+      dockerfile: ../../flutter.Dockerfile
+      image-name: ejemplo-flutter
+      build-args: |
+        PORT=8090
+        SERVICE=ejemplo-flutter

@@ -55,6 +55,10 @@ if(MOTOR_BENCHMARKS AND MOTOR_SANITIZERS)
   message(FATAL_ERROR "MOTOR_BENCHMARKS y MOTOR_SANITIZERS no se combinan: los sanitizers distorsionan la medida.")
 endif()
 
+# MOT-18: fuzzing de normalizar con libFuzzer (solo Clang):
+#   CC=clang-18 CXX=clang++-18 cmake -B build-fuzz -DMOTOR_FUZZING=ON
+option(MOTOR_FUZZING "Compila el fuzzer de normalizar (libFuzzer, requiere Clang)" OFF)
+
 # Avisos comunes para todos los targets propios; no se propaga a dependencias
 # descargadas (GoogleTest) porque cada target decide enlazarla.
 add_library(motor_avisos INTERFACE)
@@ -100,5 +104,8 @@ if(PROJECT_IS_TOP_LEVEL)
   endif()
   if(MOTOR_BENCHMARKS)
     add_subdirectory(bench)
+  endif()
+  if(MOTOR_FUZZING)
+    add_subdirectory(fuzz)
   endif()
 endif()
