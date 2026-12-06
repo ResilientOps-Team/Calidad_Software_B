@@ -4,12 +4,14 @@ from fastapi import FastAPI
 
 from api import rutas
 from api.errores import registrar_manejadores
+from api.metricas import Metricas, middleware_metricas
 from api.trazabilidad import middleware_traceparent
 from application.casos_uso import CrearCampana, ObtenerCampana
 from infrastructure.cola_memoria import ColaEnMemoria
 from infrastructure.config import Config
 from infrastructure.padron_memoria import PadronEnMemoria
 from infrastructure.repositorio_memoria import RepositorioCampanasEnMemoria
+from infrastructure.sli import SliEntrega
 
 
 def crear_app(
@@ -33,14 +35,17 @@ def crear_app(
         ),
     )
     aplicacion.state.config = config
+    aplicacion.state.metricas = Metricas(config.service_name)
+    aplicacion.state.sli = SliEntrega(config.service_name)
     aplicacion.state.padron = padron
     aplicacion.state.cola = cola
     aplicacion.state.repositorio = repositorio
     aplicacion.state.crear_campana = CrearCampana(padron, cola, repositorio)
-    # NOT-05 activará la consulta real; por ahora sigue el stub.
-    aplicacion.state.obtener_campana = ObtenerCampana()
+    aplicacion.state.obtener_campana = ObtenerCampana(repositorio)
 
     aplicacion.middleware("http")(middleware_traceparent)
+    # El último middleware registrado es el más externo: cuenta también los errores.
+    aplicacion.middleware("http")(middleware_metricas)
     registrar_manejadores(aplicacion)
     aplicacion.include_router(rutas.salud)
     aplicacion.include_router(rutas.campanas)

@@ -51,6 +51,23 @@ paths:
               schema:
                 $ref: "#/components/schemas/Salud"
 
+  /metrics:
+    get:
+      tags: [salud]
+      operationId: metricas
+      summary: Métricas en formato de texto de Prometheus
+      description: >-
+        `http_requests_total` y el histograma `http_request_duration_seconds` con las etiquetas
+        `service`, `route` y `status`. Sin autenticación.
+      security: []
+      responses:
+        "200":
+          description: Métricas (formato de texto 0.0.4)
+          content:
+            text/plain:
+              schema:
+                type: string
+
   /ready:
     get:
       tags: [salud]

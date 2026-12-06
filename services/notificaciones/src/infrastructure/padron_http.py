@@ -39,7 +39,7 @@ class ClientePadronHttp:
     `{"items": [{"id", "cultivo", "region", "correo"}], "total": n}`.
     """
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-arguments  # parámetros solo por nombre
         self,
         base_url: str,
         *,
