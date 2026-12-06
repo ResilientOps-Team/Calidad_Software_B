@@ -20,3 +20,11 @@ def linea(**cambios):
 
 def test_linea_valida_no_tiene_problemas():
     assert validar_linea(linea()) == []
+
+
+def test_linea_que_no_es_json_se_rechaza():
+    assert validar_linea("Iniciando servidor en el puerto 8082") == ["no es un objeto JSON"]
+
+
+def test_json_que_no_es_un_objeto_se_rechaza():
+    assert validar_linea("[1, 2, 3]") == ["no es un objeto JSON"]
