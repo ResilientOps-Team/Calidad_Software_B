@@ -47,6 +47,8 @@ jobs:
     name: Verificar pacts de ${{ inputs.provider-name }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PACT_DO_NOT_TRACK: "true"
     steps:
       - uses: actions/checkout@v4
 

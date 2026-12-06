@@ -59,6 +59,8 @@ jobs:
     name: Un cambio incompatible rompe la verificación de pacts
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      PACT_DO_NOT_TRACK: "true"
     steps:
       - uses: actions/checkout@v4
 
