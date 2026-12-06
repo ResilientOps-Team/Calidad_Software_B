@@ -29,7 +29,7 @@ class ProductorPadron:
 class _FalloTransitorio(Exception):
     def __init__(self, motivo: str, espera: float | None = None) -> None:
         super().__init__(motivo)
-        self.espera = espera
+        self.espera: float | None = espera
 
 
 class ClientePadronHttp:
@@ -95,24 +95,35 @@ class ClientePadronHttp:
     def _con_reintentos(self, params: dict[str, Any]) -> dict[str, Any]:
         ultimo: _FalloTransitorio | None = None
         for intento in range(self._reintentos + 1):
-            if intento > 0 and ultimo is not None:
-                espera = ultimo.espera
-                self._dormir(espera if espera is not None else BACKOFF_BASE * 2 ** (intento - 1))
+            if ultimo is not None:
+                self._dormir(_espera(intento, ultimo))
             try:
-                respuesta = self._http.get("/productores", params=params)
-            except httpx.TransportError as exc:  # conexión, timeout, etc.
-                ultimo = _FalloTransitorio(type(exc).__name__)
-                continue
-            if respuesta.status_code in _REINTENTABLES:
-                espera = respuesta.headers.get("Retry-After")
-                ultimo = _FalloTransitorio(
-                    f"HTTP {respuesta.status_code}", float(espera) if espera else None
-                )
-                continue
-            if respuesta.status_code >= 400:
-                # 4xx y 500 no se reintentan ni cuentan para el circuito.
-                raise PadronNoDisponible(f"el padrón respondió HTTP {respuesta.status_code}")
-            body: dict[str, Any] = respuesta.json()
-            return body
+                return self._intentar(params)
+            except _FalloTransitorio as exc:
+                ultimo = exc
         assert ultimo is not None
         raise ultimo
+
+    def _intentar(self, params: dict[str, Any]) -> dict[str, Any]:
+        """Una sola petición: devuelve el cuerpo, o falla (transitorio o definitivo)."""
+        try:
+            respuesta = self._http.get("/productores", params=params)
+        except httpx.TransportError as exc:  # conexión, timeout, etc.
+            raise _FalloTransitorio(type(exc).__name__) from exc
+        if respuesta.status_code in _REINTENTABLES:
+            retry_after = respuesta.headers.get("Retry-After")
+            raise _FalloTransitorio(
+                f"HTTP {respuesta.status_code}", float(retry_after) if retry_after else None
+            )
+        if respuesta.status_code >= 400:
+            # 4xx y 500 no se reintentan ni cuentan para el circuito.
+            raise PadronNoDisponible(f"el padrón respondió HTTP {respuesta.status_code}")
+        cuerpo: dict[str, Any] = respuesta.json()
+        return cuerpo
+
+
+def _espera(intento: int, fallo: _FalloTransitorio) -> float:
+    """Segundos antes del reintento: el `Retry-After` del padrón o un backoff exponencial."""
+    if fallo.espera is not None:
+        return fallo.espera
+    return BACKOFF_BASE * (1 << (intento - 1))  # 0.2 s, 0.4 s, 0.8 s…
