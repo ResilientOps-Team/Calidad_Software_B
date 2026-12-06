@@ -39,7 +39,7 @@ int main() {
   Metricas metricas(config.identidad.servicio);
   Disponibilidad disponibilidad;
   httplib::Server servidor;
-  instalar(servidor, {config.identidad, logger, metricas, disponibilidad});
+  instalar(servidor, {config.identidad, logger, metricas, disponibilidad, {}});
 
   const auto puerto = std::to_string(config.puerto);
   if (!servidor.bind_to_port("0.0.0.0", config.puerto)) {

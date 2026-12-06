@@ -43,7 +43,8 @@ bool es_trace_id(const json& valor) {
 class Adaptador : public testing::Test {
  protected:
   void arrancar(OpcionesHttp opciones = {}) {
-    instalar(servidor_, PiezasChasis{kIdentidad, logger_, metricas_, disponibilidad_},
+    instalar(servidor_,
+             PiezasChasis{kIdentidad, logger_, metricas_, disponibilidad_, metricas_extra_},
              std::move(opciones));
     servidor_.Post("/api/v1/eco", [](const httplib::Request& peticion, httplib::Response& respuesta) {
       respuesta.set_content(peticion.body, "text/plain");
@@ -88,6 +89,7 @@ class Adaptador : public testing::Test {
   Logger logger_{kIdentidad, logs_};
   Metricas metricas_{kIdentidad.servicio};
   Disponibilidad disponibilidad_;
+  std::function<std::string()> metricas_extra_;  // por defecto vacio: /metrics como siempre
   httplib::Server servidor_;
   std::thread hilo_;
   int puerto_ = 0;
@@ -208,6 +210,26 @@ TEST_F(Adaptador, MetricasYUnaLineaDeLogPorPeticion) {
   // La plantilla de la ruta, no la URL: la URL puede traer datos personales.
   const std::string mensaje = lineas[1].at("message");
   EXPECT_EQ(mensaje.rfind("GET desconocida 404", 0), 0u) << mensaje;
+}
+
+// SLIs propios del servicio (MOT-19): /metrics agrega el texto de
+// metricas_extra despues de las metricas del chasis, en la misma respuesta.
+TEST_F(Adaptador, MetricasExtraSalenTrasLasDelChasis) {
+  metricas_extra_ = [] {
+    return std::string("# TYPE servicio_prueba_total counter\nservicio_prueba_total 7\n");
+  };
+  arrancar();
+  auto cli = cliente();
+  cli.Get("/health");
+  const auto respuesta = cli.Get("/metrics");
+  ASSERT_TRUE(respuesta);
+  EXPECT_EQ(respuesta->get_header_value("Content-Type"), "text/plain; version=0.0.4");
+  const auto& cuerpo = respuesta->body;
+  const auto chasis = cuerpo.find("http_requests_total");
+  const auto extra = cuerpo.find("servicio_prueba_total 7\n");
+  ASSERT_NE(chasis, std::string::npos) << cuerpo;
+  ASSERT_NE(extra, std::string::npos) << cuerpo;
+  EXPECT_LT(chasis, extra) << cuerpo;
 }
 
 // Varios clientes a la vez: metricas y logs compartidos. Ejecutar tambien con

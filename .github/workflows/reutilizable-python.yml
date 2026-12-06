@@ -25,6 +25,10 @@ on:
         description: Comando que instala el servicio y sus dependencias de desarrollo
         type: string
         default: pip install -e ".[dev]"
+      artifact-name:
+        description: Nombre del artefacto con los reportes (único si se llama varias veces en un mismo workflow)
+        type: string
+        default: reportes-python
 
 permissions:
   contents: read
@@ -74,7 +78,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: reportes-python
+          name: ${{ inputs.artifact-name }}
           path: |
             ${{ inputs.working-directory }}/coverage.xml
             ${{ inputs.working-directory }}/pytest-report.xml

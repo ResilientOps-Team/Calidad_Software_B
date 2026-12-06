@@ -62,7 +62,8 @@ void metodo_no_permitido(const Request&, Response& respuesta) {
 
 }  // namespace
 
-void registrar_rutas(httplib::Server& servidor, std::shared_ptr<Admision> agrupar) {
+void registrar_rutas(httplib::Server& servidor, std::shared_ptr<Admision> agrupar,
+                     std::shared_ptr<HistogramaLote> lote) {
   servidor.Post("/api/v1/normalizar", [](const Request& peticion, Response& respuesta) {
     atender(peticion, respuesta, validar_normalizar, [](const json& cuerpo) {
       return respuesta_normalizar(aplicacion::normalizar_lote(valores_de(cuerpo)));
@@ -75,14 +76,20 @@ void registrar_rutas(httplib::Server& servidor, std::shared_ptr<Admision> agrupa
     });
   });
   // El turno se pide antes de analizar el cuerpo y se mantiene hasta responder.
-  servidor.Post("/api/v1/agrupar", [agrupar](const Request& peticion, Response& respuesta) {
+  servidor.Post("/api/v1/agrupar", [agrupar, lote](const Request& peticion, Response& respuesta) {
     const auto turno = agrupar->pedir_turno();
     if (!turno) {
       return sobrecarga(respuesta);
     }
-    atender(peticion, respuesta, validar_agrupar, [](const json& cuerpo) {
-      return respuesta_agrupar(
+    atender(peticion, respuesta, validar_agrupar, [lote](const json& cuerpo) {
+      auto cuerpo_respuesta = respuesta_agrupar(
           aplicacion::agrupar(registros_de(cuerpo), cuerpo.at("umbral").get<double>()));
+      // Se observa con la respuesta ya calculada: un lote que falle (500) no
+      // entra al SLI.
+      if (lote != nullptr) {
+        lote->observar(cuerpo.at("registros").size());
+      }
+      return cuerpo_respuesta;
     });
   });
 

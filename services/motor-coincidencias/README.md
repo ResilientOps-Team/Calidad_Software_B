@@ -254,6 +254,31 @@ Umbrales comprometidos para este servicio (MOT-01):
 | Rendimiento de comparación | >= 50 000 comparaciones/s |
 | `POST /agrupar` con 10 000 registros | < 2 s |
 
+### SLIs del motor (MOT-19)
+
+`GET /metrics` expone, además de las métricas del chasis, el SLI propio del motor:
+
+- Latencia de `/agrupar`: ya la da el chasis,
+  `http_request_duration_seconds{route="/api/v1/agrupar"}`.
+- Tamaño de lote: `motor_agrupar_lote_registros` (histograma propio, buckets 1 a 10 000, el
+  límite del contrato). Solo lo alimentan los `/agrupar` con 200; la serie existe desde el
+  arranque para que Grafana la vea aunque no haya lotes.
+
+Prometheus ya recoge `motor-coincidencias:8082` (`deploy/observability/prometheus`), así que
+ambos aparecen en Grafana. Consultas de referencia:
+
+```
+# p95 de la latencia de /agrupar (SLO <= 300 ms no aplica: su presupuesto es < 2 s con 10 000)
+histogram_quantile(0.95, sum by (le)
+  (rate(http_request_duration_seconds_bucket{service="motor-coincidencias",route="/api/v1/agrupar"}[5m])))
+
+# p95 del tamaño de lote
+histogram_quantile(0.95, sum by (le) (rate(motor_agrupar_lote_registros_bucket[5m])))
+```
+
+El histograma se implementa en [`src/api/sli.hpp`](src/api/sli.hpp); el chasis lo publica por
+el campo `metricas_extra` de `PiezasChasis`.
+
 ## Contrato (API)
 
 El contrato está en [`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1). Se escribe **antes**
@@ -404,7 +429,36 @@ vigila es la proporcion):
 
 El argumento de `agrupar` es el porcentaje de registros sin fecha de nacimiento: es el
 factor que mas pesa, porque un registro sin fecha se compara con todos los de su inicial.
-La prueba de carga HTTP de MOT-17 llega con los endpoints (MOT-08).
+
+### Prueba de carga HTTP (k6)
+
+[`carga/motor.js`](carga/motor.js) mide el servicio completo (HTTP + validación + dominio) con
+dos escenarios a la vez: `POST /comparar` a ritmo constante (50 rps por defecto) y
+`POST /agrupar` con lotes de 10 000 registros en serie. Con el motor compilado en Release y
+en marcha:
+
+```
+cmake -B build-rel -DCMAKE_BUILD_TYPE=Release && cmake --build build-rel --target motor
+./build-rel/motor &
+carga/correr-k6.sh        # k6 local si está instalado; si no, el contenedor grafana/k6
+```
+
+Sale con código 99 si no se cumple algún umbral: p95 de `/comparar` ≤ 300 ms (SLO del módulo),
+p95 de `/agrupar` con 10 000 < 2 s y errores < 1 %. Un **503 con `Retry-After`** de `/agrupar`
+es la respuesta de admisión del contrato (respuesta `Sobrecarga`), no un error: el escenario
+espera ese tiempo y reintenta. El reporte queda en `carga/reportes/`.
+
+Resultado de referencia (mismo Ryzen, 1 minuto, ambos escenarios a la vez):
+
+| Escenario | Peticiones | p95 | Errores |
+|-----------|-----------:|----:|--------:|
+| `/comparar` a 50 rps | 3001 | 0.6 ms | 0 % |
+| `/agrupar` 10 000 (5 % duplicados, 50 % sin fecha) | 40 | 1551 ms | 0 % |
+
+El lote imita un padrón: nombres casi todos distintos (8000 combinaciones con acentos y Ñ) y
+~5 % de duplicados con errata. Con pocos nombres repetidos miles de veces el blocking degenera
+en bloques gigantes (millones de pares en la respuesta, ~10 s): ese es el peor caso
+patológico, no la operación del servicio.
 
 ## Algoritmo de similitud (`jw-ponderado-1`)
 

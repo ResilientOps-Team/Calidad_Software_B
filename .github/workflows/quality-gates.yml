@@ -1,0 +1,181 @@
+name: Quality gates
+
+# PLT-19: build, pruebas, cobertura mínima, lint y conformidad del chasis de cada componente.
+# Guía: chassis/build-logic/ci/README.md § Quality gates.
+#
+# Se ejecuta en todos los PR, sin filtro `paths`: un workflow saltado por `paths` deja su check en
+# "Pending" y bloquea los PR que lo exigen. El job `cambios` decide qué gates corren (solo los de
+# los componentes que cambiaron y que ya tienen proyecto); un job saltado por `if` cuenta como
+# éxito. El check obligatorio en `main` es `Quality gates · Resultado`.
+#
+# El motor, eventos y notificaciones tienen su propio workflow (ci-motor.yml, ci-eventos.yml,
+# ci-notificaciones.yml) con su check obligatorio `<Componente> · Resultado`. Aquí solo se les
+# aplica la conformidad del chasis contra su imagen.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-gates-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cambios:
+    name: Detectar componentes cambiados
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      padron: ${{ steps.filtro.outputs.padron }}
+      tablero: ${{ steps.filtro.outputs.tablero }}
+      chasis-python: ${{ steps.filtro.outputs.chasis-python }}
+      herramienta-conformidad: ${{ steps.filtro.outputs.herramienta-conformidad }}
+      conformidad: ${{ steps.filtro.outputs.conformidad }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Comparar con la base
+        id: filtro
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          ANTES_PUSH: ${{ github.event.before }}
+        run: bash chassis/build-logic/ci/detectar-cambios.sh
+
+  padron:
+    name: Padrón ciudadano
+    needs: cambios
+    if: ${{ needs.cambios.outputs.padron == 'true' }}
+    uses: ./.github/workflows/reutilizable-java.yml
+    with:
+      working-directory: services/padron-ciudadano
+      coverage-min: 70
+
+  tablero:
+    name: App tablero
+    needs: cambios
+    if: ${{ needs.cambios.outputs.tablero == 'true' }}
+    uses: ./.github/workflows/reutilizable-flutter.yml
+    with:
+      working-directory: services/app-tablero
+      coverage-min: 70
+
+  chasis-python:
+    name: Librería del chasis Python
+    needs: cambios
+    if: ${{ needs.cambios.outputs.chasis-python == 'true' }}
+    uses: ./.github/workflows/reutilizable-python.yml
+    with:
+      working-directory: chassis/libs/python
+      coverage-min: 80
+      source-dir: ated_chasis
+      artifact-name: reportes-chasis-python
+
+  herramienta-conformidad:
+    name: Herramienta de conformidad
+    needs: cambios
+    if: ${{ needs.cambios.outputs.herramienta-conformidad == 'true' }}
+    uses: ./.github/workflows/reutilizable-python.yml
+    with:
+      working-directory: chassis/tests
+      coverage-min: 80
+      artifact-name: reportes-herramienta-conformidad
+
+  conformidad:
+    name: Conformidad · ${{ matrix.servicio }}
+    needs: cambios
+    if: ${{ needs.cambios.outputs.conformidad != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Un servicio con `bloquea: false` en conformidad-servicios.json ejecuta la prueba en modo
+    # informe: el job se ve en rojo si falla, pero no bloquea el PR.
+    continue-on-error: ${{ !matrix.bloquea }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.cambios.outputs.conformidad) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar la prueba de conformidad
+        run: python -m pip install ./chassis/tests
+
+      - name: Construir y levantar el servicio
+        env:
+          SERVICIO: ${{ matrix.servicio }}
+          PUERTO: ${{ matrix.puerto }}
+        run: |
+          docker build -t "conformidad/$SERVICIO" "services/$SERVICIO"
+          docker run -d --name servicio -p "$PUERTO:$PUERTO" -e ATED_PORT="$PUERTO" \
+            -e ATED_SERVICE_NAME="$SERVICIO" "conformidad/$SERVICIO"
+          for _ in $(seq 1 30); do
+            if curl -fsS "http://localhost:$PUERTO/health" > /dev/null 2>&1; then
+              echo "Servicio arriba en el puerto $PUERTO."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::$SERVICIO no respondió /health en 60 s"
+          docker logs servicio
+          exit 1
+
+      - name: Prueba de conformidad
+        env:
+          SERVICIO: ${{ matrix.servicio }}
+          PUERTO: ${{ matrix.puerto }}
+          BLOQUEA: ${{ matrix.bloquea }}
+        run: |
+          # Genera tráfico (una ruta válida y una inexistente) para que haya logs que validar.
+          curl -s -o /dev/null "http://localhost:$PUERTO/health"
+          curl -s -o /dev/null "http://localhost:$PUERTO/ruta-que-no-existe"
+          docker logs servicio > logs.txt 2>&1
+          set +e
+          python -m conformidad "http://localhost:$PUERTO" --logs logs.txt | tee resultado.txt
+          codigo=${PIPESTATUS[0]}
+          set -e
+          modo=$([ "$BLOQUEA" = "true" ] && echo "bloquea el PR" || echo "modo informe, no bloquea")
+          {
+            echo "### Conformidad del chasis · $SERVICIO ($modo)"
+            echo '```'
+            cat resultado.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$codigo"
+
+      - name: Detener el servicio
+        if: ${{ always() }}
+        run: docker rm -f servicio > /dev/null 2>&1 || true
+
+  resultado:
+    name: Quality gates · Resultado
+    needs:
+      - cambios
+      - padron
+      - tablero
+      - chasis-python
+      - herramienta-conformidad
+      - conformidad
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar los gates
+        env:
+          RESULTADOS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTADOS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$RESULTADOS" | jq -e 'any(.[]; .result == "failure" or .result == "cancelled")' > /dev/null; then
+            echo "::error::Algún quality gate falló o se canceló."
+            exit 1
+          fi
+          echo "Todos los gates en verde (los saltados no aplican a este cambio)."

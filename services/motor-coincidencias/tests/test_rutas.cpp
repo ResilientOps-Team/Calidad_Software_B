@@ -29,8 +29,11 @@ bool es_hex32(const std::string& id) {
 class Rutas : public ::testing::Test {
  protected:
   void SetUp() override {
-    ated::chasis::instalar(servidor_, {identidad_, logger_, metricas_, disponibilidad_});
-    motor::api::registrar_rutas(servidor_, admision_);
+    // El mismo histograma observa en las rutas y se expone en /metrics, como
+    // lo cablea main.cpp.
+    ated::chasis::instalar(servidor_, {identidad_, logger_, metricas_, disponibilidad_,
+                                       [sli = sli_] { return sli->exponer(); }});
+    motor::api::registrar_rutas(servidor_, admision_, sli_);
     puerto_ = servidor_.bind_to_any_port("127.0.0.1");
     ASSERT_GT(puerto_, 0);
     hilo_ = std::thread([this] { servidor_.listen_after_bind(); });
@@ -77,6 +80,8 @@ class Rutas : public ::testing::Test {
   ated::chasis::Disponibilidad disponibilidad_;
   // Un solo cupo de /agrupar: las pruebas lo ocupan para provocar el 503.
   std::shared_ptr<motor::api::Admision> admision_ = std::make_shared<motor::api::Admision>(1);
+  std::shared_ptr<motor::api::HistogramaLote> sli_ =
+      std::make_shared<motor::api::HistogramaLote>("motor-coincidencias");
   httplib::Server servidor_;
   int puerto_ = 0;
   std::thread hilo_;
@@ -114,6 +119,35 @@ TEST_F(Rutas, Agrupar) {
   EXPECT_EQ(r->status, 200);
   EXPECT_EQ(json::parse(r->body),
             json::parse(R"({"grupos":[["A","B"]],"pares":[{"a":"A","b":"B","score":0.9806}],"algoritmo":"jw-ponderado-1"})"));
+}
+
+// SLI de MOT-19: /metrics expone el histograma del tamaño de lote y solo los
+// /agrupar con 200 lo alimentan (ni los 422 ni las otras rutas).
+TEST_F(Rutas, MetricsExponeElTamanoDelLoteDeAgrupar) {
+  const auto r = post("/api/v1/agrupar", R"({"umbral":0.95,"registros":[
+      {"id":"A","nombres":"Martha","apellido_paterno":"Quispe"},
+      {"id":"B","nombres":"Marhta","apellido_paterno":"Quispe"},
+      {"id":"C","nombres":"Dwayne","apellido_paterno":"Paz"}]})");
+  ASSERT_TRUE(r);
+  ASSERT_EQ(r->status, 200);
+  problema(post("/api/v1/agrupar", R"({"registros":[],"umbral":0.5})"), 422);
+  const auto normalizar = post("/api/v1/normalizar", R"({"valores":["A"]})");
+  ASSERT_TRUE(normalizar);
+  ASSERT_EQ(normalizar->status, 200);
+
+  const auto metrics = cliente().Get("/metrics");
+  ASSERT_TRUE(metrics);
+  const auto& cuerpo = metrics->body;
+  const auto chasis = cuerpo.find("http_requests_total");
+  const auto cuenta = cuerpo.find(
+      "motor_agrupar_lote_registros_count{service=\"motor-coincidencias\"} 1\n");
+  EXPECT_NE(chasis, std::string::npos) << cuerpo;
+  ASSERT_NE(cuenta, std::string::npos) << cuerpo;
+  EXPECT_LT(chasis, cuenta) << cuerpo;  // tras las metricas del chasis
+  EXPECT_NE(cuerpo.find(
+                "motor_agrupar_lote_registros_bucket{service=\"motor-coincidencias\",le=\"10\"} 1\n"),
+            std::string::npos)
+      << cuerpo;  // el lote de 3 cae en le="10"
 }
 
 // --- Errores del cuerpo -------------------------------------------------------

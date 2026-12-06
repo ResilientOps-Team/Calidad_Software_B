@@ -104,6 +104,7 @@ target_link_libraries(motor_aplicacion PUBLIC motor_dominio PRIVATE motor_avisos
 # con el chasis instalado. nlohmann/json llega con el chasis (FetchContent).
 add_library(motor_api
   src/api/admision.cpp
+  src/api/sli.cpp
   src/api/config_motor.cpp
   src/api/puntero.cpp
   src/api/lectura.cpp
