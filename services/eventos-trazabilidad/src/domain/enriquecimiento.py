@@ -1,10 +1,39 @@
 from __future__ import annotations
 
+from typing import Any
+
 from domain.calendario import MomentoLocal
 from domain.evento import DatosDerivados, EventoEntrada
 from domain.profesional import colegio_profesional, normalizar_especialidad
 from domain.puertos import Geolocalizador
 from domain.ubigeo import CatalogoUbigeo, CodigoUbigeo, Ubicacion, UbigeoDesconocido
+
+
+def _datos_de_ubicacion(ubicacion: Ubicacion | None) -> dict[str, Any]:
+    """Campos geográficos derivados; todos nulos si las coordenadas no caen en el Perú."""
+    if ubicacion is None:
+        return dict.fromkeys(_CAMPOS_UBICACION)
+    codigo = CodigoUbigeo(ubicacion.ubigeo)
+    return {
+        "ubigeo": ubicacion.ubigeo,
+        "ubigeo_departamento": codigo.departamento,
+        "ubigeo_provincia": codigo.provincia,
+        "distrito": ubicacion.distrito,
+        "provincia": ubicacion.provincia,
+        "region": ubicacion.region,
+        "macro_region": ubicacion.macro_region,
+    }
+
+
+_CAMPOS_UBICACION = (
+    "ubigeo",
+    "ubigeo_departamento",
+    "ubigeo_provincia",
+    "distrito",
+    "provincia",
+    "region",
+    "macro_region",
+)
 
 
 class EnriquecedorEvento:
@@ -15,15 +44,8 @@ class EnriquecedorEvento:
     def derivar(self, entrada: EventoEntrada) -> DatosDerivados:
         ubicacion = self._ubicar(entrada.lat, entrada.lon)
         momento = MomentoLocal.desde(entrada.timestamp)
-        codigo = CodigoUbigeo(ubicacion.ubigeo) if ubicacion else None
         return DatosDerivados(
-            ubigeo=ubicacion.ubigeo if ubicacion else None,
-            ubigeo_departamento=codigo.departamento if codigo else None,
-            ubigeo_provincia=codigo.provincia if codigo else None,
-            distrito=ubicacion.distrito if ubicacion else None,
-            provincia=ubicacion.provincia if ubicacion else None,
-            region=ubicacion.region if ubicacion else None,
-            macro_region=ubicacion.macro_region if ubicacion else None,
+            **_datos_de_ubicacion(ubicacion),
             fecha_local=momento.fecha.isoformat(),
             hora_local=momento.hora,
             dia_semana=momento.dia_semana,
