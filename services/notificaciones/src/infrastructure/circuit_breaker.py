@@ -38,9 +38,11 @@ class CircuitBreaker:
         return self._abierto_desde is not None
 
     def llamar(self, operacion: Callable[[], T]) -> T:
-        if self._abierto_desde is not None:
-            if self._reloj() - self._abierto_desde < self._enfriamiento:
-                raise CircuitoAbierto("circuito abierto")
+        if (
+            self._abierto_desde is not None
+            and self._reloj() - self._abierto_desde < self._enfriamiento
+        ):
+            raise CircuitoAbierto("circuito abierto")
         try:
             resultado = operacion()
         except self._excepciones:

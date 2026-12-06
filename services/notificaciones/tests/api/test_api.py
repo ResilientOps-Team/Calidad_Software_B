@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
@@ -115,5 +115,5 @@ def test_padron_caido_deja_la_campana_en_espera_sin_500(
     assert r.status_code == 201
     assert r.json()["estado"] == "en_espera"
     assert app_deps["cola"].profundidad(COLA_ENVIOS) == 0
-    consulta = cliente.get(f"/api/v1/campanas/{r.json()['id']}")
-    assert consulta.json()["estado"] == "en_espera"
+    guardada = app_deps["repositorio"].obtener(UUID(r.json()["id"]))
+    assert guardada.estado.value == "en_espera"
