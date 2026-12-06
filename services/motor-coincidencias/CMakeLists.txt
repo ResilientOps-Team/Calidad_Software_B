@@ -101,6 +101,7 @@ add_library(motor_api
   src/api/lectura.cpp
   src/api/validacion.cpp
   src/api/conversion.cpp
+  src/api/rutas.cpp
 )
 target_link_libraries(motor_api
   PUBLIC motor_aplicacion ated::chasis_httplib nlohmann_json::nlohmann_json
