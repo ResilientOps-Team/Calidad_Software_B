@@ -25,6 +25,8 @@ revisar "haproxy"               "http://localhost:8404/"
 revisar "cockroachdb (cluster)" "http://localhost:8088/health?ready=1"
 revisar "rabbitmq"              "http://localhost:15672/"
 revisar "mailpit"               "http://localhost:8025/"
+revisar "prometheus"            "http://localhost:9090/-/ready"
+revisar "grafana"               "http://localhost:3000/api/health"
 
 echo "Nodos de la base de datos"
 for nodo in nodo-norte nodo-centro nodo-sur; do
