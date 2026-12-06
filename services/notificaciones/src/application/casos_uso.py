@@ -6,7 +6,7 @@ from domain.campana import Campana, CriteriosSegmentacion
 from domain.errores import CampanaInvalida, NoImplementado, PadronNoDisponible
 from domain.mensaje import MensajeCampana
 from domain.planificar import PlanificarCampana
-from domain.puertos import ClientePadron, ColaMensajes, RepositorioCampanas
+from domain.puertos import ClientePadron, ColaMensajes, Productor, RepositorioCampanas
 
 COLA_ENVIOS = "notificaciones.envio"
 TAMANO_PAGINA = 50
@@ -89,9 +89,9 @@ class CrearCampana:
         self._repositorio.guardar(campana)
         return campana
 
-    def _recolectar_productores(self, criterios: CriteriosSegmentacion) -> list:
+    def _recolectar_productores(self, criterios: CriteriosSegmentacion) -> list[Productor]:
         pagina = 1
-        todos: list = []
+        todos: list[Productor] = []
         while True:
             lote = self._padron.listar_productores(
                 cultivo=criterios.cultivo,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
@@ -45,7 +46,7 @@ class ClientePadron(Protocol):
         regiones: tuple[str, ...] | None,
         pagina: int,
         tamano: int,
-    ) -> list[Productor]: ...
+    ) -> Sequence[Productor]: ...
 
     def contar_productores(self, criterios: CriteriosSegmentacion) -> int: ...
 
