@@ -87,8 +87,14 @@ void instalar(httplib::Server& servidor, PiezasChasis piezas, OpcionesHttp opcio
     respuesta.status = salida.estado;
     respuesta.set_content(std::move(salida.cuerpo), std::string(kTipoContenidoSalud));
   });
-  servidor.Get("/metrics", [&metricas](const Request&, Response& respuesta) {
-    respuesta.set_content(metricas.exponer(), std::string(kTipoContenidoMetricas));
+  // El callback se copia al lambda: no exige que PiezasChasis siga viva.
+  servidor.Get("/metrics", [&metricas, extra = std::move(piezas.metricas_extra)](
+                               const Request&, Response& respuesta) {
+    auto texto = metricas.exponer();
+    if (extra) {
+      texto += extra();
+    }
+    respuesta.set_content(std::move(texto), std::string(kTipoContenidoMetricas));
   });
 
   // Corre con todo estado >= 400, tambien el que puso un handler: solo escribe
