@@ -31,6 +31,7 @@ Para cambiar valores locales (usuario de RabbitMQ, número de workers), copia `.
 | Servicio | Puerto en tu máquina | Para qué |
 |----------|----------------------|----------|
 | `gateway` (Traefik) | 8080 | Único punto de entrada HTTP. `/ping` responde si está vivo |
+| `emisor-tokens` | — (interno) | Emite JWT de desarrollo y los valida para el gateway |
 | `nodo-norte`, `nodo-centro`, `nodo-sur` | — | CockroachDB, 3 réplicas de cada dato |
 | `haproxy` | 26257 (SQL), 8088 (consola), 8404 (estado) | Balancea entre los nodos vivos |
 | `rabbitmq` | 5672 (AMQP), 15672 (consola, usuario `ated` / `ated-dev`) | Broker de mensajes |
@@ -63,6 +64,40 @@ no exista, el servicio queda detrás de un **perfil** para que `docker compose u
 
 El Dockerfile de cada servicio debe exponer su puerto, tener `HEALTHCHECK` contra `/health` y
 correr con usuario no root (estándar *Contenedores* de la sección 2.3).
+
+## Gateway y autenticación
+
+Todo entra por http://localhost:8080. Las rutas están en
+[`gateway/dynamic/rutas.yml`](gateway/dynamic/rutas.yml) y Traefik las recarga al guardar:
+
+| Ruta | Va a | Token |
+|------|------|:-----:|
+| `/api/v1/importaciones`, `/ciudadanos`, `/productores`, `/calidad-datos` | `padron-ciudadano` | Sí |
+| `/api/v1/eventos`, `/api/v1/indicadores` | `eventos-trazabilidad` | Sí |
+| `/api/v1/campanas` | `notificaciones` | Sí |
+| Cualquier otra `/api/...` | 404 | Sí |
+| `POST /auth/token` | `emisor-tokens` | No |
+| `/ping` | el propio gateway | No |
+| `/` (resto) | `app-tablero` | No |
+
+`motor-coincidencias` es interno y no se publica. Sin token, una API responde **401** en
+formato RFC 9457. Con token válido, el servicio recibe las cabeceras `X-Ated-Usuario` y
+`X-Ated-Rol`.
+
+**Pedir un token de desarrollo** (roles: `operador`, `funcionario`, `autoridad`):
+
+```bash
+TOKEN=$(curl -s -X POST localhost:8080/auth/token -H 'Content-Type: application/json' \
+  -d '{"usuario": "ana", "rol": "funcionario"}' | sed -n 's/.*"access_token": *"\([^"]*\)".*/\1/p')
+curl -H "Authorization: Bearer $TOKEN" localhost:8080/api/v1/indicadores
+```
+
+El emisor es **solo para desarrollo**: firma con `ATED_JWT_SECRET` (HS256) y no tiene
+contraseñas. Para comprobar que todas las APIs exigen token:
+
+```bash
+./scripts/probar-gateway.sh
+```
 
 ## Base de datos
 
