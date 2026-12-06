@@ -159,6 +159,23 @@ class Campana:
         self.fallidos += 1
         self._cerrar_si_termina()
 
+    def registrar_resultados(self, *, enviados: int = 0, fallidos: int = 0) -> None:
+        """Suma varios resultados de una vez (el worker los vuelca por lotes).
+
+        Con entrega al menos una vez, un mensaje reentregado puede contarse dos veces. Lo que
+        excede el total se ignora (primero los envíos) para no tumbar al worker.
+        """
+        if self.estado != EstadoCampana.ENVIANDO:
+            raise TransicionInvalida("solo se registran resultados en estado enviando")
+        if enviados < 0 or fallidos < 0:
+            raise CampanaInvalida("los resultados no pueden ser negativos")
+        restante = self.total - self.procesados
+        enviados = min(enviados, restante)
+        fallidos = min(fallidos, restante - enviados)
+        self.enviados += enviados
+        self.fallidos += fallidos
+        self._cerrar_si_termina()
+
     def marcar_fallida(self) -> None:
         self._transicionar(EstadoCampana.FALLIDA)
         self.finalizada_en = datetime.now(UTC)
