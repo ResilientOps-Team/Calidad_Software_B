@@ -29,7 +29,7 @@ bool es_hex32(const std::string& id) {
 class Rutas : public ::testing::Test {
  protected:
   void SetUp() override {
-    ated::chasis::instalar(servidor_, {identidad_, logger_, metricas_, disponibilidad_});
+    ated::chasis::instalar(servidor_, {identidad_, logger_, metricas_, disponibilidad_, {}});
     motor::api::registrar_rutas(servidor_, admision_);
     puerto_ = servidor_.bind_to_any_port("127.0.0.1");
     ASSERT_GT(puerto_, 0);

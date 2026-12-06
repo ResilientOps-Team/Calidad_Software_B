@@ -40,7 +40,7 @@ int main() {
   Metricas metricas(config.identidad.servicio);
   Disponibilidad disponibilidad;
   httplib::Server servidor;
-  instalar(servidor, {config.identidad, logger, metricas, disponibilidad});
+  instalar(servidor, {config.identidad, logger, metricas, disponibilidad, {}});
   motor::api::registrar_rutas(servidor);
 
   const auto puerto = std::to_string(config.puerto);
