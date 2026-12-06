@@ -68,6 +68,18 @@ TEST(JaroWinkler, TransposicionesImparesSeTruncan) {
   EXPECT_NEAR(jaro_winkler("TICONA", "HANCCO"), 0.555556, kTolerancia);
 }
 
+TEST(JaroWinkler, DosLetrasMultibyteDistintasNoSonIguales) {
+  // Mutante MOT-15: el lazo que acumula los bytes de continuacion. Si se
+  // pierde, Ñ y á colapsan al mismo code point y parecerian identicas.
+  EXPECT_DOUBLE_EQ(jaro_winkler("Ñ", "á"), 0.0);
+}
+
+TEST(JaroWinkler, ElBonoDePrefijoSeTopaEnCuatroLetras) {
+  // Mutante MOT-15: el tope kMaxPrefijo. CASTILLO/CASTILLA comparten 7
+  // letras de prefijo pero el bono usa 4: 0.95 en rapidfuzz y jellyfish.
+  EXPECT_NEAR(jaro_winkler("CASTILLO", "CASTILLA"), 0.95, kTolerancia);
+}
+
 TEST(JaroWinkler, PrefijoComunSubeElPuntaje) {
   // Mismo numero de diferencias, pero PEREZ/PERES comparten prefijo y
   // ZEREP/SEREP no comparten el primer caracter.
@@ -97,6 +109,13 @@ TEST(Levenshtein, LaEnieCuentaComoUnaSolaEdicion) {
 TEST(Levenshtein, UnaSustitucionValeUno) {
   EXPECT_EQ(levenshtein("GONZALES", "GONZALEZ"), 1u);
   EXPECT_EQ(levenshtein("FLORES", "FLOREZ"), 1u);
+}
+
+TEST(Levenshtein, LetrasDeTresYCuatroBytesCuentanComoUna) {
+  // Mutantes MOT-15: limites de la decodificacion UTF-8 (lideres 0xE0 y
+  // 0xF0). ก ocupa 3 bytes y el emoji 4; cada uno es un solo code point.
+  EXPECT_EQ(levenshtein("ก", "x"), 1u);
+  EXPECT_EQ(levenshtein("😀x", "x"), 1u);
 }
 
 TEST(Levenshtein, EsSimetrica) {
