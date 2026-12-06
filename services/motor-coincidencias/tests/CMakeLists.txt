@@ -25,7 +25,10 @@ add_executable(motor_tests
 target_link_libraries(motor_tests PRIVATE motor_dominio motor_api motor_avisos GTest::gtest_main)
 
 include(GoogleTest)
-gtest_discover_tests(motor_tests)
+# PRE_TEST: las pruebas se listan al correr ctest, no al compilar. Con
+# MOTOR_TSAN el binario aborta fuera de `setarch -R` en kernels con
+# vm.mmap_rnd_bits=32, y el listado en POST_BUILD rompia la compilacion.
+gtest_discover_tests(motor_tests DISCOVERY_MODE PRE_TEST)
 
 # Conformidad del chasis (chassis/tests, PLT-11) contra el motor, con el mismo
 # script que la libreria. Necesita Python 3.12+ (requires-python del paquete);
