@@ -23,10 +23,11 @@ add_executable(chasis_tests
   test_metricas.cpp
   test_config.cpp
   test_salud.cpp
+  test_adaptador_httplib.cpp
 )
 # nlohmann/json tambien en las pruebas, para leer el JSON que genera la libreria.
 target_link_libraries(chasis_tests
-  PRIVATE ated_chasis chasis_avisos nlohmann_json::nlohmann_json GTest::gtest_main)
+  PRIVATE ated_chasis ated_chasis_httplib chasis_avisos nlohmann_json::nlohmann_json GTest::gtest_main)
 
 include(GoogleTest)
 # PRE_TEST: los tests se listan al ejecutar ctest, no al compilar. Con un kernel
