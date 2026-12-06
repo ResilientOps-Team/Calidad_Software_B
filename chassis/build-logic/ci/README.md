@@ -137,17 +137,22 @@ cada componente en todos los PR a `main`:
 | Gate | Componente | Qué exige |
 |------|------------|-----------|
 | Build, pruebas, cobertura y lint | `padron-ciudadano` (cuando tenga `pom.xml`) | `mvn verify` y JaCoCo ≥ 70 % |
-| | `eventos-trazabilidad`, `notificaciones` | `ruff check`, pytest y cobertura ≥ 70 % |
 | | `app-tablero` | `dart format`, `flutter analyze`, `flutter test` y cobertura ≥ 70 % |
 | | Librería del chasis Python y herramienta de conformidad | Lo mismo con cobertura ≥ 80 % |
 | Conformidad del chasis | Servicios de [`conformidad-servicios.json`](conformidad-servicios.json) | Construye su `Dockerfile`, levanta la imagen y corre `python -m conformidad` con los logs del contenedor |
 
-El motor de coincidencias tiene sus propios gates en
-[`ci-motor.yml`](../../../.github/workflows/ci-motor.yml) (GCC/Clang, cobertura, sanitizers,
-Valgrind y Spectral).
+Tres componentes tienen sus propios gates, que van más allá del mínimo:
 
-**Checks obligatorios en `main`:** `Validar mensajes de commit`, `Quality gates · Resultado` y
-`Motor · Resultado`. Cada uno es un job que siempre se ejecuta y resume a los demás, así que un
+| Workflow | Check resumen | Gates |
+|----------|---------------|-------|
+| [`ci-motor.yml`](../../../.github/workflows/ci-motor.yml) | `Motor · Resultado` | GCC/Clang, cobertura, sanitizers, Valgrind, ejemplos del contrato y Spectral |
+| [`ci-eventos.yml`](../../../.github/workflows/ci-eventos.yml) | `Eventos · Resultado` | ruff, pytest y cobertura ≥ 70 %, Behave, pylint, mypy y pip-audit |
+| [`ci-notificaciones.yml`](../../../.github/workflows/ci-notificaciones.yml) | `Notificaciones · Resultado` | ruff, pytest y cobertura ≥ 70 %, pylint, mypy y pip-audit |
+
+La conformidad del chasis de eventos y notificaciones sí corre en `quality-gates.yml`.
+
+**Checks obligatorios en `main`:** `Validar mensajes de commit`, `Quality gates · Resultado`,
+`Motor · Resultado`, `Eventos · Resultado` y `Notificaciones · Resultado`. Cada uno es un job que siempre se ejecuta y resume a los demás, así que un
 PR que no toca un componente no espera checks que nunca van a llegar.
 
 **Qué gates corren:** [`detectar-cambios.sh`](detectar-cambios.sh) compara el PR con su base y
@@ -171,9 +176,10 @@ Cada servicio de `conformidad-servicios.json` tiene su puerto (`ATED_PORT`) y `b
   resumen de la ejecución, pero no bloquea el PR.
 - `bloquea: true`: un fallo de conformidad bloquea el PR.
 
-Al 6 de diciembre, `eventos-trazabilidad` y `notificaciones` pasan `/health`, `/ready` y
-`traceparent`, pero les faltan `/metrics` y los errores RFC 9457; los resuelven al adoptar la
-librería del chasis (EVT-05). Cuando un servicio pase la prueba, su grupo cambia `bloquea` a
+Al 7 de diciembre, `eventos-trazabilidad` y `notificaciones` pasan `/health`, `/ready`,
+`/metrics` y `traceparent`, pero una ruta inexistente responde `application/json` en lugar de
+Problem Details (RFC 9457) y los logs de uvicorn no son JSON; los resuelven al adoptar la librería
+del chasis (EVT-05). Cuando un servicio pase la prueba, su grupo cambia `bloquea` a
 `true` en un PR. Un servicio nuevo con `Dockerfile` se agrega a la lista con `bloquea: false`.
 
 ### Agregar un componente
@@ -181,8 +187,9 @@ librería del chasis (EVT-05). Cuando un servicio pase la prueba, su grupo cambi
 1. Agrega su salida y la llamada `gate` en `detectar-cambios.sh`.
 2. Agrega su job en `quality-gates.yml` con el workflow reutilizable de su stack y súmalo a los
    `needs` de `resultado`.
-3. Si el componente necesita jobs propios (como el motor), créalos en el workflow de su servicio
-   con un job `<Componente> · Resultado` y pide a G1 que lo agregue a los checks obligatorios.
+3. Si el componente necesita jobs propios (como el motor o G4), créalos en el workflow de su
+   servicio con un job `<Componente> · Resultado`, quita su gate de `quality-gates.yml` y pide a
+   G1 que agregue el check a los obligatorios.
 
 ## Autoprueba
 

@@ -8,8 +8,9 @@ name: Quality gates
 # los componentes que cambiaron y que ya tienen proyecto); un job saltado por `if` cuenta como
 # éxito. El check obligatorio en `main` es `Quality gates · Resultado`.
 #
-# El motor de coincidencias tiene su propio workflow (ci-motor.yml) con el check obligatorio
-# `Motor · Resultado`.
+# El motor, eventos y notificaciones tienen su propio workflow (ci-motor.yml, ci-eventos.yml,
+# ci-notificaciones.yml) con su check obligatorio `<Componente> · Resultado`. Aquí solo se les
+# aplica la conformidad del chasis contra su imagen.
 on:
   pull_request:
     branches: [main]
@@ -31,8 +32,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       padron: ${{ steps.filtro.outputs.padron }}
-      eventos: ${{ steps.filtro.outputs.eventos }}
-      notificaciones: ${{ steps.filtro.outputs.notificaciones }}
       tablero: ${{ steps.filtro.outputs.tablero }}
       chasis-python: ${{ steps.filtro.outputs.chasis-python }}
       herramienta-conformidad: ${{ steps.filtro.outputs.herramienta-conformidad }}
@@ -57,26 +56,6 @@ jobs:
     with:
       working-directory: services/padron-ciudadano
       coverage-min: 70
-
-  eventos:
-    name: Eventos y trazabilidad
-    needs: cambios
-    if: ${{ needs.cambios.outputs.eventos == 'true' }}
-    uses: ./.github/workflows/reutilizable-python.yml
-    with:
-      working-directory: services/eventos-trazabilidad
-      coverage-min: 70
-      artifact-name: reportes-eventos-trazabilidad
-
-  notificaciones:
-    name: Notificaciones
-    needs: cambios
-    if: ${{ needs.cambios.outputs.notificaciones == 'true' }}
-    uses: ./.github/workflows/reutilizable-python.yml
-    with:
-      working-directory: services/notificaciones
-      coverage-min: 70
-      artifact-name: reportes-notificaciones
 
   tablero:
     name: App tablero
@@ -182,8 +161,6 @@ jobs:
     needs:
       - cambios
       - padron
-      - eventos
-      - notificaciones
       - tablero
       - chasis-python
       - herramienta-conformidad

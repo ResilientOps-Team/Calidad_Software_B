@@ -217,12 +217,16 @@ Decisiones:
 - Sin filtro `paths`: un workflow saltado deja su check obligatorio en *Pending* para siempre.
   Igual que `ci-motor.yml`, un job resumen siempre se ejecuta y es el único check obligatorio.
 - `ci-chasis-python.yml` y `ci-conformidad.yml` pasan a ser gates de `quality-gates.yml`.
+- El motor y G4 ya tienen workflows propios con su job resumen (`ci-motor.yml`, `ci-eventos.yml`,
+  `ci-notificaciones.yml`); `quality-gates.yml` no los duplica y solo les aplica la conformidad.
 - La conformidad arranca en **modo informe** para `eventos-trazabilidad` y `notificaciones`: les
-  faltan `/metrics` y los errores RFC 9457 hasta que adopten la librería del chasis (EVT-05).
+  faltan los errores RFC 9457 en rutas inexistentes y los logs en JSON hasta que adopten la
+  librería del chasis (EVT-05).
 - Se corrigió un error de la herramienta de conformidad en consolas Windows (cp1252).
 
 Checks obligatorios a configurar en `main` después del merge: `Validar mensajes de commit`,
-`Quality gates · Resultado` y `Motor · Resultado`.
+`Quality gates · Resultado`, `Motor · Resultado`, `Eventos · Resultado` y
+`Notificaciones · Resultado`.
 
 ## 3. Pendientes inmediatos de G1
 
