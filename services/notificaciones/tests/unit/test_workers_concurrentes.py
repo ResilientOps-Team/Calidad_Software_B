@@ -68,3 +68,31 @@ def test_cuatro_workers_en_paralelo_cuentan_todos_los_envios_sin_perder_ninguno(
     assert len(smtp.enviados) == 80
     assert final.enviados == 80, "se perdieron contadores por escrituras concurrentes"
     assert final.estado is EstadoCampana.COMPLETADA
+
+
+class RepositorioContador(RepositorioCampanasEnMemoria):
+    def __init__(self) -> None:
+        super().__init__()
+        self.modificaciones = 0
+
+    def modificar(self, campana_id, cambio):  # type: ignore[no-untyped-def]
+        self.modificaciones += 1
+        return super().modificar(campana_id, cambio)
+
+
+def test_cada_mensaje_cuesta_una_sola_escritura_mas_el_inicio_de_la_campana() -> None:
+    """Cada escritura en la base cuesta decenas de ms: no se paga una más por mensaje."""
+    padron = PadronEnMemoria(
+        [ProductorMemoria(str(i), "fresa", "PUNO", f"{i}@x.com") for i in range(10)]
+    )
+    cola, repo = ColaEnMemoria(), RepositorioContador()
+    CrearCampana(padron, cola, repo).ejecutar(
+        nombre="Demo",
+        plantilla="hola",
+        criterios=CriteriosSegmentacion(cultivo="fresa", regiones=("PUNO",)),
+        trace_id="t",
+    )
+
+    WorkerNotificaciones(_config(), cola=cola, repositorio=repo, correo=SmtpEnMemoria()).drenar()
+
+    assert repo.modificaciones == 1 + 10  # iniciar la campaña una vez + contar cada envío
