@@ -28,6 +28,21 @@ struct ResultadoComparacion {
 
 ResultadoComparacion comparar(const RegistroPersona& a, const RegistroPersona& b);
 
+// Campos de un registro ya normalizados. Normalizar una sola vez por
+// registro evita repetir el trabajo en cada par de agrupar (MOT-17).
+struct RegistroNormalizado {
+  std::string nombres;
+  std::string apellido_paterno;
+  std::optional<std::string> apellido_materno;
+};
+
+RegistroNormalizado normalizar_registro(const RegistroPersona& registro);
+
+// Identico a comparar, sobre campos ya normalizados:
+// comparar(a, b) == comparar_normalizados(normalizar_registro(a), normalizar_registro(b)).
+ResultadoComparacion comparar_normalizados(const RegistroNormalizado& a,
+                                           const RegistroNormalizado& b);
+
 // Redondeo del contrato: los scores se publican con 4 decimales. Lo usan
 // agrupar (umbral inclusivo sobre el score publicado) y la capa API de
 // /comparar (MOT-08), para que ambos endpoints publiquen el mismo numero.
