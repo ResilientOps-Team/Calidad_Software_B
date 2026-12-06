@@ -19,6 +19,17 @@ if(CHASIS_SANITIZERS)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
+# ThreadSanitizer para las piezas que comparten estado entre hilos (log,
+# metricas). No se combina con ASan: g++ lo rechaza al compilar.
+option(CHASIS_TSAN "Compila con ThreadSanitizer" OFF)
+if(CHASIS_TSAN)
+  if(CHASIS_SANITIZERS)
+    message(FATAL_ERROR "CHASIS_TSAN y CHASIS_SANITIZERS no se combinan: usa un directorio de build para cada uno.")
+  endif()
+  add_compile_options(-fsanitize=thread -g -O1)
+  add_link_options(-fsanitize=thread)
+endif()
+
 add_library(chasis_avisos INTERFACE)
 target_compile_options(chasis_avisos INTERFACE -Wall -Wextra -Wpedantic)
 
@@ -37,13 +48,18 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(nlohmann_json)
 
+find_package(Threads REQUIRED)
+
 add_library(ated_chasis
   src/traza.cpp
   src/problema.cpp
+  src/log.cpp
 )
 add_library(ated::chasis ALIAS ated_chasis)
 target_include_directories(ated_chasis PUBLIC include)
-target_link_libraries(ated_chasis PRIVATE chasis_avisos nlohmann_json::nlohmann_json)
+target_link_libraries(ated_chasis
+  PUBLIC Threads::Threads
+  PRIVATE chasis_avisos nlohmann_json::nlohmann_json)
 
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()

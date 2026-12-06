@@ -19,10 +19,14 @@ FetchContent_MakeAvailable(googletest)
 add_executable(chasis_tests
   test_traza.cpp
   test_problema.cpp
+  test_log.cpp
 )
 # nlohmann/json tambien en las pruebas, para leer el JSON que genera la libreria.
 target_link_libraries(chasis_tests
   PRIVATE ated_chasis chasis_avisos nlohmann_json::nlohmann_json GTest::gtest_main)
 
 include(GoogleTest)
-gtest_discover_tests(chasis_tests)
+# PRE_TEST: los tests se listan al ejecutar ctest, no al compilar. Con un kernel
+# con ASLR de 32 bits (vm.mmap_rnd_bits=32), el binario con TSan de GCC 12 y 14
+# aborta ("unexpected memory mapping") salvo con `setarch -R`; asi al menos compila.
+gtest_discover_tests(chasis_tests DISCOVERY_MODE PRE_TEST)
