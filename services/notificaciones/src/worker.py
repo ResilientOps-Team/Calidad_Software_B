@@ -6,11 +6,12 @@ import logging
 import os
 import signal
 import time
-from collections import Counter
+from collections import Counter, OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
+from uuid import UUID
 
 from application.casos_uso import COLA_ENVIOS
 from domain.campana import Campana, EstadoCampana
@@ -26,6 +27,7 @@ from infrastructure.smtp_memoria import ErrorEnvio, SmtpEnMemoria
 logger = logging.getLogger("notificaciones.worker")
 
 MAX_INTENTOS = 3
+CAMPANAS_EN_CACHE = 128
 PUERTO_METRICAS = 9094  # el worker no tiene HTTP propio: expone solo /metrics
 
 
@@ -63,6 +65,7 @@ class WorkerNotificaciones:
         sli: SliEntrega | None = None,
         reloj: Callable[[], float] = time.time,
         volcado: PoliticaVolcado | None = None,
+        campanas_en_cache: int = CAMPANAS_EN_CACHE,
     ) -> None:
         self.config = config or Config.desde_entorno()
         self.cola = cola or crear_cola(self.config)
@@ -76,6 +79,11 @@ class WorkerNotificaciones:
         # el worker cae antes el broker los reentrega y no se pierde ningún conteo.
         self._por_confirmar: list[MensajeCampana] = []
         self._pendiente_desde = 0.0
+        # Nombre de las campañas ya iniciadas. El worker solo necesita el nombre (asunto) y saber
+        # si debe iniciarla; ninguna cambia mientras se envía, así que se lee una vez por campaña
+        # y no una vez por mensaje (cada lectura es un viaje a la base).
+        self._nombres: OrderedDict[UUID, str] = OrderedDict()
+        self._max_cache = campanas_en_cache
         self._activo = False
 
     @property
@@ -118,15 +126,12 @@ class WorkerNotificaciones:
         return True
 
     def _procesar(self, mensaje: MensajeCampana) -> None:
-        # Leer es barato; solo se escribe si la campaña sigue en cola (el primer mensaje).
-        campana = self.repositorio.obtener(mensaje.campana_id)
-        if campana.estado is EstadoCampana.EN_COLA:
-            campana = self.repositorio.modificar(mensaje.campana_id, self._iniciar_si_en_cola)
+        nombre = self._nombre_de_campana(mensaje.campana_id)
 
         try:
             self.correo.enviar(
                 destinatario=mensaje.correo,
-                asunto=f"Campaña: {campana.nombre}",
+                asunto=f"Campaña: {nombre}",
                 cuerpo=mensaje.cuerpo,
             )
         except ErrorEnvio:
@@ -137,6 +142,19 @@ class WorkerNotificaciones:
         if not self._por_confirmar:
             self._pendiente_desde = self._reloj()
         self._por_confirmar.append(mensaje)  # se cuenta y se confirma al volcar
+
+    def _nombre_de_campana(self, campana_id: UUID) -> str:
+        """Nombre de la campaña, iniciándola si sigue en cola (solo el primer mensaje escribe)."""
+        if campana_id in self._nombres:
+            self._nombres.move_to_end(campana_id)
+            return self._nombres[campana_id]
+        campana = self.repositorio.obtener(campana_id)
+        if campana.estado is EstadoCampana.EN_COLA:
+            campana = self.repositorio.modificar(campana_id, self._iniciar_si_en_cola)
+        self._nombres[campana_id] = campana.nombre
+        if len(self._nombres) > self._max_cache:
+            self._nombres.popitem(last=False)  # descarta la menos reciente
+        return campana.nombre
 
     @staticmethod
     def _iniciar_si_en_cola(campana: Campana) -> None:
