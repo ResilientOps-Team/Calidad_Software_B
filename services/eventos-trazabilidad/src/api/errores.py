@@ -12,7 +12,7 @@ MEDIA_TYPE = "application/problem+json"
 
 
 class NoListo(Exception):
-    """Una dependencia (la base de datos) no responde: `/ready` devuelve 503."""
+    """Una dependencia (la base de datos o el broker) no responde: `/ready` devuelve 503."""
 
 
 def problema(request: Request, status: int, title: str, detail: str, **extra: Any) -> JSONResponse:

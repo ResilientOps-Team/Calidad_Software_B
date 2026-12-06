@@ -15,6 +15,7 @@ dependencies = [
     "sqlalchemy-cockroachdb>=2.0,<3",
     "psycopg[binary]>=3.2,<4",
     "alembic>=1.13,<2",
+    "pika>=1.3,<2",
 ]
 
 [project.optional-dependencies]
@@ -47,7 +48,7 @@ testpaths = ["tests"]
 addopts = "-ra --cov=src --cov-report=term-missing --cov-fail-under=70"
 markers = [
     "rendimiento: humo de latencia en proceso (RNF-EVT-02); la carga real es Locust (EVT-17)",
-    "integracion: CockroachDB real con Testcontainers (EVT-09); se omiten sin Docker fuera de CI",
+    "integracion: CockroachDB y RabbitMQ reales con Testcontainers (EVT-09, EVT-10); se omiten sin Docker fuera de CI",
 ]
 
 [tool.coverage.run]
@@ -75,8 +76,8 @@ module = "domain.*"
 strict = true
 
 [[tool.mypy.overrides]]
-# sqlalchemy-cockroachdb no publica tipos (solo se usa run_transaction).
-module = "sqlalchemy_cockroachdb"
+# sqlalchemy-cockroachdb y pika no publican tipos.
+module = ["sqlalchemy_cockroachdb", "pika", "pika.*"]
 ignore_missing_imports = true
 
 [tool.pylint.main]

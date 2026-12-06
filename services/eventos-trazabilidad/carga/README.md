@@ -45,7 +45,7 @@ Cumple el SLO con margen. El p99 de ~2 s del `POST` y de los indicadores son una
 peticiones lentas (máximo de 2,1 s) que no se investigaron; el p95, que es el SLO, queda muy por debajo.
 Este número **no incluye CockroachDB ni RabbitMQ**: se midió con el repositorio en memoria. La
 persistencia en CockroachDB ya existe (EVT-09, `ATED_REPOSITORIO=cockroach`); hay que volver a
-medir con ella y cuando exista la publicación en RabbitMQ (EVT-10).
+medir con ella y con la publicación en RabbitMQ (EVT-10, `ATED_PUBLICADOR=rabbitmq`).
 
 ## Experimento de escalabilidad de notificaciones (pendiente)
 

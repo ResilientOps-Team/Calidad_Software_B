@@ -13,6 +13,8 @@ VARIABLES = (
     "ATED_DB_PORT",
     "ATED_DB_NAME",
     "ATED_DB_USER",
+    "ATED_PUBLICADOR",
+    "ATED_RABBITMQ_URL",
 )
 
 
@@ -27,6 +29,23 @@ def test_por_defecto_usa_memoria_y_la_base_del_compose() -> None:
 
     assert config.repositorio == "memoria"
     assert config.db_url == "cockroachdb+psycopg://eventos@haproxy:26257/eventos?sslmode=disable"
+
+
+def test_por_defecto_publica_en_memoria_y_usa_el_broker_del_compose() -> None:
+    config = Config.desde_entorno()
+
+    assert config.publicador == "memoria"
+    assert config.rabbitmq_url == "amqp://guest:guest@rabbitmq:5672/"
+
+
+def test_lee_el_publicador_y_la_url_del_broker(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ATED_PUBLICADOR", "rabbitmq")
+    monkeypatch.setenv("ATED_RABBITMQ_URL", "amqp://ated:ated-dev@localhost:5672/")
+
+    config = Config.desde_entorno()
+
+    assert config.publicador == "rabbitmq"
+    assert config.rabbitmq_url == "amqp://ated:ated-dev@localhost:5672/"
 
 
 def test_arma_la_url_con_las_variables_del_compose(monkeypatch: pytest.MonkeyPatch) -> None:

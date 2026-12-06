@@ -15,6 +15,8 @@ class Config:
     nodo: str
     repositorio: str = "memoria"  # 'memoria' o 'cockroach' (EVT-09)
     db_url: str = ""
+    publicador: str = "memoria"  # 'memoria' o 'rabbitmq' (EVT-10)
+    rabbitmq_url: str = ""
 
     @classmethod
     def desde_entorno(cls) -> Config:
@@ -24,6 +26,8 @@ class Config:
             nodo=os.getenv("ATED_NODO", "centro"),
             repositorio=os.getenv("ATED_REPOSITORIO", "memoria"),
             db_url=_url_base_de_datos(),
+            publicador=os.getenv("ATED_PUBLICADOR", "memoria"),
+            rabbitmq_url=os.getenv("ATED_RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
         )
 
 
