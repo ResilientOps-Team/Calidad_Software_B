@@ -123,6 +123,7 @@ jobs:
 | `python-version` | Python | `3.12` | Versión de Python |
 | `source-dir` | Python | `src` | Paquete o carpeta cuya cobertura se mide |
 | `install-command` | Python | `pip install -e ".[dev]"` | Cómo se instalan el servicio y sus dependencias |
+| `artifact-name` | Python | `reportes-python` | Nombre del artefacto de reportes; debe ser único si el workflow se llama varias veces en una misma ejecución |
 | `flutter-version` | Flutter | última estable | Versión de Flutter |
 
 **Umbrales del plan:** cobertura ≥ 70 % en los servicios y ≥ 80 % en el chasis desde el módulo 3
