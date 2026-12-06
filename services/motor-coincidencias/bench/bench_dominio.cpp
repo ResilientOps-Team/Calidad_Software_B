@@ -42,7 +42,10 @@ std::vector<RegistroPersona> lote_sintetico(int cuantos, int pct_sin_fecha) {
   lote.reserve(cuantos);
   for (int i = 0; i < cuantos; ++i) {
     RegistroPersona r;
-    r.id = "R" + std::to_string(1000000 + i);
+    // En dos pasos: "R" + to_string dispara un falso -Wrestrict en g++-12,
+    // la version minima del proyecto.
+    r.id = std::to_string(1000000 + i);
+    r.id.insert(0, 1, 'R');
     r.nombres = nombres[dn(gen)];
     r.apellido_paterno = apellidos[da(gen)];
     if (d100(gen) < 90) {
@@ -53,7 +56,8 @@ std::vector<RegistroPersona> lote_sintetico(int cuantos, int pct_sin_fecha) {
     }
     if (i > 0 && d100(gen) < 10) {
       r = lote.back();
-      r.id = "R" + std::to_string(1000000 + i);
+      r.id = std::to_string(1000000 + i);
+      r.id.insert(0, 1, 'R');
       if (!r.apellido_paterno.empty()) {
         r.apellido_paterno.back() = 'Z';
       }
