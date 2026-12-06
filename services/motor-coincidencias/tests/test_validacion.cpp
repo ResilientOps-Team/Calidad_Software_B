@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <cstdio>
 #include <string>
 #include <utility>
 #include <vector>
@@ -192,6 +194,27 @@ TEST(ValidarComparar, FechaDeNacimiento) {
   }
   EXPECT_EQ(registro_con(R"("fecha_nacimiento":19900203)"),
             (Errores{{"#/a/fecha_nacimiento", "debe ser un texto o null"}}));
+}
+
+// Contra la referencia de la libreria estandar (calendario gregoriano), con
+// los anios que deciden los bisiestos y meses y dias fuera de rango.
+TEST(ValidarComparar, LaFechaCoincideConStdChrono) {
+  const auto b = json::parse(kRegistro);
+  for (const int anio : {0, 4, 100, 400, 1600, 1900, 1985, 2000, 2023, 2024, 2100, 9999}) {
+    for (int mes = 0; mes <= 13; ++mes) {
+      for (int dia = 0; dia <= 32; ++dia) {
+        char fecha[16];
+        std::snprintf(fecha, sizeof fecha, "%04d-%02d-%02d", anio % 10000, mes % 100, dia % 100);
+        auto a = b;
+        a["fecha_nacimiento"] = fecha;
+        const bool existe = std::chrono::year_month_day{std::chrono::year{anio},
+                                                        std::chrono::month{static_cast<unsigned>(mes)},
+                                                        std::chrono::day{static_cast<unsigned>(dia)}}
+                                .ok();
+        EXPECT_EQ(validar_comparar(json{{"a", a}, {"b", b}}).empty(), existe) << fecha;
+      }
+    }
+  }
 }
 
 TEST(ValidarComparar, ElMismoIdEnAyBEsValido) {
