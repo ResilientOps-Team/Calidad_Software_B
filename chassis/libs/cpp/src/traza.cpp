@@ -85,9 +85,13 @@ FuenteAleatoria fuente_aleatoria_del_sistema() {
 std::string nuevo_trace_id(const FuenteAleatoria& azar) {
   std::uint64_t alto = 0;
   std::uint64_t bajo = 0;
-  while (alto == 0 && bajo == 0) {
+  for (std::size_t intento = 0; intento < kIntentosTraceId && alto == 0 && bajo == 0; ++intento) {
     alto = azar();
     bajo = azar();
+  }
+  // Solo con una fuente rota: 000...01 es un trace-id valido y la funcion termina.
+  if (alto == 0 && bajo == 0) {
+    bajo = 1;
   }
   return a_hex(alto) + a_hex(bajo);
 }
