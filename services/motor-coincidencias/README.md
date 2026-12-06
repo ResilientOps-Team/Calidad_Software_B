@@ -44,8 +44,8 @@ Si el Python 3.12+ no es el `python3` del sistema, indícalo al configurar:
 ## Servidor HTTP
 
 El ejecutable `motor` tiene instalado el chasis (`chassis/libs/cpp`): `/health`, `/ready`,
-`/metrics`, `traceparent`, logs JSON en la salida estándar y errores RFC 9457. Las rutas del
-contrato llegan con MOT-08.
+`/metrics`, `traceparent`, logs JSON en la salida estándar y errores RFC 9457, y atiende las
+rutas del contrato (`api/openapi.yaml`): `POST /api/v1/normalizar`, `/comparar` y `/agrupar`.
 
 ```
 ./build/motor > logs.jsonl        # puerto 8082; ATED_PORT, ATED_NODO y ATED_SERVICE_NAME lo cambian
@@ -53,6 +53,13 @@ curl -s localhost:8082/health
 ```
 
 Con SIGTERM o Ctrl+C, `/ready` pasa a 503, termina las peticiones en curso y sale con 0.
+
+**Sobrecarga.** Solo `/agrupar` es caro (hasta segundos con 10 000 registros), así que se
+admiten a lo sumo tantos `/agrupar` simultáneos como núcleos (`hardware_concurrency()`, al menos
+1). El siguiente recibe **503** con `Retry-After: 1` (respuesta `Sobrecarga` del contrato) antes de
+analizar el cuerpo; el cliente reintenta después de ese tiempo. Las demás rutas, incluidas
+`/health` y `/metrics`, no se limitan. Sin esto, cuando la cola de cpp-httplib se llena, httplib
+cierra el socket sin responder.
 
 La prueba `conformidad` de `ctest` arranca el motor en el puerto 18082
 (`-DMOTOR_PUERTO_CONFORMIDAD=...` lo cambia), le pasa la prueba de conformidad del chasis

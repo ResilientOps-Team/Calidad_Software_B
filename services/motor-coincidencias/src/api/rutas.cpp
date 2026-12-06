@@ -46,6 +46,14 @@ void atender(const Request& peticion, Response& respuesta, Validar validar, Proc
   respuesta.set_content(procesar(cuerpo).dump(), "application/json");
 }
 
+// Contrato, respuesta Sobrecarga. Retry-After en segundos (RFC 9110 §10.2.3).
+void sobrecarga(Response& respuesta) {
+  respuesta.set_header("Retry-After", "1");
+  ated::chasis::responder_problema(
+      respuesta, Problema(503, "El motor está sobrecargado. Reintente después de Retry-After.",
+                          std::string(ated::chasis::trace_id_de(respuesta))));
+}
+
 // 405 sin cuerpo: el error handler del chasis lo convierte en problem+json.
 void metodo_no_permitido(const Request&, Response& respuesta) {
   respuesta.status = 405;
@@ -54,7 +62,7 @@ void metodo_no_permitido(const Request&, Response& respuesta) {
 
 }  // namespace
 
-void registrar_rutas(httplib::Server& servidor) {
+void registrar_rutas(httplib::Server& servidor, std::shared_ptr<Admision> agrupar) {
   servidor.Post("/api/v1/normalizar", [](const Request& peticion, Response& respuesta) {
     atender(peticion, respuesta, validar_normalizar, [](const json& cuerpo) {
       return respuesta_normalizar(aplicacion::normalizar_lote(valores_de(cuerpo)));
@@ -66,7 +74,12 @@ void registrar_rutas(httplib::Server& servidor) {
           aplicacion::comparar(registro_de(cuerpo.at("a")), registro_de(cuerpo.at("b"))));
     });
   });
-  servidor.Post("/api/v1/agrupar", [](const Request& peticion, Response& respuesta) {
+  // El turno se pide antes de analizar el cuerpo y se mantiene hasta responder.
+  servidor.Post("/api/v1/agrupar", [agrupar](const Request& peticion, Response& respuesta) {
+    const auto turno = agrupar->pedir_turno();
+    if (!turno) {
+      return sobrecarga(respuesta);
+    }
     atender(peticion, respuesta, validar_agrupar, [](const json& cuerpo) {
       return respuesta_agrupar(
           aplicacion::agrupar(registros_de(cuerpo), cuerpo.at("umbral").get<double>()));

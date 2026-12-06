@@ -1,7 +1,9 @@
 #pragma once
 
+#include <memory>
 #include <string_view>
 
+#include "api/admision.hpp"
 #include "ated/chasis/adaptador_httplib.hpp"
 
 namespace motor::api {
@@ -15,6 +17,12 @@ inline constexpr std::string_view kTipoValidacion =
 // en esas rutas, 405 con `Allow: POST` para los demas metodos. El servidor ya
 // debe tener el chasis instalado (ated::chasis::instalar): da el trace_id, el
 // problem+json de los errores sin cuerpo y las metricas.
-void registrar_rutas(httplib::Server& servidor);
+//
+// `agrupar` limita los /agrupar simultaneos (los unicos caros): sin turno, la
+// peticion recibe 503 con Retry-After. Las pruebas pasan la suya para ocupar
+// el cupo.
+void registrar_rutas(httplib::Server& servidor,
+                     std::shared_ptr<Admision> agrupar =
+                         std::make_shared<Admision>(limite_agrupar_por_defecto()));
 
 }  // namespace motor::api

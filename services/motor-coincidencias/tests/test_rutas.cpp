@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -29,7 +30,7 @@ class Rutas : public ::testing::Test {
  protected:
   void SetUp() override {
     ated::chasis::instalar(servidor_, {identidad_, logger_, metricas_, disponibilidad_});
-    motor::api::registrar_rutas(servidor_);
+    motor::api::registrar_rutas(servidor_, admision_);
     puerto_ = servidor_.bind_to_any_port("127.0.0.1");
     ASSERT_GT(puerto_, 0);
     hilo_ = std::thread([this] { servidor_.listen_after_bind(); });
@@ -74,6 +75,8 @@ class Rutas : public ::testing::Test {
   ated::chasis::Logger logger_{identidad_, logs_};
   ated::chasis::Metricas metricas_{"motor-coincidencias"};
   ated::chasis::Disponibilidad disponibilidad_;
+  // Un solo cupo de /agrupar: las pruebas lo ocupan para provocar el 503.
+  std::shared_ptr<motor::api::Admision> admision_ = std::make_shared<motor::api::Admision>(1);
   httplib::Server servidor_;
   int puerto_ = 0;
   std::thread hilo_;
@@ -153,6 +156,34 @@ TEST_F(Rutas, ElTraceIdDelErrorEsElDelTraceparent) {
       {"traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"}};
   const auto p = problema(post("/api/v1/normalizar", "{}", kJson, cabeceras), 422);
   EXPECT_EQ(p.value("trace_id", ""), "4bf92f3577b34da6a3ce929d0e0e4736");
+}
+
+// --- Sobrecarga (503) ---------------------------------------------------------
+
+// Contrato, respuesta Sobrecarga: sin cupo, /agrupar responde 503 con
+// Retry-After antes de analizar el cuerpo, y las demas rutas no se limitan.
+TEST_F(Rutas, AgruparSinCupoEs503ConRetryAfter) {
+  const std::string agrupar = R"({"umbral":0.9,"registros":[{"id":"A","nombres":"Ana","apellido_paterno":"Paz"}]})";
+  auto turno = admision_->pedir_turno();
+  ASSERT_TRUE(turno.has_value());
+
+  const auto r = post("/api/v1/agrupar", agrupar);
+  const auto p = problema(r, 503);
+  EXPECT_EQ(p.value("title", ""), "Service Unavailable");
+  EXPECT_EQ(p.value("detail", ""), "El motor está sobrecargado. Reintente después de Retry-After.");
+  ASSERT_TRUE(r);
+  EXPECT_EQ(r->get_header_value("Retry-After"), "1");
+
+  problema(post("/api/v1/agrupar", "{roto"), 503);  // no llega a analizar el cuerpo
+  const auto normalizar = post("/api/v1/normalizar", R"({"valores":["A"]})");
+  ASSERT_TRUE(normalizar);
+  EXPECT_EQ(normalizar->status, 200);
+
+  turno.reset();
+  const auto despues = post("/api/v1/agrupar", agrupar);
+  ASSERT_TRUE(despues);
+  EXPECT_EQ(despues->status, 200);
+  EXPECT_EQ(admision_->en_curso(), 0u);
 }
 
 // --- Metodos y rutas ----------------------------------------------------------
