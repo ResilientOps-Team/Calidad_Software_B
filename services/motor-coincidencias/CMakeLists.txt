@@ -30,6 +30,13 @@ if(MOTOR_COBERTURA)
   add_link_options(--coverage)
 endif()
 
+# MOT-17: microbenchmarks del dominio. Se compilan aparte y en Release:
+#   cmake -B build-bench -DMOTOR_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
+option(MOTOR_BENCHMARKS "Compila los microbenchmarks (Google Benchmark)" OFF)
+if(MOTOR_BENCHMARKS AND MOTOR_SANITIZERS)
+  message(FATAL_ERROR "MOTOR_BENCHMARKS y MOTOR_SANITIZERS no se combinan: los sanitizers distorsionan la medida.")
+endif()
+
 # Avisos comunes para todos los targets propios; no se propaga a dependencias
 # descargadas (GoogleTest) porque cada target decide enlazarla.
 add_library(motor_avisos INTERFACE)
@@ -39,6 +46,8 @@ add_library(motor_dominio
   src/domain/servicio_info.cpp
   src/domain/normalizador.cpp
   src/domain/similitud.cpp
+  src/domain/comparador.cpp
+  src/domain/agrupador.cpp
 )
 target_include_directories(motor_dominio PUBLIC src)
 target_compile_definitions(motor_dominio PRIVATE MOTOR_VERSION="${PROJECT_VERSION}")
@@ -49,5 +58,8 @@ if(PROJECT_IS_TOP_LEVEL)
   add_subdirectory(tests)
   if(MOTOR_COBERTURA)
     include(cmake/cobertura.cmake)
+  endif()
+  if(MOTOR_BENCHMARKS)
+    add_subdirectory(bench)
   endif()
 endif()
