@@ -457,6 +457,28 @@ la opción para campos largos de texto libre (p. ej. direcciones) si el contrato
 Mezclar ambas en un campo cambiaría los scores de los ejemplos del contrato y obligaría a
 renombrar el `algoritmo`.
 
+## BDD (MOT-10)
+
+[`features/agrupar_registros.feature`](features/agrupar_registros.feature) describe en Gherkin
+(`# language: es`) cómo el motor reconoce a la misma persona en registros de distintos
+ministerios: tildes y mayúsculas, erratas, campos ausentes, grupos transitivos y los dos
+límites conocidos del *blocking* (año distinto y errata en la inicial del paterno). Los scores
+de los escenarios son los que da el motor.
+
+C++ no tiene un corredor de Gherkin como Behave, así que cada escenario es un `TEST_F` de
+[`tests/bdd/test_agrupar_registros.cpp`](tests/bdd/test_agrupar_registros.cpp), sobre los casos
+de uso y con pasos `dado_`, `cuando_` y `entonces_` que siguen el texto del escenario. El
+comentario `// Escenario: <título>` de cada prueba repite el título del `.feature`, y la prueba
+`bdd_trazabilidad` (un script de CMake) falla si un escenario no tiene prueba o si una prueba
+nombra un escenario que no existe.
+
+```
+ctest --test-dir build -L bdd --output-on-failure   # solo los escenarios y la trazabilidad
+```
+
+Para agregar un escenario: escribirlo en el `.feature`, medir sus valores con el motor y
+agregar su `TEST_F` con el mismo título en el comentario.
+
 ## Tareas
 
 El backlog completo del servicio (MOT-01 a MOT-20) está en
