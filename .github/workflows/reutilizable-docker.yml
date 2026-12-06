@@ -34,7 +34,6 @@ on:
         description: Segundos máximos de espera para el estado healthy
         type: number
         default: 120
-
       scan:
         description: Escanea la imagen con Trivy y genera su SBOM con Syft
         type: boolean
@@ -134,7 +133,8 @@ jobs:
           echo "::error::El contenedor no llegó a healthy en ${TIMEOUT} s"
           docker logs prueba-salud | tail -n 50
           exit 1
-            # PLT-24. Las acciones van fijadas por commit, no por tag: en marzo de 2026 se comprometieron
+
+      # PLT-24. Las acciones van fijadas por commit, no por tag: en marzo de 2026 se comprometieron
       # tags de aquasecurity/trivy-action (GHSA-69fq-xp46-6x23).
       - name: Escanear vulnerabilidades con Trivy
         if: ${{ inputs.scan }}
