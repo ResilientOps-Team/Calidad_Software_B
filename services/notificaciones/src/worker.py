@@ -10,7 +10,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from application.casos_uso import COLA_ENVIOS
-from domain.campana import EstadoCampana
+from domain.campana import Campana, EstadoCampana
 from domain.mensaje import MensajeCampana
 from domain.puertos import ColaMensajes, EnviadorCorreo, RepositorioCampanas
 from infrastructure.config import Config
@@ -24,6 +24,16 @@ logger = logging.getLogger("notificaciones.worker")
 
 MAX_INTENTOS = 3
 PUERTO_METRICAS = 9094  # el worker no tiene HTTP propio: expone solo /metrics
+
+
+def _contar_envio(campana: Campana) -> None:
+    if campana.estado is EstadoCampana.ENVIANDO:
+        campana.registrar_envio()
+
+
+def _contar_fallo(campana: Campana) -> None:
+    if campana.estado is EstadoCampana.ENVIANDO:
+        campana.registrar_fallo()
 
 
 class WorkerNotificaciones:
@@ -79,10 +89,7 @@ class WorkerNotificaciones:
         return True
 
     def _procesar(self, mensaje: MensajeCampana) -> None:
-        campana = self.repositorio.obtener(mensaje.campana_id)
-        if campana.estado is EstadoCampana.EN_COLA:
-            campana.iniciar_envio(ahora=datetime.now(UTC))
-            self.repositorio.guardar(campana)
+        campana = self.repositorio.modificar(mensaje.campana_id, self._iniciar_si_en_cola)
 
         try:
             self.correo.enviar(
@@ -96,9 +103,14 @@ class WorkerNotificaciones:
 
         self.cola.ack(COLA_ENVIOS, mensaje)
         self._registrar_entrega(mensaje, enviado=True)
-        if campana.estado is EstadoCampana.ENVIANDO:
-            campana.registrar_envio()
-            self.repositorio.guardar(campana)
+        self.repositorio.modificar(mensaje.campana_id, _contar_envio)
+
+    @staticmethod
+    def _iniciar_si_en_cola(campana: Campana) -> None:
+        # Con varios workers, solo el primero en llegar la inicia; los demás la encuentran ya
+        # en curso.
+        if campana.estado is EstadoCampana.EN_COLA:
+            campana.iniciar_envio(ahora=datetime.now(UTC))
 
     def _registrar_entrega(self, mensaje: MensajeCampana, *, enviado: bool) -> None:
         """SLI de entrega: segundos desde el primer encolado hasta el resultado final."""
@@ -109,10 +121,7 @@ class WorkerNotificaciones:
         if mensaje.intentos + 1 >= self.max_intentos:
             self.cola.enviar_a_dlq(COLA_ENVIOS, mensaje)
             self._registrar_entrega(mensaje, enviado=False)
-            campana = self.repositorio.obtener(mensaje.campana_id)
-            if campana.estado is EstadoCampana.ENVIANDO:
-                campana.registrar_fallo()
-                self.repositorio.guardar(campana)
+            self.repositorio.modificar(mensaje.campana_id, _contar_fallo)
             logger.warning(
                 "mensaje a DLQ campana=%s productor=%s",
                 mensaje.campana_id,
