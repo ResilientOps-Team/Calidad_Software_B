@@ -19,3 +19,7 @@ class CampanaInvalida(ErrorDominio):
 
 class TransicionInvalida(ErrorDominio):
     """La transición de estado de la campaña no está permitida."""
+
+
+class PadronNoDisponible(ErrorDominio):
+    """El padrón no responde (timeout, caído o circuito abierto)."""

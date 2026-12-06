@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
@@ -85,3 +85,35 @@ def test_sin_productores_devuelve_campana_invalida(cliente: TestClient) -> None:
 
     assert r.status_code == 422
     assert r.json()["title"] == "Campaña inválida"
+
+
+def test_padron_caido_deja_la_campana_en_espera_sin_500(
+    cuerpo_fresas: dict, app_deps
+) -> None:
+    from fastapi.testclient import TestClient
+
+    from domain.errores import PadronNoDisponible
+    from main import crear_app
+
+    class PadronCaido:
+        def listar_productores(self, **_: object) -> list:
+            raise PadronNoDisponible("padrón sin respuesta")
+
+        def contar_productores(self, _: object) -> int:
+            raise PadronNoDisponible("padrón sin respuesta")
+
+    cliente = TestClient(
+        crear_app(
+            padron=PadronCaido(),  # type: ignore[arg-type]
+            cola=app_deps["cola"],
+            repositorio=app_deps["repositorio"],
+        )
+    )
+
+    r = cliente.post("/api/v1/campanas", json=cuerpo_fresas)
+
+    assert r.status_code == 201
+    assert r.json()["estado"] == "en_espera"
+    assert app_deps["cola"].profundidad(COLA_ENVIOS) == 0
+    guardada = app_deps["repositorio"].obtener(UUID(r.json()["id"]))
+    assert guardada.estado.value == "en_espera"

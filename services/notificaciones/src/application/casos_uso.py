@@ -3,7 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from domain.campana import Campana, CriteriosSegmentacion
-from domain.errores import CampanaInvalida, NoImplementado
+from domain.errores import CampanaInvalida, NoImplementado, PadronNoDisponible
 from domain.mensaje import MensajeCampana
 from domain.planificar import PlanificarCampana
 from domain.puertos import ClientePadron, ColaMensajes, RepositorioCampanas
@@ -65,7 +65,13 @@ class CrearCampana:
             trace_id=trace_id,
         )
 
-        destinatarios = self._recolectar_productores(criterios)
+        try:
+            destinatarios = self._recolectar_productores(criterios)
+        except PadronNoDisponible:
+            # NOT-07: padrón caído → la campaña queda en espera, no se responde 500.
+            campana.marcar_en_espera()
+            self._repositorio.guardar(campana)
+            return campana
         campana.encolar(len(destinatarios))
 
         for productor in destinatarios:
