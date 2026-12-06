@@ -36,3 +36,12 @@ def test_linea_sin_un_campo_obligatorio_se_rechaza():
 
 def test_linea_sin_varios_campos_los_nombra_en_orden():
     assert validar_linea(linea(node=None, message=None)) == ["faltan node, message"]
+
+
+def test_level_fuera_de_la_lista_se_rechaza():
+    assert validar_linea(linea(level="TRACE")) == ["level 'TRACE' no es DEBUG/INFO/WARN/ERROR"]
+
+
+def test_level_en_minuscula_se_rechaza():
+    assert validar_linea(linea(level="info")) == ["level 'info' no es DEBUG/INFO/WARN/ERROR"]    
+
