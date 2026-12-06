@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from api import rutas
 from api.errores import registrar_manejadores
+from api.metricas import Metricas, middleware_metricas
 from api.trazabilidad import middleware_traceparent
 from application.casos_uso import ConsultarIndicadores, ObtenerEvento, RegistrarEvento
 from domain.enriquecimiento import EnriquecedorEvento
@@ -28,11 +29,14 @@ def crear_app(
         description="Recibe un evento mínimo y deriva datos útiles para la toma de decisiones.",
     )
     aplicacion.state.config = config
+    aplicacion.state.metricas = Metricas(config.service_name)
     aplicacion.state.registrar_evento = RegistrarEvento(repositorio, enriquecedor, nodo=config.nodo)
     aplicacion.state.obtener_evento = ObtenerEvento(repositorio)
     aplicacion.state.consultar_indicadores = ConsultarIndicadores(repositorio)
 
     aplicacion.middleware("http")(middleware_traceparent)
+    # El último middleware registrado es el más externo: cuenta también los errores.
+    aplicacion.middleware("http")(middleware_metricas)
     registrar_manejadores(aplicacion)
     aplicacion.include_router(rutas.salud)
     aplicacion.include_router(rutas.eventos)
