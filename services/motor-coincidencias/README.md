@@ -69,6 +69,29 @@ Con `-fno-sanitize-recover=undefined`, cualquier comportamiento indefinido
 aborta el proceso: un test que pasa bajo sanitizers es evidencia real, no
 suerte. Es el mismo modo que usará el job de CI (MOT-16).
 
+## CI
+
+El workflow [`ci-motor.yml`](../../.github/workflows/ci-motor.yml) se ejecuta en cada PR hacia
+`main`. Si el PR toca el motor o `chassis/libs/cpp`:
+
+- compila y prueba con GCC y Clang, mide la cobertura (mínimo 70 %) y corre los sanitizers,
+  con el workflow reutilizable de C++ de la plataforma;
+- compila y prueba con **CMake 3.22 y GCC 12**, las versiones mínimas declaradas;
+- si cambia `api/`, revisa el contrato con Spectral.
+
+El check obligatorio es **Motor · Resultado**: falla si algún job falla y pasa si los jobs no aplican al
+cambio.
+
+Para reproducir en local el job de versiones mínimas:
+
+```
+docker run --rm -v "$PWD":/src:ro ubuntu:22.04 bash -c '
+  apt-get update && apt-get install -y --no-install-recommends cmake g++-12 make ca-certificates &&
+  cp -r /src /w && cd /w && rm -rf build &&
+  CC=gcc-12 CXX=g++-12 cmake -S . -B build && cmake --build build --parallel &&
+  ctest --test-dir build --output-on-failure'
+```
+
 ## Calidad
 
 Umbrales comprometidos para este servicio (MOT-01):
@@ -151,6 +174,61 @@ pesos; los de `normalizar` son la salida real del dominio.
 - Agregar un campo a una respuesta o un campo opcional a una petición es compatible.
 - Si cambia la fórmula del score, cambia `algoritmo` y se avisa al padrón, que calibra su umbral
   con ella.
+
+## Mutation testing (MOT-15)
+
+Mide si las pruebas detectan cambios en la lógica (mutantes). Requiere `clang-18` y
+`mull-18` ([repo apt de Mull](https://mull.readthedocs.io/)); la configuración está en
+[`mull.yml`](mull.yml) y solo muta `src/domain`.
+
+```
+CC=clang-18 CXX=clang++-18 cmake -B build-mull -DCMAKE_CXX_FLAGS="-fpass-plugin=/usr/lib/mull-ir-frontend-18 -g -grecord-command-line -O0"
+cmake --build build-mull
+mull-runner-18 build-mull/tests/motor_tests
+```
+
+Resultado actual: 88 % de mutation score (criterio: >= 60 %), medido con Mull 0.39.1 /
+LLVM 18.1.3. Los sobrevivientes están analizados uno por uno en el PR de MOT-15; son de
+dos familias y ninguno indica una prueba faltante:
+
+- Equivalentes estrictos: no cambian el comportamiento observable (p. ej. índices que
+  caen en el terminador nulo de `basic_string`, que es un acceso definido, o un Jaro base
+  que en `double` nunca iguala exactamente el umbral 0.7 del bono de Winkler).
+- Observables solo con UTF-8 inválido: cambian cómo se decodifica un byte líder `0xC0` o
+  una secuencia truncada. La API deberá rechazar ese cuerpo con 400 (contrato, decisión
+  D7; llega con MOT-08); mientras tanto el dominio es total y no tiene UB con esas
+  entradas (verificado con sanitizers).
+
+Si un cambio en `src/domain` baja el score o revive un mutante no documentado, falta una
+prueba.
+
+## Algoritmo de similitud (`jw-ponderado-1`)
+
+Es el `algoritmo` que declaran las respuestas de `/comparar` y `/agrupar` (MOT-06):
+
+- Cada campo (nombres, apellido paterno, apellido materno) se normaliza y se compara con
+  Jaro-Winkler sobre code points UTF-8 (la Ñ cuenta como una letra).
+- El total es la media con pesos iguales de los campos comparables. Un apellido materno
+  ausente o `null` en cualquiera de los dos registros no se compara y no entra en el total.
+- La fecha de nacimiento no entra en el score: se usa para el *blocking* de `/agrupar`
+  (inicial del apellido paterno normalizado + año; un registro sin fecha se compara con
+  todos los de su inicial).
+- El umbral de `/agrupar` es inclusivo sobre el score publicado (redondeado a 4
+  decimales), no sobre el valor crudo de punto flotante: un total exacto de 0.92 entra
+  con umbral 0.92.
+
+Límite conocido del *blocking*: dos registros de la misma persona con una errata en la
+inicial del apellido paterno ("Quispe" / "Wuispe") o con el año de nacimiento distinto
+(1985 / 1986, salvo que uno no tenga fecha) caen en bloques diferentes y no se comparan
+nunca, aunque el resto de los campos coincida. Es el costo de no comparar todos contra
+todos; el consumidor puede mitigarlo enviando sin fecha los registros de fecha dudosa.
+
+Sobre "Levenshtein como desempate" (pregunta abierta del PR #143): la métrica se elige por
+tipo de campo, no se mezclan en un mismo score. Jaro-Winkler es la adecuada para nombres de
+persona (favorece el prefijo); Levenshtein normalizado está implementado en el dominio y es
+la opción para campos largos de texto libre (p. ej. direcciones) si el contrato los incorpora.
+Mezclar ambas en un campo cambiaría los scores de los ejemplos del contrato y obligaría a
+renombrar el `algoritmo`.
 
 ## Tareas
 
