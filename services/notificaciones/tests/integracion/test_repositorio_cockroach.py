@@ -4,9 +4,10 @@ Arranque una con `docker run -p 26257:26257 cockroachdb/cockroach:v24.2.5 start-
 --insecure` y cree la base `notificaciones` y su usuario (deploy/database/init), o indique otra con
 ATED_DB_TEST_URL.
 
-En Docker Desktop el reloj de la máquina virtual puede desfasarse y CockroachDB responde "remote wall
-time is too far ahead" bajo concurrencia. No es un fallo del código: reinicie Docker Desktop (o la
-WSL) para resincronizar el reloj. Subir `--max-offset` lo evita pero encarece cada escritura.
+En Docker Desktop el reloj de la máquina virtual puede desfasarse y CockroachDB responde
+"remote wall time is too far ahead" bajo concurrencia. No es un fallo del código: reinicie Docker
+Desktop (o la WSL) para resincronizar el reloj. Subir `--max-offset` lo evita, pero encarece
+cada escritura.
 """
 
 from __future__ import annotations
