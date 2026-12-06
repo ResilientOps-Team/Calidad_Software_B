@@ -35,8 +35,18 @@ on:
         type: number
         default: 120
 
+      scan:
+        description: Escanea la imagen con Trivy y genera su SBOM con Syft
+        type: boolean
+        default: true
+      scan-bloquea:
+        description: Falla el job si Trivy encuentra vulnerabilidades CRITICAL o HIGH con corrección disponible
+        type: boolean
+        default: false
+
 # Sin bloque `permissions`: hereda los del workflow que lo llama. Para publicar, ese workflow
 # debe conceder `packages: write`; para solo construir y verificar basta `contents: read`.
+# Para adjuntar el SBOM a un release, ese workflow debe conceder además `contents: write`.
 
 jobs:
   imagen:
@@ -124,6 +134,35 @@ jobs:
           echo "::error::El contenedor no llegó a healthy en ${TIMEOUT} s"
           docker logs prueba-salud | tail -n 50
           exit 1
+            # PLT-24. Las acciones van fijadas por commit, no por tag: en marzo de 2026 se comprometieron
+      # tags de aquasecurity/trivy-action (GHSA-69fq-xp46-6x23).
+      - name: Escanear vulnerabilidades con Trivy
+        if: ${{ inputs.scan }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGEN_LOCAL }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          exit-code: ${{ inputs.scan-bloquea && '1' || '0' }}
+
+      - name: Generar el SBOM con Syft
+        if: ${{ inputs.scan }}
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
+        with:
+          image: ${{ env.IMAGEN_LOCAL }}
+          format: spdx-json
+          output-file: sbom-${{ inputs.image-name }}.spdx.json
+          artifact-name: sbom-${{ inputs.image-name }}.spdx.json
+          upload-release-assets: false
+
+      - name: Adjuntar el SBOM al release
+        if: ${{ inputs.scan && startsWith(github.ref, 'refs/tags/') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SBOM: sbom-${{ inputs.image-name }}.spdx.json
+        run: gh release upload "$GITHUB_REF_NAME" "$SBOM" --clobber
 
       - name: Iniciar sesión en GHCR
         if: ${{ inputs.push }}
