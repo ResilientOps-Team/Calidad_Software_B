@@ -12,7 +12,22 @@ bash e2e/correr.sh --tags=@cu-04   # un caso de uso (sirve también en Windows s
 ```
 
 `correr.sh` crea `e2e/.venv` con Behave la primera vez. Los resultados JUnit quedan en
-`e2e/reportes/` (para la CI nocturna de PLT-22).
+`e2e/reportes/`.
+
+## Ejecución nocturna (PLT-22)
+
+[`e2e-nocturno.yml`](../.github/workflows/e2e-nocturno.yml) corre la suite **cada noche a la
+01:17 (hora de Lima)** contra el compose completo en GitHub Actions:
+
+1. Activa el perfil de cada componente que ya tiene `Dockerfile` (aunque su grupo no haya
+   quitado aún el perfil del compose).
+2. Levanta el sistema, espera a que `deploy/scripts/verificar-salud.sh` responda 200 y corre la
+   suite.
+3. Publica un resumen por característica en la ejecución y guarda como artefacto
+   (`e2e-reportes-N`, 14 días) los JUnit y los logs de cada contenedor.
+
+También corre en los PRs que cambian `e2e/` o el workflow, y se puede lanzar a mano desde
+**Actions → E2E · Nocturno → Run workflow**.
 
 | Variable | Por defecto | Para qué |
 |----------|-------------|----------|
@@ -61,7 +76,7 @@ Los pasos de [`features/steps/http.py`](features/steps/http.py) son genéricos:
 | Elemento en una lista | `Y la lista "indicadores" tiene un elemento con "nombre" igual a "PUNO"` |
 | Guardar un valor | `Y guardo el campo "id" como "evento"` → después se usa `{evento}` |
 | Error estándar | `Y la respuesta es un problema RFC 9457` |
-| Trazabilidad | `Y la respuesta conserva el trace_id que envié` |
+| Trazabilidad (en errores) | `Y la respuesta conserva el trace_id que envié` |
 
 Los caminos usan puntos y números para listas (`indicadores.0.nombre`). Cada petición envía un
 `traceparent` nuevo, así el mismo `trace_id` se puede buscar en los logs de todos los servicios.
