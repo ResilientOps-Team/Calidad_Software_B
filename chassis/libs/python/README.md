@@ -168,8 +168,9 @@ ATED_JWT_SECRET=desarrollo PYTHONPATH=chassis/libs/python/src \
 PYTHONPATH=chassis/tests/src python -m conformidad http://127.0.0.1:8000 --logs <archivo de logs>
 ```
 
-El workflow [`ci-chasis-python.yml`](../../../.github/workflows/ci-chasis-python.yml) corre lint,
-pruebas y cobertura en cada PR que toca la librería o la prueba de conformidad.
+El gate `Librería del chasis Python` de [`quality-gates.yml`](../../../.github/workflows/quality-gates.yml)
+corre lint, pruebas y cobertura (mínimo 80 %) en cada PR que toca la librería o la prueba de
+conformidad.
 
 ## Adoptarla en un servicio
 

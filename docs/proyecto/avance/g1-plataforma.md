@@ -11,10 +11,10 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 
 | Estado | Tareas | Issues |
 |--------|--------|--------|
-| Hecho (20 de 30) | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-11, PLT-12, PLT-13, PLT-14, PLT-15, PLT-16, PLT-17, PLT-18, PLT-20, PLT-21, PLT-25, PLT-26 | #12 … #15, #17 … #20, #22 … #29, #31, #32, #36, #37 |
-| En revisión | PLT-22 (job E2E nocturno, rama `ci/plataforma-e2e-nocturno`), PLT-27 (logs y búsqueda por `trace_id`, rama `feat/deploy-logs-trazas`) | #33, #38 |
+| Hecho (22 de 30) | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-11, PLT-12, PLT-13, PLT-14, PLT-15, PLT-16, PLT-17, PLT-18, PLT-20, PLT-21, PLT-22, PLT-25, PLT-26, PLT-27 | #12 … #15, #17 … #20, #22 … #29, #31 … #33, #36 … #38 |
+| En revisión | PLT-19 (quality gates, rama `ci/plataforma-quality-gates`), PLT-24 (Dependabot fusionado en el PR #176; Trivy y SBOM en el PR #177) | #30, #35 |
 | En curso | PLT-05 (faltan integrantes en `g2-padron`) | #16 |
-| Listo para tomar | PLT-10, PLT-19, PLT-23, PLT-24, PLT-28 | #21, #30, #34, #35, #39 |
+| Listo para tomar | PLT-10, PLT-23, PLT-28 | #21, #34, #39 |
 | Backlog | PLT-29, PLT-30 | #40, #41 |
 
 ### Qué ya pueden usar los demás grupos
@@ -31,6 +31,8 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 | Escenarios E2E de su caso de uso | `e2e/features/` con pasos en español, `make e2e` | PLT-16 |
 | Ver métricas, SLOs y alertas | Grafana en `localhost:3000` | PLT-26 |
 | Probar carga | `deploy/carga/correr-k6.sh` | PLT-25 |
+| Seguir una petición por sus logs | Loki en Grafana, búsqueda por `trace_id` | PLT-27 |
+| Saber qué exige el CI para fusionar | Quality gates ([chassis/build-logic/ci/README.md](../../../chassis/build-logic/ci/README.md#quality-gates)) | PLT-19 |
 
 ## 1. Archivos agregados al repositorio
 
@@ -195,8 +197,36 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 - Escrita con TDD: 4 ciclos `test` (rojo) → `feat` (verde) y un `refactor` final; 48 pruebas,
   99 % de cobertura (mínimo exigido: 80 %).
 - Solo biblioteca estándar de Python; las pruebas levantan un servicio conforme y otro que no.
-- CI propia (`ci-conformidad.yml`) con el workflow reutilizable de Python.
+- CI con el workflow reutilizable de Python; desde PLT-19 es el gate `Herramienta de conformidad`
+  de `quality-gates.yml`.
 - Supuesto documentado: una ruta inexistente responde 404 con Problem Details.
+
+### 2.9 Quality gates (PLT-19)
+
+Rama `ci/plataforma-quality-gates`. Guía en
+[chassis/build-logic/ci/README.md § Quality gates](../../../chassis/build-logic/ci/README.md#quality-gates).
+
+| Archivo | Qué hace |
+|---------|----------|
+| `.github/workflows/quality-gates.yml` | Build, pruebas, cobertura y lint de cada componente, más la conformidad del chasis contra la imagen de cada servicio; el job `Quality gates · Resultado` los resume |
+| `chassis/build-logic/ci/detectar-cambios.sh` | Decide qué gates corren según los archivos del PR |
+| `chassis/build-logic/ci/conformidad-servicios.json` | Servicios a los que se aplica la conformidad, con su puerto y si bloquean |
+
+Decisiones:
+
+- Sin filtro `paths`: un workflow saltado deja su check obligatorio en *Pending* para siempre.
+  Igual que `ci-motor.yml`, un job resumen siempre se ejecuta y es el único check obligatorio.
+- `ci-chasis-python.yml` y `ci-conformidad.yml` pasan a ser gates de `quality-gates.yml`.
+- El motor y G4 ya tienen workflows propios con su job resumen (`ci-motor.yml`, `ci-eventos.yml`,
+  `ci-notificaciones.yml`); `quality-gates.yml` no los duplica y solo les aplica la conformidad.
+- La conformidad arranca en **modo informe** para `eventos-trazabilidad` y `notificaciones`: les
+  faltan los errores RFC 9457 en rutas inexistentes y los logs en JSON hasta que adopten la
+  librería del chasis (EVT-05).
+- Se corrigió un error de la herramienta de conformidad en consolas Windows (cp1252).
+
+Checks obligatorios a configurar en `main` después del merge: `Validar mensajes de commit`,
+`Quality gates · Resultado`, `Motor · Resultado`, `Eventos · Resultado` y
+`Notificaciones · Resultado`.
 
 ## 3. Pendientes inmediatos de G1
 
@@ -207,9 +237,12 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 - [x] PLT-13: revisión y merge de `deploy/docker-compose.yml` (#24); base del hito de la semana 6.
 - [x] PLT-20: imágenes base y publicación en GHCR (#31).
 - [x] PLT-14, PLT-15, PLT-16, PLT-25 y PLT-26 fusionados (PR #159 … #163).
-- [ ] PLT-22 y PLT-27: revisión y merge del job E2E nocturno (#33) y de la búsqueda por `trace_id` (#38).
-- [ ] PLT-24 (#35) y PLT-28 (#39): ya desbloqueadas por PLT-20 y PLT-14.
-- [ ] PLT-19 (#30) y PLT-23 (#34): ya desbloqueadas por PLT-11 y PLT-18.
+- [x] PLT-22 y PLT-27 fusionados (PR #180 y #181).
+- [ ] PLT-24 (#35): revisión y merge de Trivy + SBOM (PR #177); activar alertas de Dependabot y
+  secret scanning en los ajustes del repositorio.
+- [ ] PLT-19 (#30): revisión y merge de los quality gates; luego configurar los checks obligatorios.
+- [ ] PLT-28 (#39): runbook y simulación de incidente, ya desbloqueada por PLT-14.
+- [ ] PLT-23 (#34): crear la organización en SonarCloud.
 
 **Hito de la semana 2 cumplido:** esqueletos de los 5 componentes creados y `main` protegida.
 
@@ -238,3 +271,5 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 | 2026-12-06 | PLT-09, PLT-12 y PLT-17 fusionados (PR #173, #174, #175) y ajustes de estándares (PR #172) |
 | 2026-12-06 | PLT-22: job E2E nocturno en la rama `ci/plataforma-e2e-nocturno` |
 | 2026-12-06 | PLT-27: Loki + Promtail y búsqueda por `trace_id` en la rama `feat/deploy-logs-trazas` |
+| 2026-12-06 | PLT-22 y PLT-27 fusionados (PR #180 y #181); Dependabot de PLT-24 fusionado (PR #176) |
+| 2026-12-06 | PLT-19: quality gates con un único check obligatorio en la rama `ci/plataforma-quality-gates` |
