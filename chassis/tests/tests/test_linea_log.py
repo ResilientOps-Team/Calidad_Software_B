@@ -45,3 +45,20 @@ def test_level_fuera_de_la_lista_se_rechaza():
 def test_level_en_minuscula_se_rechaza():
     assert validar_linea(linea(level="info")) == ["level 'info' no es DEBUG/INFO/WARN/ERROR"]    
 
+
+def test_timestamp_que_no_es_iso_8601_se_rechaza():
+    assert validar_linea(linea(timestamp="ayer por la tarde")) == ["timestamp no es ISO-8601"]
+
+
+def test_timestamp_con_otra_zona_horaria_se_rechaza():
+    assert validar_linea(linea(timestamp="2026-12-04T16:15:30-05:00")) == [
+        "timestamp no está en UTC"
+    ]
+
+
+def test_timestamp_sin_zona_horaria_se_rechaza():
+    assert validar_linea(linea(timestamp="2026-12-04T21:15:30")) == ["timestamp no está en UTC"]
+
+
+def test_timestamp_utc_con_offset_explicito_es_valido():
+    assert validar_linea(linea(timestamp="2026-12-04T21:15:30+00:00")) == []
