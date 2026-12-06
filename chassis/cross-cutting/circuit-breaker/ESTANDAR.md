@@ -7,13 +7,18 @@ Las llamadas de un servicio a otro aplican estas tres reglas.
 | Mecanismo | Regla |
 |-----------|-------|
 | Timeout | Máximo 2 segundos |
-| Reintentos | 3, con backoff |
+| Reintentos | 3, con backoff, solo en los casos de "Qué se reintenta" |
 | Circuit breaker | Se abre tras 5 fallos |
 
-## Reintentos hacia el motor
+## Qué se reintenta
 
-Según el contrato de `motor-coincidencias`, solo se reintentan los errores de conexión, `502`,
-`503` y `504`, con backoff y respetando `Retry-After`. No se reintentan los `4xx` ni el `500`.
+- Solo errores de conexión, timeouts, `502`, `503` y `504`.
+- Solo en operaciones idempotentes (RFC 9110 §9.2.2).
+- No se reintentan los `4xx` ni el `500`.
+- Si la respuesta trae `Retry-After`, se respeta.
+
+El contrato de `motor-coincidencias` declara idempotentes sus tres operaciones de `/api/v1`. Con
+lotes grandes, tras un timeout conviene reintentar a lo sumo una vez.
 
 ## Comportamiento esperado
 

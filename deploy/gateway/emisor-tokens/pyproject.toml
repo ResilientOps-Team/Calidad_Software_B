@@ -1,0 +1,26 @@
+# Emisor y validador de tokens de desarrollo del gateway (PLT-15).
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "emisor-tokens"
+version = "0.1.0"
+description = "Emisor de JWT de desarrollo y validador forwardAuth para Traefik"
+requires-python = ">=3.12"
+dependencies = ["uvicorn==0.32.1"]
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4", "pytest-cov==6.0.0", "ruff==0.8.4"]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+py-modules = ["main", "tokens"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"

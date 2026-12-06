@@ -1,0 +1,15 @@
+# App mínima para probar chassis/build-logic/docker/flutter.Dockerfile (no es la app real).
+name: ejemplo_docker_flutter
+description: App web mínima para comprobar la imagen base de Flutter.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
