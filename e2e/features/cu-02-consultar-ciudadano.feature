@@ -21,3 +21,4 @@ Característica: CU-02 · Consultar a un ciudadano y ver de qué fuentes provien
     Cuando envío un GET a "/api/v1/ciudadanos/00000000-0000-0000-0000-000000000000"
     Entonces la respuesta tiene el código 404
     Y la respuesta es un problema RFC 9457
+    Y la respuesta conserva el trace_id que envié

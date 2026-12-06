@@ -26,7 +26,6 @@ Característica: CU-04 · Registrar una atención médica y ver sus datos deriva
     Y el campo "derivados.region" vale "PUNO"
     Y el campo "derivados.distrito" vale "PUNO"
     Y el campo "derivados.turno" vale "manana"
-    Y la respuesta conserva el trace_id que envié
     Y guardo el campo "id" como "evento"
     Cuando envío un GET a "/api/v1/eventos/{evento}"
     Entonces la respuesta tiene el código 200
@@ -37,3 +36,4 @@ Característica: CU-04 · Registrar una atención médica y ver sus datos deriva
     Cuando envío un GET a "/api/v1/eventos/3f1c2a9e-8b7d-4e21-9c55-0a6b2d4e7f10"
     Entonces la respuesta tiene el código 404
     Y la respuesta es un problema RFC 9457
+    Y la respuesta conserva el trace_id que envié

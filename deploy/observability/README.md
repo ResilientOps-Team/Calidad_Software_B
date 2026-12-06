@@ -6,6 +6,7 @@ Se levanta con el resto del sistema (`cd deploy && docker compose up -d`):
 |-------------|-----|--------|
 | Grafana | http://localhost:3000 | Tableros sin iniciar sesión; `admin` / `ated-dev` para administrar |
 | Prometheus | http://localhost:9090 | Consultas, *targets* (`Status → Targets`) y alertas (`Alerts`) |
+| Loki | http://localhost:3100 | Logs de todos los contenedores (se consultan desde Grafana) |
 
 ## Qué hay en esta carpeta
 
@@ -14,11 +15,14 @@ observability/
 ├── prometheus/
 │   ├── prometheus.yml       # qué se consulta y cada cuánto (15 s)
 │   └── reglas/slo.yml       # SLIs, SLOs, burn rate y alertas
+├── loki/loki.yml            # almacenamiento de logs (7 días)
+├── promtail/promtail.yml    # recolecta la salida de cada contenedor del proyecto
 └── grafana/
     ├── provisioning/        # fuente de datos y carga automática de tableros
     └── dashboards/          # tableros versionados (JSON)
         ├── slos.json        # ATED · SLOs y burn rate (página de inicio)
-        └── servicios.json   # ATED · Servicios
+        ├── servicios.json   # ATED · Servicios
+        └── logs.json        # ATED · Logs y trazas
 ```
 
 Los tableros se cargan desde el repositorio y Grafana no guarda cambios hechos en la interfaz.
@@ -73,6 +77,41 @@ Alertas: `SLODisponibilidadQuemaRapida`, `SLODisponibilidadQuemaLenta`, `SLOLate
 `SLOLatenciaQuemaLenta`, `NodoBDCaido`, `ServicioCaido` (solo si estuvo arriba en la última
 hora) y `Errores5xxConNodoCaido`.
 
+## Logs y búsqueda por `trace_id` (PLT-27)
+
+Promtail lee la salida estándar de **cada contenedor del proyecto `ated`** y la envía a Loki,
+con las etiquetas `servicio`, `contenedor` y `level`. No hay que configurar nada por servicio:
+basta con que escriba sus logs como una línea JSON con `trace_id`
+([estándar de logs](../../chassis/cross-cutting/logging/ESTANDAR.md)). El `trace_id` no es una
+etiqueta (tendría demasiados valores distintos): se busca dentro de la línea.
+
+**Seguir una petición:**
+
+```bash
+./scripts/seguir-traza.sh                      # manda una petición de prueba y la sigue
+./scripts/seguir-traza.sh 4bf92f3577b34da6...  # sigue una traza existente
+```
+
+```
+Recorrido de la petición 0af7651916cd43dd8448eb211c80319c
+  09:42:47.979  emisor-tokens          GET /verificar 200
+  09:42:47.984  gateway                POST /api/v1/eventos → 201
+
+La petición pasó por 2 servicio(s): emisor-tokens, gateway
+```
+
+O en Grafana, tablero **ATED · Logs y trazas**: se pega el `trace_id` y se ven los servicios
+que tocó la petición y sus líneas en orden. Consulta LogQL equivalente:
+`{proyecto="ated"} |= "<trace_id>"`.
+
+Qué aparece hoy en una traza:
+
+| Componente | Cómo deja el `trace_id` |
+|------------|-------------------------|
+| `gateway` | Su access log guarda la cabecera `traceparent` de cada petición |
+| `emisor-tokens` | Log JSON en cada validación de token |
+| padrón, motor, eventos, notificaciones | En cuanto usen la librería de logs del chasis de su stack (por ejemplo, `chassis/libs/python`, PR #169); no hay que tocar Loki |
+
 ## Para la demo
 
 1. Abre http://localhost:3000: entra directo a **ATED · SLOs y burn rate**.
@@ -80,3 +119,4 @@ hora) y `Errores5xxConNodoCaido`.
 3. Apaga un nodo (`./scripts/probar-caida-nodo.sh` de PLT-14, o `docker stop nodo-centro`):
    en el panel del SLO 3 los nodos bajan a 2 y los errores 5xx deben seguir en 0.
 4. En Prometheus → *Alerts* aparece `NodoBDCaido` a los ~30 s.
+5. Con `./scripts/seguir-traza.sh` se muestra el recorrido de una petición por los servicios.

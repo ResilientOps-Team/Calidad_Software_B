@@ -179,6 +179,10 @@ services:
       - --log.format=json
       - --accesslog=true
       - --accesslog.format=json
+      # El access log guarda la cabecera traceparent: así el gateway aparece al buscar un
+      # trace_id en Loki (PLT-27). El resto de cabeceras no se registra.
+      - --accesslog.fields.headers.defaultmode=drop
+      - --accesslog.fields.headers.names.traceparent=keep
       # Métricas para Prometheus en un entrypoint interno (no se publica en el host).
       - --entrypoints.metrics.address=:8082
       - --metrics.prometheus=true
@@ -371,6 +375,31 @@ services:
       timeout: 3s
       retries: 6
 
+  # Logs (PLT-27): Promtail lee la salida de cada contenedor del proyecto y la envía a Loki.
+  # En Grafana, el tablero "ATED · Logs y trazas" busca por trace_id.
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: loki
+    restart: unless-stopped
+    networks: [ated]
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - datos-loki:/loki
+    ports:
+      - "3100:3100"
+
+  promtail:
+    image: grafana/promtail:3.3.2
+    container_name: promtail
+    restart: unless-stopped
+    networks: [ated]
+    depends_on: [loki]
+    command: ["-config.file=/etc/promtail/promtail.yml"]
+    volumes:
+      - ./observability/promtail/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
 networks:
   ated:
     name: ated
@@ -382,3 +411,4 @@ volumes:
   datos-rabbitmq:
   datos-prometheus:
   datos-grafana:
+  datos-loki:
