@@ -72,6 +72,11 @@ set(HTTPLIB_USE_ZLIB_IF_AVAILABLE OFF)
 set(HTTPLIB_USE_BROTLI_IF_AVAILABLE OFF)
 set(HTTPLIB_USE_ZSTD_IF_AVAILABLE OFF)
 set(HTTPLIB_INSTALL OFF)
+# Sin getaddrinfo_a de glibc (activo por defecto): solo lo usa httplib::Client
+# para resolver con timeout, y sus hilos siguen vivos al salir del proceso, lo
+# que Valgrind reporta como "possibly lost". El servidor no lo necesita: la
+# direccion de bind se resuelve sin timeout, con getaddrinfo.
+set(HTTPLIB_USE_NON_BLOCKING_GETADDRINFO OFF)
 FetchContent_Declare(
   httplib
   URL https://github.com/yhirose/cpp-httplib/archive/refs/tags/v0.70.0.tar.gz
