@@ -1,0 +1,479 @@
+openapi: 3.1.0
+info:
+  title: ATED-Perú · notificaciones
+  version: 1.0.0
+  summary: Campañas de notificación masiva a productores, con avance y throughput en vivo.
+  description: |
+    "Avisar a 300 000 productores de fresa en segundos": una campaña elige a sus destinatarios
+    en el padrón (`GET /productores?cultivo=&region=`), encola un mensaje por destinatario en
+    RabbitMQ y los workers los envían por correo (Mailpit). Los workers escalan horizontalmente.
+
+    Flujo:
+    1. `POST /api/v1/campanas` valida la campaña y responde `202` de inmediato, con estado
+       `pendiente`. El trabajo continúa en segundo plano.
+    2. El servicio consulta el padrón paginando y encola cada destinatario (`encolando`).
+    3. Los workers envían cada mensaje, confirman (*ack*) y reintentan; tras agotar los
+       reintentos el mensaje va a la *dead-letter queue* y cuenta como `fallido` (`enviando`).
+    4. Cuando `enviados + fallidos = total`, la campaña queda `completada`.
+    5. El tablero consulta `GET /api/v1/campanas/{campana_id}` para mostrar el avance.
+
+    Si el padrón no responde, la campaña pasa a `en_espera` y se reintenta sola: el cliente
+    nunca recibe un 5xx por una caída del padrón.
+
+    Estándares del chasis que aplica este contrato:
+    - Trazabilidad: cabecera W3C `traceparent`; si no llega, el servicio genera una y siempre la
+      devuelve. El mismo `trace_id` viaja en cada mensaje de la cola y en los logs del worker.
+    - Errores: *Problem Details* (RFC 9457) con `trace_id`, tipo `application/problem+json`.
+    - Seguridad: `Authorization: Bearer <JWT>` en `/api/v1/*`. Hoy la valida el gateway (PLT-15).
+  contact:
+    name: G4 · Eventos y Notificaciones
+servers:
+  - url: http://localhost:8080
+    description: Gateway (Traefik)
+  - url: http://notificaciones:8084
+    description: Servicio dentro de la red de Docker Compose
+tags:
+  - name: salud
+    description: Estándar de salud del chasis
+  - name: campanas
+    description: Creación y seguimiento de campañas (consumidas por el tablero)
+
+paths:
+  /health:
+    get:
+      tags: [salud]
+      operationId: health
+      summary: Estado del servicio
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+      responses:
+        "200":
+          description: El servicio está vivo
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salud"
+
+  /ready:
+    get:
+      tags: [salud]
+      operationId: ready
+      summary: El servicio y sus dependencias están listos
+      description: Comprueba la base de datos y el broker. El padrón no cuenta, porque si cae
+        las campañas esperan en `en_espera`.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+      responses:
+        "200":
+          description: Listo para recibir tráfico
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salud"
+        "503":
+          description: Alguna dependencia no está disponible
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problema"
+
+  /api/v1/campanas:
+    post:
+      tags: [campanas]
+      operationId: crearCampana
+      summary: Crea una campaña y empieza a encolar sus mensajes
+      description: |
+        Responde `202 Accepted` sin esperar al padrón ni al envío; la cabecera `Location` apunta
+        a la campaña para seguir su avance. Una campaña recién creada tiene estado `pendiente` y
+        todos los contadores en 0.
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampanaCrear"
+            examples:
+              heladaLaLibertad:
+                $ref: "#/components/examples/HeladaLaLibertad"
+      responses:
+        "202":
+          description: Campaña aceptada; se procesa en segundo plano
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campana"
+              examples:
+                heladaLaLibertad:
+                  $ref: "#/components/examples/HeladaLaLibertadCreada"
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "422":
+          $ref: "#/components/responses/SolicitudInvalida"
+
+  /api/v1/campanas/{campana_id}:
+    get:
+      tags: [campanas]
+      operationId: obtenerCampana
+      summary: Estado y avance de una campaña
+      description: El tablero la consulta periódicamente para mostrar el avance en vivo.
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+        - name: campana_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: La campaña con su avance
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Campana"
+              examples:
+                enviando:
+                  $ref: "#/components/examples/HeladaLaLibertadEnviando"
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "404":
+          description: No existe la campaña
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problema"
+              example:
+                type: about:blank
+                title: Campaña no encontrada
+                status: 404
+                detail: No existe la campaña 3fa85f64-5717-4562-b3fc-2c963f66afa6
+                instance: /api/v1/campanas/3fa85f64-5717-4562-b3fc-2c963f66afa6
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+        "422":
+          $ref: "#/components/responses/SolicitudInvalida"
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Roles `operador`, `funcionario`, `autoridad`.
+
+  parameters:
+    Traceparent:
+      name: traceparent
+      in: header
+      required: false
+      description: Contexto W3C Trace Context. Si falta o es inválido se genera uno nuevo.
+      schema:
+        type: string
+        pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+      example: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+
+  headers:
+    Traceparent:
+      description: Mismo `trace_id` recibido (o el generado) con un nuevo `span_id`.
+      schema:
+        type: string
+        pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    Location:
+      description: Ruta de la campaña creada.
+      schema:
+        type: string
+        examples: [/api/v1/campanas/3fa85f64-5717-4562-b3fc-2c963f66afa6]
+
+  responses:
+    NoAutorizado:
+      description: Falta el token o no es válido (lo responde el gateway o el chasis)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problema"
+    SolicitudInvalida:
+      description: El cuerpo o los parámetros no cumplen el contrato
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problema"
+          example:
+            type: about:blank
+            title: Solicitud inválida
+            status: 422
+            detail: Revise los campos enviados
+            instance: /api/v1/campanas
+            trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+            errors:
+              - campo: body.mensaje.cuerpo
+                mensaje: "Marcador desconocido: {apellido}"
+
+  schemas:
+    EstadoCampana:
+      type: string
+      description: |
+        - `pendiente`: creada; todavía no consulta el padrón.
+        - `en_espera`: el padrón no responde; se reintenta sola (circuit breaker).
+        - `encolando`: consulta el padrón por páginas y encola un mensaje por destinatario;
+          `total` crece mientras dura.
+        - `enviando`: todos los mensajes están en la cola; los workers los envían.
+        - `completada`: `enviados + fallidos = total` (también si el padrón no tenía
+          destinatarios y `total = 0`).
+      enum: [pendiente, en_espera, encolando, enviando, completada]
+
+    Criterios:
+      type: object
+      description: |
+        Segmento de productores que recibe la campaña; se traduce a
+        `GET /productores?cultivo=&region=` del padrón. Exige al menos un criterio para no
+        enviar a todo el padrón por error. La comparación no distingue mayúsculas ni tildes.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        cultivo:
+          type: string
+          minLength: 1
+          maxLength: 50
+          examples: [fresa]
+        region:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Nombre del departamento, como en el catálogo del INEI (`data/ubigeo/`).
+          examples: [LA LIBERTAD]
+
+    Mensaje:
+      type: object
+      description: |
+        Plantilla del correo. El asunto y el cuerpo admiten los marcadores `{nombres}`,
+        `{cultivo}` y `{region}`, que se reemplazan con los datos de cada destinatario; un
+        marcador distinto se rechaza con 422.
+      additionalProperties: false
+      required: [asunto, cuerpo]
+      properties:
+        asunto:
+          type: string
+          minLength: 1
+          maxLength: 150
+          examples: ["Alerta de helada en {region}"]
+        cuerpo:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          examples: ["Estimado(a) {nombres}: se pronostican heladas. Proteja su cultivo de {cultivo}."]
+
+    CampanaCrear:
+      type: object
+      additionalProperties: false
+      required: [nombre, criterios, mensaje]
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 120
+          examples: [Helada · productores de fresa de La Libertad]
+        criterios:
+          $ref: "#/components/schemas/Criterios"
+        mensaje:
+          $ref: "#/components/schemas/Mensaje"
+
+    Avance:
+      type: object
+      description: |
+        Contadores de la campaña. Siempre `enviados + fallidos + pendientes = total`.
+        `mensajes_por_segundo` es el promedio de `enviados` entre `iniciada_en` y
+        `finalizada_en` (o el momento de la consulta si aún no termina); vale 0 sin envíos.
+      additionalProperties: false
+      required: [total, enviados, fallidos, pendientes, mensajes_por_segundo]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: Destinatarios encolados hasta ahora.
+        enviados:
+          type: integer
+          minimum: 0
+        fallidos:
+          type: integer
+          minimum: 0
+          description: Mensajes que agotaron los reintentos y quedaron en la dead-letter queue.
+        pendientes:
+          type: integer
+          minimum: 0
+        mensajes_por_segundo:
+          type: number
+          minimum: 0
+
+    Campana:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - nombre
+        - criterios
+        - mensaje
+        - estado
+        - avance
+        - creada_en
+        - iniciada_en
+        - finalizada_en
+        - trace_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        nombre:
+          type: string
+        criterios:
+          $ref: "#/components/schemas/Criterios"
+        mensaje:
+          $ref: "#/components/schemas/Mensaje"
+        estado:
+          $ref: "#/components/schemas/EstadoCampana"
+        avance:
+          $ref: "#/components/schemas/Avance"
+        creada_en:
+          type: string
+          format: date-time
+        iniciada_en:
+          type: [string, "null"]
+          format: date-time
+          description: Primer envío; `null` hasta entonces.
+        finalizada_en:
+          type: [string, "null"]
+          format: date-time
+          description: Momento en que quedó `completada`; `null` hasta entonces.
+        trace_id:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+          description: Traza de la petición que creó la campaña; la llevan todos sus mensajes.
+
+    Salud:
+      type: object
+      additionalProperties: false
+      required: [status, service, version, node]
+      properties:
+        status:
+          type: string
+          examples: [UP]
+        service:
+          type: string
+          examples: [notificaciones]
+        version:
+          type: string
+          examples: [0.1.0]
+        node:
+          type: string
+          examples: [centro]
+
+    Problema:
+      type: object
+      description: Problem Details (RFC 9457) con la extensión `trace_id` del chasis.
+      required: [type, title, status, detail, trace_id]
+      properties:
+        type:
+          type: string
+          examples: [about:blank]
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+        trace_id:
+          type: [string, "null"]
+          pattern: "^[0-9a-f]{32}$"
+        errors:
+          type: array
+          description: Solo en errores de validación.
+          items:
+            type: object
+            required: [campo, mensaje]
+            properties:
+              campo:
+                type: string
+              mensaje:
+                type: string
+
+  examples:
+    HeladaLaLibertad:
+      summary: Alerta de helada a productores de fresa de La Libertad
+      value:
+        nombre: Helada · productores de fresa de La Libertad
+        criterios:
+          cultivo: fresa
+          region: LA LIBERTAD
+        mensaje:
+          asunto: Alerta de helada en {region}
+          cuerpo: "Estimado(a) {nombres}: se pronostican heladas. Proteja su cultivo de {cultivo}."
+    HeladaLaLibertadCreada:
+      summary: Recién creada
+      value:
+        id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        nombre: Helada · productores de fresa de La Libertad
+        criterios:
+          cultivo: fresa
+          region: LA LIBERTAD
+        mensaje:
+          asunto: Alerta de helada en {region}
+          cuerpo: "Estimado(a) {nombres}: se pronostican heladas. Proteja su cultivo de {cultivo}."
+        estado: pendiente
+        avance:
+          total: 0
+          enviados: 0
+          fallidos: 0
+          pendientes: 0
+          mensajes_por_segundo: 0
+        creada_en: "2026-12-06T10:00:00Z"
+        iniciada_en: null
+        finalizada_en: null
+        trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    HeladaLaLibertadEnviando:
+      summary: A mitad del envío
+      value:
+        id: 3fa85f64-5717-4562-b3fc-2c963f66afa6
+        nombre: Helada · productores de fresa de La Libertad
+        criterios:
+          cultivo: fresa
+          region: LA LIBERTAD
+        mensaje:
+          asunto: Alerta de helada en {region}
+          cuerpo: "Estimado(a) {nombres}: se pronostican heladas. Proteja su cultivo de {cultivo}."
+        estado: enviando
+        avance:
+          total: 18250
+          enviados: 9500
+          fallidos: 12
+          pendientes: 8738
+          mensajes_por_segundo: 412.5
+        creada_en: "2026-12-06T10:00:00Z"
+        iniciada_en: "2026-12-06T10:00:02Z"
+        finalizada_en: null
+        trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
