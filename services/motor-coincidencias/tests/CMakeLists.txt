@@ -21,6 +21,8 @@ add_executable(motor_tests
   test_comparador.cpp
   test_agrupador.cpp
   test_config_motor.cpp
+  test_puntero.cpp
+  test_lectura.cpp
 )
 target_link_libraries(motor_tests PRIVATE motor_dominio motor_api motor_avisos GTest::gtest_main)
 

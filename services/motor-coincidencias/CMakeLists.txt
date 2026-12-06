@@ -78,9 +78,16 @@ set(CHASIS_SANITIZERS ${MOTOR_SANITIZERS})
 set(CHASIS_TSAN ${MOTOR_TSAN})
 add_subdirectory(../../chassis/libs/cpp chasis EXCLUDE_FROM_ALL)
 
-# Capa HTTP (MOT-08): configuracion ATED_ y servidor con el chasis instalado.
-add_library(motor_api src/api/config_motor.cpp)
-target_link_libraries(motor_api PUBLIC motor_dominio ated::chasis_httplib PRIVATE motor_avisos)
+# Capa HTTP (MOT-08): configuracion ATED_, lectura del cuerpo JSON y servidor
+# con el chasis instalado. nlohmann/json llega con el chasis (FetchContent).
+add_library(motor_api
+  src/api/config_motor.cpp
+  src/api/puntero.cpp
+  src/api/lectura.cpp
+)
+target_link_libraries(motor_api
+  PUBLIC motor_dominio ated::chasis_httplib nlohmann_json::nlohmann_json
+  PRIVATE motor_avisos)
 
 add_executable(motor src/main.cpp)
 target_link_libraries(motor PRIVATE motor_api motor_avisos)
