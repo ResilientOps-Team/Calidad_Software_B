@@ -7,8 +7,9 @@ from api.errores import registrar_manejadores
 from api.metricas import Metricas, middleware_metricas
 from api.trazabilidad import middleware_traceparent
 from application.casos_uso import CrearCampana, ObtenerCampana
-from infrastructure.cola_memoria import ColaEnMemoria
+from domain.puertos import ColaMensajes
 from infrastructure.config import Config
+from infrastructure.fabrica_cola import crear_cola
 from infrastructure.padron_memoria import PadronEnMemoria
 from infrastructure.repositorio_memoria import RepositorioCampanasEnMemoria
 from infrastructure.sli import SliEntrega
@@ -18,13 +19,13 @@ def crear_app(
     config: Config | None = None,
     *,
     padron: PadronEnMemoria | None = None,
-    cola: ColaEnMemoria | None = None,
+    cola: ColaMensajes | None = None,
     repositorio: RepositorioCampanasEnMemoria | None = None,
     sli: SliEntrega | None = None,
 ) -> FastAPI:
     config = config or Config.desde_entorno()
     padron = padron or PadronEnMemoria()
-    cola = cola or ColaEnMemoria()
+    cola = cola or crear_cola(config)
     repositorio = repositorio or RepositorioCampanasEnMemoria()
 
     aplicacion = FastAPI(

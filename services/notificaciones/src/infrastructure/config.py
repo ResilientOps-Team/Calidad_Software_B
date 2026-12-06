@@ -13,6 +13,7 @@ class Config:
     smtp_host: str
     smtp_port: int
     padron_url: str
+    cola: str = "memoria"  # 'memoria' o 'rabbitmq'
 
     @classmethod
     def desde_entorno(cls) -> Config:
@@ -24,4 +25,5 @@ class Config:
             smtp_host=os.getenv("ATED_SMTP_HOST", "mailpit"),
             smtp_port=int(os.getenv("ATED_SMTP_PORT", "1025")),
             padron_url=os.getenv("ATED_PADRON_URL", "http://padron-ciudadano:8081"),
+            cola=os.getenv("ATED_COLA", "memoria"),
         )
