@@ -46,5 +46,38 @@ Si Pact para Dart no es viable, `app-tablero` valida las respuestas contra el Op
 
 El proveedor verifica sus pacts con el verificador standalone `pact-verifier`, que soporta
 las especificaciones de Pact hasta la V4. No se usa el verificador antiguo en Ruby
-(`pact-provider-verifier`), que no soporta V3 ni V4. El workflow reutilizable se documenta
-en el siguiente paso de PLT-17.
+(`pact-provider-verifier`), que no soporta V3 ni V4.
+
+El workflow reutilizable
+[`reutilizable-pact.yml`](../../../.github/workflows/reutilizable-pact.yml) hace esto:
+
+1. Busca `*.json` en la carpeta de pacts del proveedor; si no hay ninguno, termina en verde.
+2. Descarga `pact-verifier`.
+3. Ejecuta `start-command`, que levanta el proveedor en segundo plano.
+4. Espera a que `ready-path` responda `200`.
+5. Verifica todos los pacts de la carpeta contra el proveedor. Si alguno falla, el job falla.
+
+### Uso en el CI de un servicio
+
+```yaml
+  pacts:
+    uses: ./.github/workflows/reutilizable-pact.yml
+    with:
+      provider-name: motor-coincidencias
+      pacts-dir: services/motor-coincidencias/pacts
+      start-command: <comando que deja el servicio escuchando en segundo plano>
+      provider-port: 8082
+```
+
+### Parámetros
+
+| Parámetro | Por defecto | Para qué |
+|-----------|-------------|----------|
+| `provider-name` | (obligatorio) | Nombre del proveedor, igual al de su carpeta en `services/` |
+| `pacts-dir` | (obligatorio) | Carpeta con los pacts del proveedor |
+| `start-command` | (obligatorio) | Comando que levanta el proveedor en segundo plano y termina de inmediato |
+| `provider-port` | (obligatorio) | Puerto en el que escucha el proveedor |
+| `working-directory` | `.` | Carpeta desde la que se ejecuta `start-command` |
+| `ready-path` | `/health` | Ruta que responde `200` cuando el proveedor está listo |
+| `ready-timeout` | `60` | Segundos máximos de espera a que el proveedor esté listo |
+| `verifier-version` | `1.4.0` | Versión de `pact_verifier_cli` |
