@@ -3,7 +3,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from domain.campana import Campana, CriteriosSegmentacion
-from domain.errores import CampanaInvalida, NoImplementado, PadronNoDisponible
+from domain.errores import CampanaInvalida, PadronNoDisponible
 from domain.mensaje import MensajeCampana
 from domain.planificar import PlanificarCampana
 from domain.puertos import ClientePadron, ColaMensajes, Productor, RepositorioCampanas
@@ -113,12 +113,8 @@ class CrearCampana:
 class ObtenerCampana:
     """NOT-05: consultar avance y throughput de una campaña."""
 
-    def __init__(self, repositorio: RepositorioCampanas | None = None) -> None:
+    def __init__(self, repositorio: RepositorioCampanas) -> None:
         self._repositorio = repositorio
 
     def ejecutar(self, campana_id: UUID) -> Campana:
-        if self._repositorio is None:
-            raise NoImplementado(
-                f"Consultar campaña {campana_id} se implementa en NOT-05"
-            )
         return self._repositorio.obtener(campana_id)
