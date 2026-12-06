@@ -10,6 +10,7 @@ from domain.errores import (
     CampanaInvalida,
     CampanaNoEncontrada,
     NoImplementado,
+    PadronNoDisponible,
     TransicionInvalida,
 )
 
@@ -33,6 +34,10 @@ def registrar_manejadores(app: FastAPI) -> None:
     @app.exception_handler(NoImplementado)
     async def _no_implementado(request: Request, exc: NoImplementado) -> JSONResponse:
         return problema(request, 501, "No implementado", str(exc))
+
+    @app.exception_handler(PadronNoDisponible)
+    async def _padron_no_disponible(request: Request, exc: PadronNoDisponible) -> JSONResponse:
+        return problema(request, 503, "Padrón no disponible", str(exc))
 
     @app.exception_handler(CampanaNoEncontrada)
     async def _no_encontrada(request: Request, exc: CampanaNoEncontrada) -> JSONResponse:
