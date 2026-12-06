@@ -1,0 +1,12 @@
+{
+  "name": "ATED-Perú · Tablero de control",
+  "short_name": "Tablero ATED",
+  "description": "Tablero de control de ATED-Perú.",
+  "lang": "es",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFFFFF",
+  "theme_color": "#8C1D18",
+  "prefer_related_applications": false
+}
