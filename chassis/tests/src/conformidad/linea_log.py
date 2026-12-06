@@ -1,10 +1,12 @@
 """Validador de una línea de log JSON según el estándar de logs (PLT-12)."""
 
 import json
+import re
 from datetime import datetime, timedelta
 
 CAMPOS = ("timestamp", "level", "service", "version", "node", "trace_id", "message")
 NIVELES = ("DEBUG", "INFO", "WARN", "ERROR")
+TRACE_ID = re.compile(r"[0-9a-f]{32}")
 
 
 def validar_linea(texto: str) -> list[str]:
@@ -28,4 +30,6 @@ def validar_linea(texto: str) -> list[str]:
     else:
         if instante.utcoffset() != timedelta(0):
             problemas.append("timestamp no está en UTC")
+    if not TRACE_ID.fullmatch(str(evento["trace_id"])):
+        problemas.append("trace_id no tiene 32 caracteres hexadecimales")
     return problemas
