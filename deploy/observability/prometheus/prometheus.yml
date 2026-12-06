@@ -1,0 +1,49 @@
+# Prometheus de ATED-Perú (PLT-26). Consulta /metrics de cada componente cada 15 s.
+# Los componentes que aún no se levantan aparecen como `up == 0` (estado DOWN en Grafana).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/reglas/*.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]
+
+  # Traefik expone sus métricas en un entrypoint interno (:8082), no en el público.
+  - job_name: gateway
+    static_configs:
+      - targets: [gateway:8082]
+
+  # Componentes con el estándar de métricas del chasis. honor_labels respeta la etiqueta
+  # `service` que pone cada servicio; `componente` identifica el target en `up`.
+  - job_name: servicios
+    honor_labels: true
+    static_configs:
+      - targets: [padron-ciudadano:8081]
+        labels: { componente: padron-ciudadano }
+      - targets: [motor-coincidencias:8082]
+        labels: { componente: motor-coincidencias }
+      - targets: [eventos-trazabilidad:8083]
+        labels: { componente: eventos-trazabilidad }
+      - targets: [notificaciones:8084]
+        labels: { componente: notificaciones }
+      - targets: [emisor-tokens:8099]
+        labels: { componente: emisor-tokens }
+
+  # CockroachDB publica sus métricas en /_status/vars de cada nodo.
+  - job_name: cockroachdb
+    metrics_path: /_status/vars
+    static_configs:
+      - targets: [nodo-norte:8080]
+        labels: { nodo: nodo-norte }
+      - targets: [nodo-centro:8080]
+        labels: { nodo: nodo-centro }
+      - targets: [nodo-sur:8080]
+        labels: { nodo: nodo-sur }
+
+  - job_name: rabbitmq
+    static_configs:
+      - targets: [rabbitmq:15692]
