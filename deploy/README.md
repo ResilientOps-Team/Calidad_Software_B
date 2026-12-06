@@ -20,8 +20,8 @@ docker compose down           # apaga (los datos quedan en volúmenes)
 docker compose down -v        # apaga y borra los datos
 ```
 
-La primera vez, `db-init` inicializa el cluster y termina con `cluster inicializado`; es normal
-que aparezca como `exited (0)`.
+`db-init` inicializa el cluster, ejecuta `database/init/*.sql` y termina con
+`bases, usuarios y replicación listos`; es normal que aparezca como `exited (0)`.
 
 Para cambiar valores locales (usuario de RabbitMQ, número de workers), copia `.env.example` a
 `.env`. `.env` nunca se versiona.
@@ -104,16 +104,50 @@ contraseñas. Para comprobar que todas las APIs exigen token:
 - Los servicios se conectan a `haproxy:26257`, nunca a un nodo concreto.
 - HAProxy solo envía tráfico a los nodos cuyo `/health?ready=1` responde 200.
 - Modo `--insecure` (sin TLS): solo para desarrollo local y la demo.
-- Las bases lógicas (`padron`, `eventos`, `notificaciones`), los usuarios y el factor de
-  replicación 3 los crea el script de PLT-14 (#25).
+- HAProxy reintenta en otro nodo si el elegido acaba de caer (`retries` + `redispatch`).
+
+### Bases, usuarios y replicación
+
+`db-init` ejecuta en orden los scripts de [`database/init/`](database/init/). Son idempotentes,
+así que se pueden volver a correr sin problema:
+
+| Script | Qué crea |
+|--------|----------|
+| `01-bases-y-usuarios.sql` | Bases `padron`, `eventos`, `notificaciones` y un usuario con el mismo nombre, dueño de su base |
+| `02-replicacion.sql` | Factor de replicación 3 (cada dato en los 3 nodos) |
+| `03-plataforma.sql` | Base `plataforma` con la tabla `latidos`, usada para probar lecturas y escrituras |
+
+Cada servicio recibe `ATED_DB_HOST=haproxy`, `ATED_DB_PORT=26257`, `ATED_DB_NAME` y
+`ATED_DB_USER`. Por ejemplo, la URL JDBC de padrón es
+`jdbc:postgresql://haproxy:26257/padron?user=padron&sslmode=disable`.
+
+Para entrar a la consola SQL:
+
+```bash
+docker exec -it nodo-norte cockroach sql --insecure --host=haproxy:26257
+```
+
+Para agregar una tabla compartida o un ajuste del cluster, crea un script nuevo con el siguiente
+número (`04-...sql`). Las tablas de cada servicio las crean sus propias migraciones.
 
 ### Ensayo: caída de `nodo-centro`
 
 ```bash
-docker stop nodo-centro
-./scripts/verificar-salud.sh      # el cluster sigue respondiendo con 2 de 3 nodos
-docker start nodo-centro
+./scripts/probar-caida-nodo.sh            # apaga nodo-centro, prueba SELECT e INSERT y lo enciende
+./scripts/probar-caida-nodo.sh nodo-sur   # lo mismo con otro nodo
 ```
+
+El script hace un `INSERT` y un `SELECT` por HAProxy antes de apagar el nodo y otra vez con el
+nodo caído, y comprueba que la fila nueva se lea. Termina con
+`SELECT e INSERT siguieron funcionando con nodo-centro caído.` y vuelve a encender el nodo.
+
+Justo después de la caída, CockroachDB tarda unos segundos en pasar a otro nodo los *leases*
+(el nodo que coordina cada rango de datos) que tenía el nodo caído. Una escritura en ese momento
+puede devolver un error **reintentable** (`SQLSTATE 40001` o `40003`, "result is ambiguous").
+Por eso el script reintenta cada operación hasta 30 s e indica cuántos intentos tomó (por
+ejemplo `INSERT (3 intentos, 6 s)`). **Los servicios deben hacer lo mismo**: reintentar las
+transacciones ante esos códigos, como recomienda CockroachDB. Además, los nodos tienen
+`stop_grace_period: 60s` para que `docker stop` les deje ceder sus leases antes de apagarse.
 
 En http://localhost:8404 se ve qué nodos están arriba y en http://localhost:8088 la consola de
 CockroachDB.
@@ -122,7 +156,6 @@ CockroachDB.
 
 | Tarea | Qué agrega aquí |
 |-------|-----------------|
-| PLT-14 (#25) | Script de inicialización de BD en `database/` |
 | PLT-15 (#26) | Rutas `/api/v1/*` y validación de JWT en `gateway/dynamic/` |
 | PLT-16 (#27) | Arnés E2E en `../e2e/` que usa este compose |
 | PLT-26 (#37) | Prometheus y Grafana en `observability/` |
