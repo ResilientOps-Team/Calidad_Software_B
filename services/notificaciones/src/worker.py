@@ -82,7 +82,7 @@ class WorkerNotificaciones:
                 cuerpo=mensaje.cuerpo,
             )
         except ErrorEnvio:
-            self._reintentar_o_dlq(mensaje, campana_ok=False)
+            self._reintentar_o_dlq(mensaje)
             return
 
         self.cola.ack(COLA_ENVIOS, mensaje)
@@ -90,7 +90,7 @@ class WorkerNotificaciones:
             campana.registrar_envio()
             self.repositorio.guardar(campana)
 
-    def _reintentar_o_dlq(self, mensaje: MensajeCampana, *, campana_ok: bool) -> None:
+    def _reintentar_o_dlq(self, mensaje: MensajeCampana) -> None:
         if mensaje.intentos + 1 >= self.max_intentos:
             self.cola.enviar_a_dlq(COLA_ENVIOS, mensaje)
             campana = self.repositorio.obtener(mensaje.campana_id)
@@ -106,7 +106,7 @@ class WorkerNotificaciones:
 
         # ColaEnMemoria.reencolar incrementa intentos; Protocol no lo exige.
         if hasattr(self.cola, "reencolar"):
-            self.cola.reencolar(COLA_ENVIOS, mensaje)  # type: ignore[attr-defined]
+            self.cola.reencolar(COLA_ENVIOS, mensaje)
         else:
             mensaje.intentos += 1
             self.cola.publicar(COLA_ENVIOS, mensaje)
