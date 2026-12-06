@@ -1,0 +1,147 @@
+name: CI · Motor de coincidencias
+
+# Build y pruebas del motor (GCC y Clang, cobertura y sanitizers con el workflow reutilizable de
+# C++), compilación con las versiones mínimas declaradas y lint del contrato OpenAPI.
+#
+# Se ejecuta en todos los PR, sin filtro `paths`: un workflow saltado por `paths` deja sus checks en
+# "Pending" y bloquea los PR que los exigen. En su lugar, el job `cambios` decide qué jobs corren;
+# un job saltado por `if` cuenta como éxito. El check obligatorio es `resultado`.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-motor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cambios:
+    name: Detectar cambios del motor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      motor: ${{ steps.filtro.outputs.motor }}
+      contrato: ${{ steps.filtro.outputs.contrato }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Comparar con la base
+        id: filtro
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          ANTES_PUSH: ${{ github.event.before }}
+        run: |
+          case "$EVENTO" in
+            pull_request) base="$BASE_PR" ;;
+            push) base="$ANTES_PUSH" ;;
+            *) base="" ;;
+          esac
+          # Sin base comparable (ejecución manual o primer push de una rama): se ejecuta todo.
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "Sin base comparable: se ejecutan todos los jobs."
+            echo "motor=true" >> "$GITHUB_OUTPUT"
+            echo "contrato=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cambios="${RUNNER_TEMP:-/tmp}/cambios.txt"
+          git diff --name-only "$base...HEAD" > "$cambios"
+          cat "$cambios"
+          motor=false
+          contrato=false
+          if grep -qE '^(services/motor-coincidencias/|chassis/libs/cpp/|\.github/workflows/(ci-motor|reutilizable-cpp)\.yml$)' "$cambios"; then
+            motor=true
+          fi
+          if grep -qE '^(services/motor-coincidencias/api/|\.github/workflows/ci-motor\.yml$)' "$cambios"; then
+            contrato=true
+          fi
+          echo "motor=$motor" >> "$GITHUB_OUTPUT"
+          echo "contrato=$contrato" >> "$GITHUB_OUTPUT"
+
+  cpp:
+    name: C++
+    needs: cambios
+    if: ${{ needs.cambios.outputs.motor == 'true' }}
+    uses: ./.github/workflows/reutilizable-cpp.yml
+    with:
+      working-directory: services/motor-coincidencias
+      coverage-min: 70
+      sanitizers-option: MOTOR_SANITIZERS
+
+  version-minima:
+    name: Versiones mínimas (CMake 3.22, GCC 12)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.motor == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Ubuntu 22.04 trae CMake 3.22.1 y g++-12 12.3: las versiones mínimas que declara el proyecto.
+    # El reutilizable usa la imagen más nueva del runner y no detectaría un requisito más moderno.
+    container: ubuntu:22.04
+    defaults:
+      run:
+        shell: bash
+        working-directory: services/motor-coincidencias
+    env:
+      CC: gcc-12
+      CXX: g++-12
+    steps:
+      - name: Instalar CMake 3.22 y GCC 12
+        working-directory: /
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends cmake g++-12 make ca-certificates git
+          cmake --version
+          g++-12 --version
+      - uses: actions/checkout@v4
+      - name: Configurar
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Compilar
+        run: cmake --build build --parallel
+      - name: Pruebas
+        run: ctest --test-dir build --output-on-failure
+
+  contrato:
+    name: Lint del contrato OpenAPI (Spectral)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.contrato == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: services/motor-coincidencias/api
+    steps:
+      - uses: actions/checkout@v4
+      - name: Spectral (reglas de .spectral.yaml)
+        run: |
+          if [ ! -f openapi.yaml ]; then
+            echo "Todavía no hay openapi.yaml en esta rama; nada que revisar."
+            exit 0
+          fi
+          docker run --rm -v "$PWD":/w -w /w stoplight/spectral:6.17.1 \
+            lint openapi.yaml --fail-severity=warn
+
+  resultado:
+    name: Motor · Resultado
+    needs: [cambios, cpp, version-minima, contrato]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar los jobs anteriores
+        env:
+          RESULTADOS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Resultados: $RESULTADOS"
+          if echo "$RESULTADOS" | grep -qE '"(failure|cancelled)"'; then
+            echo "Algún job falló o se canceló."
+            exit 1
+          fi
+          echo "Todo en verde (los jobs saltados no aplican a este cambio)."

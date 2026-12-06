@@ -1,0 +1,15 @@
+# MOT-15: mutation testing con Mull (mull-18, plugin mull-ir-frontend-18).
+# Solo se muta la logica de dominio; GoogleTest y los tests quedan fuera.
+# cxx_remove_void_call queda fuera: sobre los push_back de agrupador.cpp
+# genera mutantes inertes (activarlos a mano no cambia el comportamiento) y
+# sobre clear() de un string ya movido, un equivalente. Solo produce ruido.
+mutators:
+ - cxx_comparison
+ - cxx_arithmetic
+ - cxx_logical
+ - cxx_boundary
+includePaths:
+ - .*/src/domain/.*
+excludePaths:
+ - .*_deps.*
+ - .*/tests/.*
