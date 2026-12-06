@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
@@ -29,8 +30,13 @@ using FuenteAleatoria = std::function<std::uint64_t()>;
 // se puede usar desde varios hilos a la vez.
 FuenteAleatoria fuente_aleatoria_del_sistema();
 
+// Intentos de nuevo_trace_id antes de rendirse con una fuente que solo da
+// ceros (con la del sistema, la probabilidad de un intento en cero es 2^-128).
+inline constexpr std::size_t kIntentosTraceId = 8;
+
 // trace-id nuevo: 32 hex en minuscula, nunca todo ceros (seccion 3.2.2.3).
-// Tambien sirve para los logs que no vienen de una peticion.
+// Tambien sirve para los logs que no vienen de una peticion. Si la fuente da
+// ceros kIntentosTraceId veces seguidas, devuelve 000...01: siempre termina.
 std::string nuevo_trace_id(const FuenteAleatoria& azar);
 
 // Traza de una peticion entrante: la de `traceparent` si es valida; si falta

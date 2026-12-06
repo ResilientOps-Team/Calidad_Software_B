@@ -137,6 +137,19 @@ TEST(NuevoTraceId, NuncaEsTodoCeros) {
   EXPECT_EQ(nuevo_trace_id(secuencia({0, 0, 0xa, 0xb})), "000000000000000a000000000000000b");
 }
 
+// Una fuente rota que solo da ceros no debe colgar al hilo que la llama: tras
+// kIntentosTraceId intentos se usa 000...01, que sigue siendo valido.
+TEST(NuevoTraceId, UnaFuenteQueSoloDaCerosNoLoCuelga) {
+  auto llamadas = std::make_shared<std::size_t>(0);
+  // Da 1 despues de 1000 llamadas, para que el test termine aunque no haya tope.
+  const FuenteAleatoria solo_ceros = [llamadas] {
+    return ++*llamadas > 1000 ? std::uint64_t{1} : std::uint64_t{0};
+  };
+  const auto id = nuevo_trace_id(solo_ceros);
+  EXPECT_LE(*llamadas, 2 * ated::chasis::kIntentosTraceId);
+  EXPECT_EQ(id, "00000000000000000000000000000001");
+}
+
 TEST(NuevoTraceId, LaFuenteDelSistemaDaIdsValidosYDistintos) {
   const auto azar = fuente_aleatoria_del_sistema();
   const auto uno = nuevo_trace_id(azar);
