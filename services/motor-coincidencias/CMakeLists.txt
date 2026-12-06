@@ -63,6 +63,13 @@ option(MOTOR_FUZZING "Compila el fuzzer de normalizar (libFuzzer, requiere Clang
 # descargadas (GoogleTest) porque cada target decide enlazarla.
 add_library(motor_avisos INTERFACE)
 target_compile_options(motor_avisos INTERFACE -Wall -Wextra -Wpedantic)
+# Con ASan + UBSan, GCC da falsos -Wmaybe-uninitialized dentro del std::regex
+# que usa httplib.h (10 en src/api/rutas.cpp); lo mismo que en el chasis (ver
+# chassis/libs/cpp/CMakeLists.txt). Va despues de -Wall, que lo volveria a
+# activar; la build normal lo mantiene.
+if(MOTOR_SANITIZERS AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  target_compile_options(motor_avisos INTERFACE -Wno-maybe-uninitialized)
+endif()
 
 # Lista unica de fuentes del dominio: la usan motor_dominio y el fuzzer (que
 # las recompila instrumentadas); agregar un .cpp aqui alcanza para ambos.
@@ -101,6 +108,7 @@ add_library(motor_api
   src/api/lectura.cpp
   src/api/validacion.cpp
   src/api/conversion.cpp
+  src/api/rutas.cpp
 )
 target_link_libraries(motor_api
   PUBLIC motor_aplicacion ated::chasis_httplib nlohmann_json::nlohmann_json

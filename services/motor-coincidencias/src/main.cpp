@@ -1,6 +1,6 @@
-// Servidor HTTP del motor con el chasis instalado: /health, /ready, /metrics,
-// traceparent, logs JSON y errores RFC 9457. Las rutas del contrato
-// (api/openapi.yaml) llegan en los siguientes PR de MOT-08.
+// Servidor HTTP del motor: las rutas del contrato (api/openapi.yaml) con el
+// chasis instalado (/health, /ready, /metrics, traceparent, logs JSON y
+// errores RFC 9457).
 //
 //   ./build/motor > logs.jsonl     (puerto 8082; ATED_PORT lo cambia)
 
@@ -14,6 +14,7 @@
 #include <thread>
 
 #include "api/config_motor.hpp"
+#include "api/rutas.hpp"
 #include "ated/chasis/adaptador_httplib.hpp"
 
 int main() {
@@ -40,6 +41,7 @@ int main() {
   Disponibilidad disponibilidad;
   httplib::Server servidor;
   instalar(servidor, {config.identidad, logger, metricas, disponibilidad});
+  motor::api::registrar_rutas(servidor);
 
   const auto puerto = std::to_string(config.puerto);
   if (!servidor.bind_to_port("0.0.0.0", config.puerto)) {
