@@ -1,0 +1,27 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Config:
+    service_name: str
+    version: str
+    nodo: str
+    rabbitmq_url: str
+    smtp_host: str
+    smtp_port: int
+    padron_url: str
+
+    @classmethod
+    def desde_entorno(cls) -> Config:
+        return cls(
+            service_name=os.getenv("ATED_SERVICE_NAME", "notificaciones"),
+            version=os.getenv("ATED_SERVICE_VERSION", "0.1.0"),
+            nodo=os.getenv("ATED_NODO", "centro"),
+            rabbitmq_url=os.getenv("ATED_RABBITMQ_URL", "amqp://guest:guest@rabbitmq:5672/"),
+            smtp_host=os.getenv("ATED_SMTP_HOST", "mailpit"),
+            smtp_port=int(os.getenv("ATED_SMTP_PORT", "1025")),
+            padron_url=os.getenv("ATED_PADRON_URL", "http://padron-ciudadano:8081"),
+        )
