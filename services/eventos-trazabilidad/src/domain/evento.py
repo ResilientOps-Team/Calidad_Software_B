@@ -37,12 +37,21 @@ class EventoEntrada:
     timestamp: datetime
 
     def __post_init__(self) -> None:
+        self._validar_coordenadas()
+        self._validar_timestamp()
+        self._validar_textos()
+
+    def _validar_coordenadas(self) -> None:
         if not -90.0 <= self.lat <= 90.0:
             raise EventoInvalido(f"Latitud fuera de rango: {self.lat}")
         if not -180.0 <= self.lon <= 180.0:
             raise EventoInvalido(f"Longitud fuera de rango: {self.lon}")
+
+    def _validar_timestamp(self) -> None:
         if self.timestamp.tzinfo is None:
             raise EventoInvalido("El timestamp debe incluir zona horaria")
+
+    def _validar_textos(self) -> None:
         for nombre in ("medicamento", "profesional_id", "especialidad"):
             if not getattr(self, nombre).strip():
                 raise EventoInvalido(f"El campo '{nombre}' no puede estar vacío")
