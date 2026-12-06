@@ -1,0 +1,111 @@
+name: E2E · Nocturno (compose completo)
+
+# PLT-22. Cada noche levanta el sistema completo con deploy/docker-compose.yml, corre la suite
+# E2E (CU-01 → CU-06, PLT-16) a través del gateway y publica el reporte.
+# También corre en los PRs que cambian la suite o este workflow, y se puede lanzar a mano.
+on:
+  schedule:
+    - cron: "17 6 * * *"   # 01:17 en Lima (UTC-5)
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - e2e/**
+      - .github/workflows/e2e-nocturno.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: E2E contra el compose completo
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Cada componente entra en cuanto su grupo agrega su Dockerfile, aunque todavía no haya
+      # quitado su perfil en el compose.
+      - name: Componentes con Dockerfile
+        run: |
+          perfiles=()
+          for par in padron-ciudadano:padron motor-coincidencias:motor eventos-trazabilidad:eventos \
+                     notificaciones:notificaciones app-tablero:tablero; do
+            dir="services/${par%%:*}"
+            if [ -f "$dir/Dockerfile" ]; then perfiles+=("${par##*:}"); fi
+          done
+          lista=$(IFS=,; echo "${perfiles[*]}")
+          echo "Perfiles activos: ${lista:-(ninguno)}"
+          # COMPOSE_PROFILES vale para todos los pasos siguientes y para los scripts de deploy/.
+          echo "COMPOSE_PROFILES=$lista" >> "$GITHUB_ENV"
+
+      - name: Levantar el sistema
+        run: docker compose -f deploy/docker-compose.yml up -d --build
+
+      - name: Esperar a que toda la infraestructura responda
+        run: |
+          for i in $(seq 1 36); do
+            if deploy/scripts/verificar-salud.sh > /dev/null 2>&1; then break; fi
+            sleep 5
+          done
+          deploy/scripts/verificar-salud.sh
+
+      - name: Suite E2E
+        run: bash e2e/correr.sh --format=plain
+
+      - name: Resumen
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob
+          import xml.etree.ElementTree as ET
+
+          total = fallos = errores = saltados = 0
+          filas = []
+          for archivo in sorted(glob.glob("e2e/reportes/*.xml")):
+              raiz = ET.parse(archivo).getroot()
+              for suite in ([raiz] if raiz.tag == "testsuite" else raiz.iter("testsuite")):
+                  t, f, e, s = (int(suite.get(k, 0)) for k in ("tests", "failures", "errors", "skipped"))
+                  total, fallos, errores, saltados = total + t, fallos + f, errores + e, saltados + s
+                  estado = "❌" if f or e else ("⏭️" if s == t else "✅")
+                  filas.append(f"| {estado} | {suite.get('name')} | {t - f - e - s} | {f + e} | {s} |")
+          print("### Suite E2E nocturna")
+          if not filas:
+              print("No se generaron reportes JUnit.")
+          else:
+              print(f"**{total - fallos - errores - saltados} pasaron · {fallos + errores} fallaron · {saltados} saltados** "
+                    "(un escenario se salta si su servicio aún no está en el compose)\n")
+              print("| | Característica | Pasaron | Fallaron | Saltados |")
+              print("|---|---|--:|--:|--:|")
+              print("\n".join(filas))
+          PY
+
+      - name: Logs de los contenedores
+        if: always()
+        run: |
+          mkdir -p e2e/reportes/logs
+          for servicio in $(docker compose -f deploy/docker-compose.yml ps -a --services); do
+            docker compose -f deploy/docker-compose.yml logs --no-color "$servicio" \
+              > "e2e/reportes/logs/$servicio.log" 2>&1 || true
+          done
+          docker compose -f deploy/docker-compose.yml ps -a
+
+      - name: Guardar reportes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reportes-${{ github.run_number }}
+          path: e2e/reportes/
+          retention-days: 14
+
+      - name: Apagar el sistema
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml down -v
