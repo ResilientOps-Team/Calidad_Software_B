@@ -2,6 +2,8 @@
 
 import json
 
+CAMPOS = ("timestamp", "level", "service", "version", "node", "trace_id", "message")
+
 
 def validar_linea(texto: str) -> list[str]:
     """Devuelve los problemas de la línea; una lista vacía si cumple el estándar."""
@@ -11,4 +13,7 @@ def validar_linea(texto: str) -> list[str]:
         return ["no es un objeto JSON"]
     if not isinstance(evento, dict):
         return ["no es un objeto JSON"]
+    faltan = [campo for campo in CAMPOS if campo not in evento]
+    if faltan:
+        return ["faltan " + ", ".join(faltan)]
     return []
