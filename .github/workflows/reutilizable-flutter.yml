@@ -45,7 +45,9 @@ jobs:
         run: dart format --output=none --set-exit-if-changed .
 
       - name: Análisis estático
-        run: flutter analyze
+        # Los avisos `info` (p. ej. deprecaciones nuevas del canal estable) se informan pero no
+        # rompen el build; `warning` y `error` sí.
+        run: flutter analyze --no-fatal-infos
 
       - name: Pruebas con cobertura
         run: flutter test --coverage

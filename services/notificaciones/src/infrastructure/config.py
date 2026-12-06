@@ -16,6 +16,7 @@ class Config:
     cola: str = "memoria"  # 'memoria' o 'rabbitmq'
     repositorio: str = "memoria"  # 'memoria' o 'cockroach'
     db_url: str = ""
+    smtp_latencia_ms: int = 0  # latencia simulada del envío (experimento de escalabilidad)
 
     @classmethod
     def desde_entorno(cls) -> Config:
@@ -30,6 +31,7 @@ class Config:
             cola=os.getenv("ATED_COLA", "memoria"),
             repositorio=os.getenv("ATED_REPOSITORIO", "memoria"),
             db_url=_url_base_de_datos(),
+            smtp_latencia_ms=int(os.getenv("ATED_SMTP_LATENCIA_MS", "0")),
         )
 
 
