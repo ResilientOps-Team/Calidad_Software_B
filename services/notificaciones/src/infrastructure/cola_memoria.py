@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from collections.abc import Sequence
 
 from domain.mensaje import MensajeCampana
 
@@ -15,6 +16,9 @@ class ColaEnMemoria:
 
     def publicar(self, cola: str, mensaje: MensajeCampana) -> None:
         self._colas[cola].append(mensaje)
+
+    def publicar_lote(self, cola: str, mensajes: Sequence[MensajeCampana]) -> None:
+        self._colas[cola].extend(mensajes)
 
     def profundidad(self, cola: str) -> int:
         return len(self._colas[cola])

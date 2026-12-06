@@ -27,6 +27,13 @@ class ColaMensajes(Protocol):
 
     def publicar(self, cola: str, mensaje: MensajeCampana) -> None: ...
 
+    def publicar_lote(self, cola: str, mensajes: Sequence[MensajeCampana]) -> None:
+        """Publica varios mensajes de una vez, en orden y todo o nada.
+
+        Confirmar cada mensaje por separado cuesta un viaje al disco del broker por mensaje.
+        """
+        ...
+
     def profundidad(self, cola: str) -> int: ...
 
     def consumir(self, cola: str) -> MensajeCampana | None: ...

@@ -131,3 +131,26 @@ def test_la_cola_es_durable_y_el_mensaje_persistente(nombre: str) -> None:
     metodo, propiedades, _ = canal.basic_get(nombre, auto_ack=True)
     assert metodo is not None
     assert propiedades.delivery_mode == 2
+
+
+def test_publicar_lote_entrega_todo_en_orden_y_ya_es_visible_al_volver(nombre: str) -> None:
+    cola = ColaRabbitMQ(URL)
+    campana = uuid4()
+    lote = [MensajeCampana(campana, f"P{i}", f"p{i}@x.com", "hola") for i in range(200)]
+
+    cola.publicar_lote(nombre, lote)
+
+    assert cola.profundidad(nombre) == 200  # la transacción ya se confirmó al volver
+    recibidos = [cola.consumir(nombre) for _ in range(200)]
+    assert [m.productor_id for m in recibidos if m] == [f"P{i}" for i in range(200)]
+
+
+def test_publicar_lote_y_publicar_suelto_conviven_en_la_misma_conexion(nombre: str) -> None:
+    """El lote usa un canal aparte: en un mismo canal no caben confirmaciones y transacciones."""
+    cola = ColaRabbitMQ(URL)
+
+    cola.publicar(nombre, _mensaje("A"))
+    cola.publicar_lote(nombre, [_mensaje("B"), _mensaje("C")])
+    cola.publicar(nombre, _mensaje("D"))
+
+    assert [cola.consumir(nombre).productor_id for _ in range(4)] == ["A", "B", "C", "D"]  # type: ignore[union-attr]
