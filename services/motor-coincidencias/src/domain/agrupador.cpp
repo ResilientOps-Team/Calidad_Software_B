@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "domain/normalizador.hpp"
 
 namespace motor::dominio {
 namespace {
@@ -57,11 +56,19 @@ std::string anio_de(const RegistroPersona& registro) {
 
 ResultadoAgrupacion agrupar(const std::vector<RegistroPersona>& registros,
                             double umbral) {
+  // Cada registro se normaliza una sola vez (MOT-17): normalizar en cada
+  // par repetia el trabajo y duplicaba el tiempo de los lotes grandes.
+  std::vector<RegistroNormalizado> normalizados;
+  normalizados.reserve(registros.size());
+  for (const auto& registro : registros) {
+    normalizados.push_back(normalizar_registro(registro));
+  }
+
   // Bloques por inicial; dentro de cada inicial, los con fecha se subdividen
   // por anio y los sin fecha se comparan con todos los de la inicial.
   std::map<std::string, std::vector<std::size_t>> por_inicial;
   for (std::size_t i = 0; i < registros.size(); ++i) {
-    por_inicial[inicial_de(normalizar(registros[i].apellido_paterno))].push_back(i);
+    por_inicial[inicial_de(normalizados[i].apellido_paterno)].push_back(i);
   }
 
   ResultadoAgrupacion resultado;
@@ -70,7 +77,8 @@ ResultadoAgrupacion agrupar(const std::vector<RegistroPersona>& registros,
   auto evaluar = [&](std::size_t i, std::size_t j) {
     // El umbral es inclusivo sobre el score publicado (4 decimales), no
     // sobre el double crudo: 23/25 debe entrar con umbral 0.92.
-    const double score = redondear_score(comparar(registros[i], registros[j]).total);
+    const double score =
+        redondear_score(comparar_normalizados(normalizados[i], normalizados[j]).total);
     if (score < umbral) {
       return;
     }
