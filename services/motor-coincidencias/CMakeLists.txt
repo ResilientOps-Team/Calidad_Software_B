@@ -30,6 +30,24 @@ if(MOTOR_COBERTURA)
   add_link_options(--coverage)
 endif()
 
+# MOT-08: el servidor HTTP usa varios hilos. ThreadSanitizer no se combina con
+# ASan (g++ lo rechaza al compilar).
+option(MOTOR_TSAN "Compila con ThreadSanitizer" OFF)
+if(MOTOR_TSAN)
+  if(MOTOR_SANITIZERS OR MOTOR_COBERTURA)
+    message(FATAL_ERROR "MOTOR_TSAN no se combina con MOTOR_SANITIZERS ni MOTOR_COBERTURA: usa un directorio de build para cada uno.")
+  endif()
+  add_compile_options(-fsanitize=thread -g -O1)
+  add_link_options(-fsanitize=thread)
+endif()
+
+# Con hilos, los contadores de gcov no son atomicos y pueden quedar negativos
+# (GCC bug 68080): gcovr aborta. Cubre MOTOR_COBERTURA y el job de CI, que pasa
+# --coverage en CMAKE_CXX_FLAGS.
+if(MOTOR_COBERTURA OR CMAKE_CXX_FLAGS MATCHES "--coverage")
+  add_compile_options(-fprofile-update=atomic)
+endif()
+
 # MOT-17: microbenchmarks del dominio. Se compilan aparte y en Release:
 #   cmake -B build-bench -DMOTOR_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
 option(MOTOR_BENCHMARKS "Compila los microbenchmarks (Google Benchmark)" OFF)
@@ -56,6 +74,20 @@ add_library(motor_dominio
 target_include_directories(motor_dominio PUBLIC src)
 target_compile_definitions(motor_dominio PRIVATE MOTOR_VERSION="${PROJECT_VERSION}")
 target_link_libraries(motor_dominio PRIVATE motor_avisos)
+
+# Libreria del chasis (MOT-05): health, metricas, logs, traceparent y errores.
+# Los sanitizers del motor se pasan al chasis, que ademas silencia los falsos
+# -Wmaybe-uninitialized de GCC con ASan. Sin sus pruebas ni su ejemplo.
+set(CHASIS_SANITIZERS ${MOTOR_SANITIZERS})
+set(CHASIS_TSAN ${MOTOR_TSAN})
+add_subdirectory(../../chassis/libs/cpp chasis EXCLUDE_FROM_ALL)
+
+# Capa HTTP (MOT-08): configuracion ATED_ y servidor con el chasis instalado.
+add_library(motor_api src/api/config_motor.cpp)
+target_link_libraries(motor_api PUBLIC motor_dominio ated::chasis_httplib PRIVATE motor_avisos)
+
+add_executable(motor src/main.cpp)
+target_link_libraries(motor PRIVATE motor_api motor_avisos)
 
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()
