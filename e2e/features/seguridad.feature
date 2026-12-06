@@ -11,6 +11,7 @@ Característica: Las APIs no públicas exigen token
     Cuando envío un GET a "<ruta>"
     Entonces la respuesta tiene el código 401
     Y la respuesta es un problema RFC 9457
+    Y la respuesta conserva el trace_id que envié
 
     Ejemplos:
       | ruta                              |

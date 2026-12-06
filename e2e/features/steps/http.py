@@ -192,7 +192,12 @@ def paso_problema(context):
 
 @then("la respuesta conserva el trace_id que envié")
 def paso_traza(context):
+    """Según chassis/cross-cutting/tracing/ESTANDAR.md el trace_id se devuelve en los errores
+    (campo `trace_id` del problema RFC 9457); en otras respuestas puede venir en `traceparent`."""
     cabecera = context.respuesta.headers.get("traceparent", "")
-    cuerpo = context.respuesta.text
-    assert context.trace_id in cabecera or context.trace_id in cuerpo, \
-        f"El trace_id {context.trace_id} no aparece en la respuesta"
+    try:
+        en_cuerpo = _json(context).get("trace_id") == context.trace_id
+    except (AssertionError, AttributeError):
+        en_cuerpo = False
+    assert en_cuerpo or context.trace_id in cabecera, \
+        f"El trace_id {context.trace_id} no aparece en el campo trace_id ni en la cabecera traceparent"
