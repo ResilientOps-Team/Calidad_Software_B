@@ -24,6 +24,8 @@ add_executable(motor_tests
   test_puntero.cpp
   test_lectura.cpp
   test_validacion.cpp
+  test_casos.cpp
+  test_conversion.cpp
 )
 target_link_libraries(motor_tests PRIVATE motor_dominio motor_api motor_avisos GTest::gtest_main)
 

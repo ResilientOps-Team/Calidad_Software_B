@@ -87,7 +87,10 @@ set(CHASIS_TSAN ${MOTOR_TSAN})
 add_subdirectory(../../chassis/libs/cpp chasis EXCLUDE_FROM_ALL)
 
 # Casos de uso (MOT-08): orquestan el dominio; la capa HTTP no lo llama directo.
-add_library(motor_aplicacion src/application/nombres.cpp)
+add_library(motor_aplicacion
+  src/application/nombres.cpp
+  src/application/casos.cpp
+)
 target_link_libraries(motor_aplicacion PUBLIC motor_dominio PRIVATE motor_avisos)
 
 # Capa HTTP (MOT-08): configuracion ATED_, lectura del cuerpo JSON y servidor
@@ -97,6 +100,7 @@ add_library(motor_api
   src/api/puntero.cpp
   src/api/lectura.cpp
   src/api/validacion.cpp
+  src/api/conversion.cpp
 )
 target_link_libraries(motor_api
   PUBLIC motor_aplicacion ated::chasis_httplib nlohmann_json::nlohmann_json
