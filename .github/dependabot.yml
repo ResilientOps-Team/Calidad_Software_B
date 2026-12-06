@@ -1,0 +1,89 @@
+# Actualizaciones automáticas de dependencias (PLT-24).
+# Cada entrada lleva un prefijo de commit para pasar commitlint (CONTRIBUTING.md §3).
+# Las actualizaciones menores y de parche se agrupan en un solo PR por ecosistema;
+# las mayores llegan como PR aparte porque pueden romper compatibilidad.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "ci(plataforma)"
+    labels: ["tipo:ci"]
+    groups:
+      acciones:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: pip
+    directory: "/services/eventos-trazabilidad"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(eventos)"
+    labels: ["tipo:ci"]
+    groups:
+      python-eventos:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: docker
+    directory: "/services/eventos-trazabilidad"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(eventos)"
+    labels: ["tipo:ci"]
+
+  - package-ecosystem: pip
+    directory: "/deploy/gateway/emisor-tokens"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(deploy)"
+    labels: ["tipo:ci"]
+    groups:
+      python-emisor-tokens:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Imágenes de terceros del compose (CockroachDB, HAProxy, RabbitMQ, Traefik, Prometheus...).
+  # Las imágenes propias ated/*:dev se construyen en el repo y no existen en ningún registro.
+  - package-ecosystem: docker-compose
+    directory: "/deploy"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(deploy)"
+    labels: ["tipo:ci"]
+    ignore:
+      - dependency-name: "ated/*"
+    groups:
+      imagenes-compose:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: pip
+    directory: "/chassis/tests"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(chasis)"
+    labels: ["tipo:ci"]
+    groups:
+      python-conformidad:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
