@@ -20,7 +20,14 @@ El cliente identifica el problema por `type`, no por `title` ni por `detail`.
 - `fecha_nacimiento` con formato distinto de `AAAA-MM-DD`, inexistente en el calendario
   (`1990-02-30`) o cadena vacía;
 - `id` con caracteres fuera de `[A-Za-z0-9._-]` o repetido dentro del lote;
-- un nombre que queda vacío al normalizarlo (solo espacios).
+- un nombre que queda vacío al normalizarlo (solo espacios);
+- una clave repetida dentro de un objeto, p. ej. dos `nombres` en el mismo registro: el JSON
+  no dice cuál vale ([RFC 8259 §4](https://www.rfc-editor.org/rfc/rfc8259#section-4)) e
+  [I-JSON](https://www.rfc-editor.org/rfc/rfc7493#section-2.3) lo prohíbe. El puntero señala la
+  segunda;
+- un número que no cabe en un `double`, p. ej. `1e400`;
+- un cuerpo que anida más de 8 niveles o tiene más de 100 000 valores (puntero `#`). Ninguna
+  petición válida se acerca: un lote de 10 000 registros anida 3 niveles y tiene unos 60 000.
 
 **Todo o nada:** si un solo registro es inválido, se rechaza la petición completa. Ningún
 registro se procesa.
