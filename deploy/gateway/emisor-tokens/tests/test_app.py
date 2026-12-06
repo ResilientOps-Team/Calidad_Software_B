@@ -89,3 +89,12 @@ def test_metrics_expone_las_dos_metricas_minimas():
     assert "# TYPE http_requests_total counter" in cuerpo
     assert "# TYPE http_request_duration_seconds histogram" in cuerpo
     assert 'route="/verificar",status="401"' in cuerpo
+
+
+def test_cada_peticion_deja_un_log_json_con_los_campos_del_estandar(capsys):
+    traza = "0af7651916cd43dd8448eb211c80319c"
+    llamar("GET", "/verificar", cabeceras={"traceparent": f"00-{traza}-b7ad6b7169203331-01"})
+    linea = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert {"timestamp", "level", "service", "version", "node", "trace_id", "message"} <= linea.keys()
+    assert linea["trace_id"] == traza
+    assert linea["level"] == "INFO"
