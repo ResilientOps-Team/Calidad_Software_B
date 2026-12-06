@@ -1,0 +1,136 @@
+name: Reutilizable · Verificación de pacts
+
+# Verifica los pacts de un proveedor contra su API en ejecución con el verificador standalone
+# de Pact (pact-verifier). Si un cambio rompe lo que un consumidor espera, el job falla.
+# Convención, uso y parámetros: chassis/build-logic/ci/pacts.md
+on:
+  workflow_call:
+    inputs:
+      provider-name:
+        description: Nombre del proveedor, igual al de su carpeta en services/
+        required: true
+        type: string
+      pacts-dir:
+        description: Carpeta con los pacts del proveedor (services/<proveedor>/pacts)
+        required: true
+        type: string
+      start-command:
+        description: Comando que levanta el proveedor en segundo plano y termina de inmediato
+        required: true
+        type: string
+      provider-port:
+        description: Puerto en el que escucha el proveedor
+        required: true
+        type: number
+      working-directory:
+        description: Carpeta desde la que se ejecuta start-command
+        type: string
+        default: "."
+      ready-path:
+        description: Ruta que responde 200 cuando el proveedor está listo
+        type: string
+        default: /health
+      ready-timeout:
+        description: Segundos máximos de espera a que el proveedor esté listo
+        type: number
+        default: 60
+      verifier-version:
+        description: Versión de pact_verifier_cli (releases de pact-foundation/pact-reference)
+        type: string
+        default: "1.4.0"
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Verificar pacts de ${{ inputs.provider-name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PACT_DO_NOT_TRACK: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Buscar pacts
+        id: pacts
+        shell: bash
+        env:
+          PACTS_DIR: ${{ inputs.pacts-dir }}
+          PROVIDER: ${{ inputs.provider-name }}
+        run: |
+          if compgen -G "$PACTS_DIR/*.json" > /dev/null; then
+            echo "hay=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "hay=false" >> "$GITHUB_OUTPUT"
+            echo "No hay pacts en \`$PACTS_DIR\`: no hay nada que verificar para \`$PROVIDER\`." \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Instalar pact-verifier
+        if: ${{ steps.pacts.outputs.hay == 'true' }}
+        shell: bash
+        env:
+          VERSION: ${{ inputs.verifier-version }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL \
+            "https://github.com/pact-foundation/pact-reference/releases/download/pact_verifier_cli-v${VERSION}/pact-verifier-linux-x86_64.gz" \
+            | gunzip > "$RUNNER_TEMP/bin/pact-verifier"
+          chmod +x "$RUNNER_TEMP/bin/pact-verifier"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/pact-verifier" --version
+
+      - name: Levantar el proveedor
+        if: ${{ steps.pacts.outputs.hay == 'true' }}
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          START_COMMAND: ${{ inputs.start-command }}
+        run: bash -c "$START_COMMAND"
+
+      - name: Esperar a que el proveedor esté listo
+        if: ${{ steps.pacts.outputs.hay == 'true' }}
+        shell: bash
+        env:
+          URL: http://localhost:${{ inputs.provider-port }}${{ inputs.ready-path }}
+          TIMEOUT: ${{ inputs.ready-timeout }}
+        run: |
+          for _ in $(seq 1 "$TIMEOUT"); do
+            if curl -fsS "$URL" > /dev/null 2>&1; then
+              echo "Proveedor listo en $URL"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "El proveedor no respondió en $URL tras ${TIMEOUT} s" >&2
+          exit 1
+
+      - name: Verificar los pacts
+        if: ${{ steps.pacts.outputs.hay == 'true' }}
+        shell: bash
+        env:
+          PACTS_DIR: ${{ inputs.pacts-dir }}
+          PROVIDER: ${{ inputs.provider-name }}
+          PORT: ${{ inputs.provider-port }}
+        run: |
+          pact-verifier \
+            --dir "$PACTS_DIR" \
+            --provider-name "$PROVIDER" \
+            --hostname localhost \
+            --port "$PORT" \
+            --request-timeout 5000 \
+            2>&1 | tee "$RUNNER_TEMP/pact-verificacion.txt"
+
+      - name: Resumen de la verificación
+        if: ${{ always() && steps.pacts.outputs.hay == 'true' }}
+        shell: bash
+        env:
+          PROVIDER: ${{ inputs.provider-name }}
+        run: |
+          {
+            echo "### Verificación de pacts · $PROVIDER"
+            echo '```text'
+            cat "$RUNNER_TEMP/pact-verificacion.txt" 2>/dev/null || echo "Sin salida del verificador."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

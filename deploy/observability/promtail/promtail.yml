@@ -1,0 +1,41 @@
+# Promtail de ATED-Perú (PLT-27): lee la salida (stdout) de cada contenedor del proyecto `ated`
+# y la envía a Loki. No hay que tocar nada para sumar un servicio: basta con que esté en el
+# compose y escriba sus logs como JSON (chassis/cross-cutting/logging/ESTANDAR.md).
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+  log_level: warn
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: contenedores
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 5s
+        filters:
+          - name: label
+            values: ["com.docker.compose.project=ated"]
+    relabel_configs:
+      # Etiquetas de baja cardinalidad: el trace_id NO es etiqueta; se busca dentro de la línea.
+      - target_label: proyecto
+        replacement: ated
+      - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+        target_label: servicio
+      - source_labels: [__meta_docker_container_name]
+        regex: /(.*)
+        target_label: contenedor
+    pipeline_stages:
+      # Los servicios escriben `level` (INFO, ERROR…) y Traefik `level` en minúsculas.
+      - json:
+          expressions:
+            level: level
+      - template:
+          source: level
+          template: '{{ ToUpper .Value }}'
+      - labels:
+          level:

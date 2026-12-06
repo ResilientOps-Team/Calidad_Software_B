@@ -134,3 +134,5 @@ jobs:
 cada vez que cambian: C++ contra el motor real y Java, Python y Flutter contra los proyectos
 mínimos de [`ejemplos/`](ejemplos/). Si modificas un workflow reutilizable, ese job debe quedar
 en verde antes del merge.
+
+Contratos entre servicios: ver [pacts.md](pacts.md) (PLT-17).

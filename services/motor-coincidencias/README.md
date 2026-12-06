@@ -141,8 +141,9 @@ test:
   (`redondear_score`).
 - Desviaciones del Jaro-Winkler canónico (strcmp95): el bono de prefijo se aplicaba con
   Jaro base <= 0.7 y las transposiciones impares no se truncaban. Encontradas por
-  validación diferencial contra rapidfuzz y jellyfish (435 discrepancias en 4766 casos);
-  corregidas en el PR #147.
+  validación diferencial contra rapidfuzz y jellyfish: 435 discrepancias en 4766 casos
+  antes del fix, 0 después (la cifra final es la que consta en el PR #147); corregidas en
+  ese mismo PR.
 - Contadores de cobertura corruptos con hilos (bug 68080 de GCC): gcov reportaba un
   contador negativo y gcovr abortaba al medir tests multihilo. Encontrado al medir la
   cobertura de la librería del chasis; corregido con `-fprofile-update=atomic` (PR #156).
@@ -252,6 +253,29 @@ pesos; los de `normalizar` son la salida real del dominio.
 - Agregar un campo a una respuesta o un campo opcional a una petición es compatible.
 - Si cambia la fórmula del score, cambia `algoritmo` y se avisa al padrón, que calibra su umbral
   con ella.
+
+## Fuzzing (MOT-18)
+
+Fuzzing guiado por cobertura de `normalizar` y las primitivas de similitud, con libFuzzer
+(requiere Clang). Además de crashes y errores de ASan+UBSan, el fuzzer verifica tres
+propiedades en cada entrada: `normalizar` es idempotente, el score de `jaro_winkler` queda
+en [0, 1] y `levenshtein` es simétrica; violar cualquiera cuenta como crash.
+
+```
+CC=clang-18 CXX=clang++-18 cmake -B build-fuzz -DMOTOR_FUZZING=ON
+cmake --build build-fuzz
+mkdir -p corpus-trabajo
+./build-fuzz/fuzz/motor_fuzz_normalizar -max_total_time=600 corpus-trabajo fuzz/corpus
+```
+
+`fuzz/corpus/` trae las semillas (tildes, Ñ, partículas, NBSP, UTF-8 truncado e inválido);
+el primer directorio es de trabajo y no se versiona. Las fuentes del dominio se compilan
+dentro del target del fuzzer para que la cobertura las instrumente: sin eso el fuzzing es
+ciego (17 aristas frente a 279 con instrumentación).
+
+Resultado del criterio (sin crashes en 10 min): 291 809 ejecuciones en 601 s, 0 crashes,
+0 violaciones de propiedades, 279 aristas cubiertas y 285 entradas interesantes
+encontradas (entre ellas, libFuzzer redescubrió solo la partícula `DELOS`).
 
 ## Mutation testing (MOT-15)
 

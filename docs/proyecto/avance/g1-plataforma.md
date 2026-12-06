@@ -5,17 +5,32 @@ Bitácora de lo que G1 creó y configuró en el repositorio y en la organizació
 los demás grupos sepan qué ya está disponible. El backlog completo está en
 [05-tareas/g1-plataforma.md](../05-tareas/g1-plataforma.md).
 
-**Última actualización:** 2026-12-05
+**Última actualización:** 2026-12-06
 
 ## Resumen
 
 | Estado | Tareas | Issues |
 |--------|--------|--------|
-| Hecho | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-18, PLT-21 | #12 … #15, #17, #18, #29, #32 |
-| En revisión | PLT-13 (`deploy/docker-compose.yml`, rama `feat/deploy-compose-sistema`) | #24 |
-| En curso | PLT-05 (faltan integrantes en `g2-padron`), PLT-08 (`ESTANDAR.md`) | #16, #19 |
-| Listo para tomar | PLT-09, PLT-20 | #20, #31 |
-| Backlog | PLT-10 … PLT-30 (salvo las anteriores) | #21 … #41 |
+| Hecho (20 de 30) | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-11, PLT-12, PLT-13, PLT-14, PLT-15, PLT-16, PLT-17, PLT-18, PLT-20, PLT-21, PLT-25, PLT-26 | #12 … #15, #17 … #20, #22 … #29, #31, #32, #36, #37 |
+| En revisión | PLT-22 (job E2E nocturno, rama `ci/plataforma-e2e-nocturno`), PLT-27 (logs y búsqueda por `trace_id`, rama `feat/deploy-logs-trazas`) | #33, #38 |
+| En curso | PLT-05 (faltan integrantes en `g2-padron`) | #16 |
+| Listo para tomar | PLT-10, PLT-19, PLT-23, PLT-24, PLT-28 | #21, #30, #34, #35, #39 |
+| Backlog | PLT-29, PLT-30 | #40, #41 |
+
+### Qué ya pueden usar los demás grupos
+
+| Para qué | Dónde | Tarea |
+|----------|-------|-------|
+| Levantar todo el sistema | `cd deploy && docker compose up -d` ([deploy/README.md](../../../deploy/README.md)) | PLT-13 |
+| Base de datos de su servicio | `haproxy:26257`, base y usuario con el nombre del servicio (`ATED_DB_*`) | PLT-14 |
+| Pedir un token y llamar a una API | `POST /auth/token` en el gateway (`localhost:8080`) | PLT-15 |
+| Dockerfile de su servicio | Copiar `chassis/build-logic/docker/<stack>.Dockerfile` | PLT-20 |
+| Publicar su imagen en GHCR | Workflow reutilizable `reutilizable-docker.yml` | PLT-20 |
+| CI de su servicio | Workflows reutilizables `reutilizable-<stack>.yml` | PLT-18 |
+| Verificar sus contratos | Workflow reutilizable `reutilizable-pact.yml` | PLT-17 |
+| Escenarios E2E de su caso de uso | `e2e/features/` con pasos en español, `make e2e` | PLT-16 |
+| Ver métricas, SLOs y alertas | Grafana en `localhost:3000` | PLT-26 |
+| Probar carga | `deploy/carga/correr-k6.sh` | PLT-25 |
 
 ## 1. Archivos agregados al repositorio
 
@@ -187,9 +202,14 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 
 - [ ] Agregar integrantes a `g2-padron` (cierra PLT-05, #16).
 - [x] PLT-18: revisión y merge de los workflows reutilizables (#29).
-- [ ] PLT-08: terminar los `ESTANDAR.md` del chasis (#19); desbloquea PLT-11.
-- [ ] PLT-09: ADR 0001–0007 (#20).
-- [ ] PLT-13: revisión y merge de `deploy/docker-compose.yml` (#24); base del hito de la semana 6.
+- [x] PLT-08: `ESTANDAR.md` del chasis (#19).
+- [x] PLT-09: ADR 0001–0007 (#20).
+- [x] PLT-13: revisión y merge de `deploy/docker-compose.yml` (#24); base del hito de la semana 6.
+- [x] PLT-20: imágenes base y publicación en GHCR (#31).
+- [x] PLT-14, PLT-15, PLT-16, PLT-25 y PLT-26 fusionados (PR #159 … #163).
+- [ ] PLT-22 y PLT-27: revisión y merge del job E2E nocturno (#33) y de la búsqueda por `trace_id` (#38).
+- [ ] PLT-24 (#35) y PLT-28 (#39): ya desbloqueadas por PLT-20 y PLT-14.
+- [ ] PLT-19 (#30) y PLT-23 (#34): ya desbloqueadas por PLT-11 y PLT-18.
 
 **Hito de la semana 2 cumplido:** esqueletos de los 5 componentes creados y `main` protegida.
 
@@ -207,3 +227,14 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 | 2026-12-04 | PLT-18: workflows reutilizables para Java, C++, Python y Flutter con autoprueba |
 | 2026-12-05 | PLT-11: prueba de conformidad del chasis con TDD (`python -m conformidad`) |
 | 2026-12-04 | PLT-13: `deploy/docker-compose.yml` con CockroachDB 3 nodos + HAProxy, RabbitMQ, Mailpit, Traefik y los 5 componentes por perfil, en la rama `feat/deploy-compose-sistema` |
+| 2026-12-04 | PLT-13 fusionado (PR #141) |
+| 2026-12-04 | PLT-20: plantillas Dockerfile por stack, workflow reutilizable de imágenes con publicación en GHCR y autoprueba, en la rama `ci/plataforma-imagenes-docker` |
+| 2026-12-05 | PLT-20 fusionado (PR #157): plantillas Dockerfile por stack y publicación en GHCR |
+| 2026-12-05 | PLT-14 fusionado (PR #159): bases, usuarios y replicación 3; `SELECT` e `INSERT` siguen funcionando con `nodo-centro` caído |
+| 2026-12-05 | PLT-15 fusionado (PR #160): rutas `/api/v1/*`, validación de JWT y emisor de tokens de desarrollo |
+| 2026-12-05 | PLT-26 fusionado (PR #161): Prometheus + Grafana con tableros por servicio, SLOs y burn rate |
+| 2026-12-05 | PLT-16 fusionado (PR #162): arnés E2E con Behave y escenarios CU-01 → CU-06 |
+| 2026-12-05 | PLT-25 fusionado (PR #163): k6 sobre el gateway; p95 < 20 ms a 20 peticiones/s |
+| 2026-12-06 | PLT-09, PLT-12 y PLT-17 fusionados (PR #173, #174, #175) y ajustes de estándares (PR #172) |
+| 2026-12-06 | PLT-22: job E2E nocturno en la rama `ci/plataforma-e2e-nocturno` |
+| 2026-12-06 | PLT-27: Loki + Promtail y búsqueda por `trace_id` en la rama `feat/deploy-logs-trazas` |
