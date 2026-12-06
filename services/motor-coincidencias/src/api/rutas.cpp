@@ -62,7 +62,9 @@ void metodo_no_permitido(const Request&, Response& respuesta) {
 
 }  // namespace
 
-void registrar_rutas(httplib::Server& servidor, std::shared_ptr<Admision> agrupar) {
+void registrar_rutas(httplib::Server& servidor, std::shared_ptr<Admision> agrupar,
+                     std::shared_ptr<HistogramaLote> lote) {
+  (void)lote;  // stub: las pruebas deben fallar por asercion
   servidor.Post("/api/v1/normalizar", [](const Request& peticion, Response& respuesta) {
     atender(peticion, respuesta, validar_normalizar, [](const json& cuerpo) {
       return respuesta_normalizar(aplicacion::normalizar_lote(valores_de(cuerpo)));
