@@ -13,7 +13,7 @@ autoprueban.
 | Java (Maven) | [`reutilizable-java.yml`](../../../.github/workflows/reutilizable-java.yml) | `mvn verify` con Temurin y umbral de cobertura de JaCoCo |
 | C++ (CMake) | [`reutilizable-cpp.yml`](../../../.github/workflows/reutilizable-cpp.yml) | Build y CTest con **GCC y Clang**, cobertura con gcovr y job opcional de ASan + UBSan |
 | Python | [`reutilizable-python.yml`](../../../.github/workflows/reutilizable-python.yml) | `ruff check`, pytest y umbral de cobertura con pytest-cov |
-| Flutter | [`reutilizable-flutter.yml`](../../../.github/workflows/reutilizable-flutter.yml) | `dart format`, `flutter analyze`, `flutter test --coverage` y umbral sobre `lcov.info` |
+| Flutter | [`reutilizable-flutter.yml`](../../../.github/workflows/reutilizable-flutter.yml) | `dart format`, `flutter analyze` (falla con `warning` o `error`; los `info` solo se informan), `flutter test --coverage` y umbral sobre `lcov.info` |
 
 Todos publican sus reportes como artefactos y escriben la cobertura en el resumen del job.
 
