@@ -26,7 +26,9 @@ motor-coincidencias/
 
 - CMake >= 3.22
 - Compilador con soporte C++20 (GCC 12+ o Clang 15+)
-- Conexión a internet en la primera configuración (FetchContent descarga GoogleTest)
+- Conexión a internet en la primera configuración (FetchContent descarga GoogleTest y, a
+  través de la librería del chasis `chassis/libs/cpp`, nlohmann/json y cpp-httplib)
+- Python 3.12+ para la prueba de conformidad del chasis (opcional: sin él se omite)
 
 ## Compilar y correr las pruebas
 
@@ -35,6 +37,40 @@ cmake -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
+
+Si el Python 3.12+ no es el `python3` del sistema, indícalo al configurar:
+`cmake -B build -DPython3_EXECUTABLE=/ruta/a/python3.12`.
+
+## Servidor HTTP
+
+El ejecutable `motor` tiene instalado el chasis (`chassis/libs/cpp`): `/health`, `/ready`,
+`/metrics`, `traceparent`, logs JSON en la salida estándar y errores RFC 9457. Las rutas del
+contrato llegan con MOT-08.
+
+```
+./build/motor > logs.jsonl        # puerto 8082; ATED_PORT, ATED_NODO y ATED_SERVICE_NAME lo cambian
+curl -s localhost:8082/health
+```
+
+Con SIGTERM o Ctrl+C, `/ready` pasa a 503, termina las peticiones en curso y sale con 0.
+
+La prueba `conformidad` de `ctest` arranca el motor en el puerto 18082
+(`-DMOTOR_PUERTO_CONFORMIDAD=...` lo cambia), le pasa la prueba de conformidad del chasis
+(PLT-11) con sus logs y lo apaga con SIGTERM.
+
+### ThreadSanitizer
+
+El servidor usa varios hilos:
+
+```
+cmake -B build-tsan -DMOTOR_TSAN=ON
+cmake --build build-tsan
+setarch "$(uname -m)" -R ctest --test-dir build-tsan --output-on-failure
+```
+
+`setarch -R` desactiva la aleatorización de direcciones: con kernels recientes
+(`vm.mmap_rnd_bits=32`) el TSan de GCC 12 a 14 aborta con `unexpected memory mapping`. No se
+combina con `MOTOR_SANITIZERS` ni `MOTOR_COBERTURA`.
 
 ## Cobertura
 
