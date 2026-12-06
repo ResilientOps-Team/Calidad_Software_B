@@ -68,9 +68,34 @@ jobs:
       coverage-min: 70
       source-dir: src
 
+  estatico:
+    name: Análisis estático (pylint, mypy)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.servicio == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/notificaciones
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/notificaciones/pyproject.toml
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: mypy (--strict en domain, ver pyproject.toml)
+        run: python -m mypy
+      - name: pylint (mínimo 9.0, ver pyproject.toml)
+        run: python -m pylint src
+
   resultado:
     name: Notificaciones · Resultado
-    needs: [cambios, python]
+    needs: [cambios, python, estatico]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

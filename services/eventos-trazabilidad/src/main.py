@@ -22,22 +22,22 @@ def crear_app(
     repositorio = repositorio or RepositorioEventosEnMemoria()
     enriquecedor = enriquecedor or EnriquecedorEvento(crear_catalogo(), crear_geolocalizador())
 
-    app = FastAPI(
+    aplicacion = FastAPI(
         title="ATED-Perú · eventos-trazabilidad",
         version=config.version,
         description="Recibe un evento mínimo y deriva datos útiles para la toma de decisiones.",
     )
-    app.state.config = config
-    app.state.registrar_evento = RegistrarEvento(repositorio, enriquecedor, nodo=config.nodo)
-    app.state.obtener_evento = ObtenerEvento(repositorio)
-    app.state.consultar_indicadores = ConsultarIndicadores(repositorio)
+    aplicacion.state.config = config
+    aplicacion.state.registrar_evento = RegistrarEvento(repositorio, enriquecedor, nodo=config.nodo)
+    aplicacion.state.obtener_evento = ObtenerEvento(repositorio)
+    aplicacion.state.consultar_indicadores = ConsultarIndicadores(repositorio)
 
-    app.middleware("http")(middleware_traceparent)
-    registrar_manejadores(app)
-    app.include_router(rutas.salud)
-    app.include_router(rutas.eventos)
-    app.include_router(rutas.indicadores)
-    return app
+    aplicacion.middleware("http")(middleware_traceparent)
+    registrar_manejadores(aplicacion)
+    aplicacion.include_router(rutas.salud)
+    aplicacion.include_router(rutas.eventos)
+    aplicacion.include_router(rutas.indicadores)
+    return aplicacion
 
 
 app = crear_app()
