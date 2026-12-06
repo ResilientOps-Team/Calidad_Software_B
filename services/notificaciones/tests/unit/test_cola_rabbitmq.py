@@ -16,18 +16,43 @@ COLA = "notificaciones.envio"
 
 
 class CanalFalso:
-    """Imita lo que usa el adaptador de pika: colas durables, get/ack manual y publish."""
+    """Imita lo que usa el adaptador de pika: colas durables, get/ack manual, publish y tx.
 
-    def __init__(self) -> None:
-        self.colas: dict[str, deque[bytes]] = defaultdict(deque)
-        self.sin_confirmar: dict[int, tuple[str, bytes]] = {}
-        self.declaradas: list[str] = []
-        self.publicaciones: list[dict] = []
-        self._tag = 0
+    Los canales de una misma conexión comparten el estado del broker (`origen`).
+    """
+
+    def __init__(self, origen: CanalFalso | None = None) -> None:
+        self.colas: dict[str, deque[bytes]] = origen.colas if origen else defaultdict(deque)
+        self.sin_confirmar: dict[int, tuple[str, bytes]] = (
+            origen.sin_confirmar if origen else {}
+        )
+        self.declaradas: list[str] = origen.declaradas if origen else []
+        self.publicaciones: list[dict] = origen.publicaciones if origen else []
+        self.eventos: list[str] = origen.eventos if origen else []
+        self._tag: list[int] = origen._tag if origen else [0]  # noqa: SLF001
         self.confirmaciones = False
+        self.en_transaccion = False
+        self.cerrado = False
+        self._en_espera: list[tuple[str, bytes]] = []
 
     def confirm_delivery(self) -> None:
+        assert not self.en_transaccion, "un canal no puede tener confirmaciones y transacciones"
         self.confirmaciones = True
+
+    def tx_select(self) -> None:
+        assert not self.confirmaciones, "un canal no puede tener confirmaciones y transacciones"
+        self.en_transaccion = True
+        self.eventos.append("tx_select")
+
+    def tx_commit(self) -> None:
+        for cola, cuerpo in self._en_espera:
+            self.colas[cola].append(cuerpo)
+        self._en_espera.clear()
+        self.eventos.append("tx_commit")
+
+    def close(self) -> None:
+        self.cerrado = True
+        self.eventos.append("close")
 
     def queue_declare(self, queue: str, durable: bool = False, **_: object) -> SimpleNamespace:
         assert durable, "las colas deben ser durables para sobrevivir a un reinicio del broker"
@@ -36,16 +61,19 @@ class CanalFalso:
 
     def basic_publish(self, exchange: str, routing_key: str, body: bytes, properties: object):
         self.publicaciones.append({"exchange": exchange, "properties": properties})
-        self.colas[routing_key].append(body)
+        if self.en_transaccion:
+            self._en_espera.append((routing_key, body))  # invisible hasta el commit
+        else:
+            self.colas[routing_key].append(body)
 
     def basic_get(self, queue: str, auto_ack: bool = False):
         assert auto_ack is False, "sin ack manual se perderían mensajes si el worker cae"
         if not self.colas[queue]:
             return None, None, None
         cuerpo = self.colas[queue].popleft()
-        self._tag += 1
-        self.sin_confirmar[self._tag] = (queue, cuerpo)
-        return SimpleNamespace(delivery_tag=self._tag), None, cuerpo
+        self._tag[0] += 1
+        self.sin_confirmar[self._tag[0]] = (queue, cuerpo)
+        return SimpleNamespace(delivery_tag=self._tag[0]), None, cuerpo
 
     def basic_ack(self, delivery_tag: int) -> None:
         del self.sin_confirmar[delivery_tag]
@@ -53,11 +81,18 @@ class CanalFalso:
 
 class ConexionFalsa:
     def __init__(self, canal: CanalFalso) -> None:
-        self._canal = canal
+        self._principal = canal
+        self._entregado = False
         self.cerrada = False
+        self.canales_extra: list[CanalFalso] = []
 
     def channel(self) -> CanalFalso:
-        return self._canal
+        if not self._entregado:
+            self._entregado = True
+            return self._principal
+        extra = CanalFalso(self._principal)  # canal nuevo con el mismo broker
+        self.canales_extra.append(extra)
+        return extra
 
     def close(self) -> None:
         self.cerrada = True
@@ -227,3 +262,81 @@ def test_activa_las_confirmaciones_del_editor_para_no_perder_mensajes(
 
     # Sin confirmación, la API respondería "creada" aunque el broker no hubiera encolado aún.
     assert canal.confirmaciones
+
+
+# -- publicar_lote: una transacción por lote en lugar de una confirmación por mensaje --------------
+
+
+def _lote(cantidad: int) -> list[MensajeCampana]:
+    return [_mensaje(f"P{i}") for i in range(cantidad)]
+
+
+def test_publicar_lote_entrega_todos_los_mensajes_en_orden(cola: ColaRabbitMQ) -> None:
+    cola.publicar_lote(COLA, _lote(5))
+
+    assert cola.profundidad(COLA) == 5
+    assert [cola.consumir(COLA).productor_id for _ in range(5)] == [f"P{i}" for i in range(5)]
+
+
+def test_publicar_lote_usa_una_sola_transaccion(cola: ColaRabbitMQ, canal: CanalFalso) -> None:
+    cola.publicar_lote(COLA, _lote(50))
+
+    assert canal.eventos.count("tx_select") == 1
+    assert canal.eventos.count("tx_commit") == 1  # un fsync para todo el lote
+
+
+def test_publicar_lote_usa_un_canal_aparte_y_lo_cierra(
+    cola: ColaRabbitMQ, canal: CanalFalso
+) -> None:
+    cola.publicar_lote(COLA, _lote(3))
+
+    assert canal.confirmaciones  # el canal principal sigue con confirmaciones
+    assert not canal.en_transaccion
+    assert canal.eventos[-1] == "close"
+
+
+def test_publicar_lote_publica_persistente(cola: ColaRabbitMQ, canal: CanalFalso) -> None:
+    cola.publicar_lote(COLA, _lote(2))
+
+    assert all(p["properties"].delivery_mode == 2 for p in canal.publicaciones)
+
+
+def test_publicar_lote_declara_la_cola_y_su_dlq(cola: ColaRabbitMQ, canal: CanalFalso) -> None:
+    cola.publicar_lote(COLA, _lote(2))
+
+    assert canal.declaradas == [COLA, f"{COLA}.dlq"]
+
+
+def test_publicar_lote_vacio_no_toca_el_broker(cola: ColaRabbitMQ, canal: CanalFalso) -> None:
+    cola.publicar_lote(COLA, [])
+
+    assert canal.eventos == []
+    assert canal.declaradas == []
+
+
+def test_si_el_lote_falla_a_mitad_no_queda_publicado_ni_la_mitad(canal: CanalFalso) -> None:
+    conexiones: list[ConexionFalsa] = []
+
+    def abrir() -> ConexionFalsa:
+        conexion = ConexionFalsa(CanalFalso(canal) if conexiones else canal)
+        conexiones.append(conexion)
+        return conexion
+
+    cola = ColaRabbitMQ("amqp://x", abrir_conexion=abrir)
+    cola.profundidad(COLA)  # abre la conexión y el canal principal
+    fallos = {"pendientes": 1}
+    original = CanalFalso.basic_publish
+
+    def publicar_y_romper_una_vez(self, *args, **kwargs):
+        if self.en_transaccion and fallos["pendientes"] and len(self._en_espera) == 2:
+            fallos["pendientes"] -= 1
+            raise AMQPConnectionError("se cayó a mitad del lote")
+        return original(self, *args, **kwargs)
+
+    CanalFalso.basic_publish = publicar_y_romper_una_vez  # type: ignore[method-assign]
+    try:
+        cola.publicar_lote(COLA, _lote(5))
+    finally:
+        CanalFalso.basic_publish = original  # type: ignore[method-assign]
+
+    assert cola.profundidad(COLA) == 5  # el intento fallido no dejó mensajes sueltos
