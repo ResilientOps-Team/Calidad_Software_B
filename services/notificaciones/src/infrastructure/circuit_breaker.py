@@ -38,18 +38,26 @@ class CircuitBreaker:
         return self._abierto_desde is not None
 
     def llamar(self, operacion: Callable[[], T]) -> T:
-        if (
-            self._abierto_desde is not None
-            and self._reloj() - self._abierto_desde < self._enfriamiento
-        ):
+        if self._en_enfriamiento():
             raise CircuitoAbierto("circuito abierto")
         try:
             resultado = operacion()
         except self._excepciones:
-            self._fallos += 1
-            if self._abierto_desde is not None or self._fallos >= self._umbral:
-                self._abierto_desde = self._reloj()
+            self._registrar_fallo()
             raise
         self._fallos = 0
         self._abierto_desde = None
         return resultado
+
+    def _en_enfriamiento(self) -> bool:
+        """Abierto y sin haber pasado el enfriamiento: no se deja pasar ninguna llamada."""
+        return (
+            self._abierto_desde is not None
+            and self._reloj() - self._abierto_desde < self._enfriamiento
+        )
+
+    def _registrar_fallo(self) -> None:
+        """Cuenta el fallo; abre el circuito en el umbral o si falla la prueba semiabierta."""
+        self._fallos += 1
+        if self._abierto_desde is not None or self._fallos >= self._umbral:
+            self._abierto_desde = self._reloj()
