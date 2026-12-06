@@ -108,6 +108,40 @@ jobs:
       - name: Pruebas
         run: ctest --test-dir build --output-on-failure
 
+  valgrind:
+    name: Valgrind (memcheck)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.motor == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # MOT-16: complementa el job de ASan+UBSan del reutilizable. Valgrind ve
+    # el binario sin reinstrumentar y detecta fugas y usos de memoria no
+    # inicializada que ASan no cubre. La suite tarda <1 s; bajo memcheck,
+    # segundos: puede correr en cada PR del motor.
+    defaults:
+      run:
+        working-directory: services/motor-coincidencias
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Valgrind
+        working-directory: /
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends valgrind
+      - name: Configurar y compilar (Debug)
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build --parallel
+      - name: Pruebas bajo memcheck
+        # --error-exitcode: cualquier error de memoria o fuga (definite o
+        # possible) falla el job. --track-origins senala el origen del valor
+        # sin inicializar en el reporte.
+        run: |
+          valgrind --tool=memcheck --leak-check=full \
+            --errors-for-leak-kinds=definite,possible \
+            --error-exitcode=99 --track-origins=yes \
+            ./build/tests/motor_tests
+
   contrato:
     name: Lint del contrato OpenAPI (Spectral)
     needs: cambios
@@ -130,7 +164,7 @@ jobs:
 
   resultado:
     name: Motor · Resultado
-    needs: [cambios, cpp, version-minima, contrato]
+    needs: [cambios, cpp, version-minima, valgrind, contrato]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
