@@ -1,0 +1,18 @@
+# Solo para correr las pruebas y el lint del conversor; el catálogo no es un paquete instalable.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "SIM"]
+ignore = ["N818"]  # nombres de excepciones en español
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["convertir.py"]

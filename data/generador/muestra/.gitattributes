@@ -1,0 +1,4 @@
+# Los fines de línea (CRLF en MINAGRI), el BOM y la codificación latin-1 de PRODUCE son parte
+# del formato de cada fuente: git no debe convertirlos.
+* -text
+.gitattributes text eol=lf

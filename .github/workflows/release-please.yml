@@ -1,0 +1,40 @@
+name: Release Please
+
+# Versionado semántico independiente por servicio (ADR 0007) y CHANGELOG automático.
+# Cada push a main actualiza un único PR de release con las versiones pendientes; al
+# fusionarlo se crean los tags (p. ej. motor-coincidencias-v0.5.0) y los GitHub Releases.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Preparar releases por servicio
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          # RELEASE_PLEASE_TOKEN (GitHub App o token fine-grained) hace que el PR de release
+          # dispare los checks obligatorios de main; con GITHUB_TOKEN no se ejecutarían.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Resumen de releases
+        if: ${{ steps.release.outputs.releases_created == 'true' }}
+        env:
+          PATHS_RELEASED: ${{ steps.release.outputs.paths_released }}
+        run: |
+          echo "### Releases creados" >> "$GITHUB_STEP_SUMMARY"
+          echo "$PATHS_RELEASED" >> "$GITHUB_STEP_SUMMARY"

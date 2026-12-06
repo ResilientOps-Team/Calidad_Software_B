@@ -1,0 +1,566 @@
+openapi: 3.1.0
+info:
+  title: ATED-Perú · eventos-trazabilidad
+  version: 1.0.0
+  summary: Recibe un evento mínimo y deriva datos útiles para la toma de decisiones.
+  description: |
+    "Detrás de una aspirina hay veinte datos": a partir de un evento de 7 campos
+    (`tipo`, `medicamento`, `profesional_id`, `especialidad`, `lat`, `lon`, `timestamp`)
+    el servicio deriva ubigeo, distrito, provincia, región, macro-región, turno, día,
+    feriado, semana epidemiológica, colegio profesional, etc., y calcula indicadores
+    por región, provincia o distrito.
+
+    Estándares del chasis que aplica este contrato:
+    - Trazabilidad: cabecera W3C `traceparent`; si no llega, el servicio genera una y
+      siempre la devuelve en la respuesta.
+    - Errores: *Problem Details* (RFC 9457) con `trace_id`, tipo `application/problem+json`.
+    - Seguridad: `Authorization: Bearer <JWT>` en `/api/v1/*`. Hoy la valida el gateway
+      (PLT-15); el servicio la validará con la librería del chasis (EVT-05).
+  contact:
+    name: G4 · Eventos y Notificaciones
+servers:
+  - url: http://localhost:8080
+    description: Gateway (Traefik)
+  - url: http://eventos-trazabilidad:8083
+    description: Servicio dentro de la red de Docker Compose
+tags:
+  - name: salud
+    description: Estándar de salud del chasis
+  - name: eventos
+    description: Registro y consulta de eventos enriquecidos
+  - name: indicadores
+    description: Agregados por nivel geográfico (consumidos por el tablero)
+
+paths:
+  /health:
+    get:
+      tags: [salud]
+      operationId: health
+      summary: Estado del servicio
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+      responses:
+        "200":
+          description: El servicio está vivo
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salud"
+
+  /ready:
+    get:
+      tags: [salud]
+      operationId: ready
+      summary: El servicio y sus dependencias están listos
+      description: Con EVT-09/EVT-10 comprobará la base de datos y el broker.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+      responses:
+        "200":
+          description: Listo para recibir tráfico
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Salud"
+
+  /api/v1/eventos:
+    post:
+      tags: [eventos]
+      operationId: registrarEvento
+      summary: Registra un evento y devuelve todos sus datos derivados
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EventoCrear"
+            examples:
+              aspirinaPuno:
+                $ref: "#/components/examples/AspirinaPuno"
+      responses:
+        "201":
+          description: Evento registrado y enriquecido
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventoRespuesta"
+              examples:
+                aspirinaPuno:
+                  $ref: "#/components/examples/AspirinaPunoEnriquecida"
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "422":
+          $ref: "#/components/responses/SolicitudInvalida"
+
+  /api/v1/eventos/{evento_id}:
+    get:
+      tags: [eventos]
+      operationId: obtenerEvento
+      summary: Consulta un evento con sus datos derivados
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+        - name: evento_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: El evento
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventoRespuesta"
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "404":
+          description: No existe el evento
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problema"
+              example:
+                type: about:blank
+                title: Evento no encontrado
+                status: 404
+                detail: No existe el evento 3f1c2a9e-8b7d-4e21-9c55-0a6b2d4e7f10
+                instance: /api/v1/eventos/3f1c2a9e-8b7d-4e21-9c55-0a6b2d4e7f10
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+        "422":
+          $ref: "#/components/responses/SolicitudInvalida"
+
+  /api/v1/indicadores:
+    get:
+      tags: [indicadores]
+      operationId: consultarIndicadores
+      summary: Indicadores de eventos agregados por nivel geográfico
+      parameters:
+        - $ref: "#/components/parameters/Traceparent"
+        - name: nivel
+          in: query
+          required: false
+          description: Nivel de agregación
+          schema:
+            $ref: "#/components/schemas/NivelGeografico"
+        - name: desde
+          in: query
+          required: false
+          description: Fecha local mínima (inclusive), AAAA-MM-DD
+          schema:
+            type: string
+            format: date
+          example: "2026-11-01"
+      responses:
+        "200":
+          description: Indicadores ordenados de mayor a menor número de eventos
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IndicadoresRespuesta"
+              example:
+                nivel: region
+                desde: "2026-11-01"
+                indicadores:
+                  - codigo: "21"
+                    nombre: PUNO
+                    total_eventos: 2
+                    por_tipo:
+                      administracion_medicamento: 2
+                    por_turno:
+                      manana: 1
+                      tarde: 1
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "422":
+          $ref: "#/components/responses/SolicitudInvalida"
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Roles `operador`, `funcionario`, `autoridad`.
+
+  parameters:
+    Traceparent:
+      name: traceparent
+      in: header
+      required: false
+      description: Contexto W3C Trace Context. Si falta o es inválido se genera uno nuevo.
+      schema:
+        type: string
+        pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+      example: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+
+  headers:
+    Traceparent:
+      description: Mismo `trace_id` recibido (o el generado) con un nuevo `span_id`.
+      schema:
+        type: string
+        pattern: "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+
+  responses:
+    NoAutorizado:
+      description: Falta el token o no es válido (lo responde el gateway o el chasis)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problema"
+    SolicitudInvalida:
+      description: El cuerpo o los parámetros no cumplen el contrato
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problema"
+          example:
+            type: about:blank
+            title: Solicitud inválida
+            status: 422
+            detail: Revise los campos enviados
+            instance: /api/v1/eventos
+            trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+            errors:
+              - campo: body.lat
+                mensaje: Input should be less than or equal to 90
+
+  schemas:
+    TipoEvento:
+      type: string
+      enum: [administracion_medicamento, atencion_medica, vacunacion]
+
+    MacroRegion:
+      type: string
+      description: Coincide con el nodo de la base de datos distribuida.
+      enum: [norte, centro, sur]
+
+    Turno:
+      type: string
+      description: "Mañana 07–13, tarde 13–19, noche 19–07 (hora de Perú)."
+      enum: [manana, tarde, noche]
+
+    NivelGeografico:
+      type: string
+      enum: [region, provincia, distrito]
+      default: region
+
+    EventoCrear:
+      type: object
+      description: Evento mínimo de 7 campos. No admite campos adicionales.
+      additionalProperties: false
+      required: [tipo, medicamento, profesional_id, especialidad, lat, lon, timestamp]
+      properties:
+        tipo:
+          $ref: "#/components/schemas/TipoEvento"
+        medicamento:
+          type: string
+          minLength: 1
+          examples: [aspirina 100 mg]
+        profesional_id:
+          type: string
+          minLength: 1
+          description: Código del colegio profesional y número (CMP, CEP, COP, CQFP…).
+          examples: [CMP-012345]
+        especialidad:
+          type: string
+          minLength: 1
+          examples: [medicina general]
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+          examples: [-15.8402]
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+          examples: [-70.0219]
+        timestamp:
+          type: string
+          format: date-time
+          description: ISO-8601 con zona horaria obligatoria.
+          examples: ["2026-11-30T09:15:00-05:00"]
+
+    DatosDerivados:
+      type: object
+      description: |
+        Datos derivados del evento. Siempre se devuelven todos los campos; un valor es
+        `null` cuando no se puede derivar (p. ej. coordenadas fuera del Perú).
+      additionalProperties: false
+      required:
+        - ubigeo
+        - ubigeo_departamento
+        - ubigeo_provincia
+        - distrito
+        - provincia
+        - region
+        - macro_region
+        - fecha_local
+        - hora_local
+        - dia_semana
+        - es_fin_de_semana
+        - turno
+        - es_feriado
+        - semana_epidemiologica
+        - anio_epidemiologico
+        - mes
+        - trimestre
+        - periodo
+        - dia_del_anio
+        - es_horario_laboral
+        - especialidad_normalizada
+        - colegio_profesional
+      properties:
+        ubigeo:
+          type: [string, "null"]
+          pattern: "^[0-9]{6}$"
+          description: Código INEI del distrito (DDPPdd).
+        ubigeo_departamento:
+          type: [string, "null"]
+          pattern: "^[0-9]{2}$"
+        ubigeo_provincia:
+          type: [string, "null"]
+          pattern: "^[0-9]{4}$"
+        distrito:
+          type: [string, "null"]
+        provincia:
+          type: [string, "null"]
+        region:
+          type: [string, "null"]
+        macro_region:
+          oneOf:
+            - $ref: "#/components/schemas/MacroRegion"
+            - type: "null"
+        fecha_local:
+          type: [string, "null"]
+          format: date
+        hora_local:
+          type: [string, "null"]
+          description: HH:MM en hora de Perú (UTC-5).
+        dia_semana:
+          type: [string, "null"]
+          examples: [lunes]
+        es_fin_de_semana:
+          type: [boolean, "null"]
+        turno:
+          oneOf:
+            - $ref: "#/components/schemas/Turno"
+            - type: "null"
+        es_feriado:
+          type: [boolean, "null"]
+        semana_epidemiologica:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 53
+        anio_epidemiologico:
+          type: [integer, "null"]
+        mes:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 12
+        trimestre:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 4
+        periodo:
+          type: [string, "null"]
+          description: AAAA-MM
+          examples: ["2026-11"]
+        dia_del_anio:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 366
+        es_horario_laboral:
+          type: [boolean, "null"]
+        especialidad_normalizada:
+          type: [string, "null"]
+        colegio_profesional:
+          type: [string, "null"]
+          examples: [CMP]
+
+    EventoRespuesta:
+      type: object
+      additionalProperties: false
+      required: [id, trace_id, nodo, registrado_en, entrada, derivados]
+      properties:
+        id:
+          type: string
+          format: uuid
+        trace_id:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+        nodo:
+          type: string
+          description: Nodo que atendió la petición (norte, centro o sur).
+        registrado_en:
+          type: string
+          format: date-time
+        entrada:
+          $ref: "#/components/schemas/EventoCrear"
+        derivados:
+          $ref: "#/components/schemas/DatosDerivados"
+
+    Indicador:
+      type: object
+      additionalProperties: false
+      required: [codigo, nombre, total_eventos, por_tipo, por_turno]
+      properties:
+        codigo:
+          type: string
+          description: Código de ubigeo del nivel (2, 4 o 6 dígitos).
+          examples: ["21"]
+        nombre:
+          type: string
+          examples: [PUNO]
+        total_eventos:
+          type: integer
+          minimum: 1
+        por_tipo:
+          type: object
+          description: Total por `TipoEvento`.
+          additionalProperties:
+            type: integer
+        por_turno:
+          type: object
+          description: Total por `Turno`.
+          additionalProperties:
+            type: integer
+
+    IndicadoresRespuesta:
+      type: object
+      additionalProperties: false
+      required: [nivel, desde, indicadores]
+      properties:
+        nivel:
+          $ref: "#/components/schemas/NivelGeografico"
+        desde:
+          type: [string, "null"]
+          format: date
+        indicadores:
+          type: array
+          items:
+            $ref: "#/components/schemas/Indicador"
+
+    Salud:
+      type: object
+      additionalProperties: false
+      required: [status, service, version, node]
+      properties:
+        status:
+          type: string
+          examples: [UP]
+        service:
+          type: string
+          examples: [eventos-trazabilidad]
+        version:
+          type: string
+          examples: [0.1.0]
+        node:
+          type: string
+          examples: [centro]
+
+    Problema:
+      type: object
+      description: Problem Details (RFC 9457) con la extensión `trace_id` del chasis.
+      required: [type, title, status, detail, trace_id]
+      properties:
+        type:
+          type: string
+          examples: [about:blank]
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+        trace_id:
+          type: [string, "null"]
+          pattern: "^[0-9a-f]{32}$"
+        errors:
+          type: array
+          description: Solo en errores de validación.
+          items:
+            type: object
+            required: [campo, mensaje]
+            properties:
+              campo:
+                type: string
+              mensaje:
+                type: string
+
+  examples:
+    AspirinaPuno:
+      summary: Administración de aspirina en Puno
+      value:
+        tipo: administracion_medicamento
+        medicamento: aspirina 100 mg
+        profesional_id: CMP-012345
+        especialidad: medicina general
+        lat: -15.8402
+        lon: -70.0219
+        timestamp: "2026-11-30T09:15:00-05:00"
+    AspirinaPunoEnriquecida:
+      summary: 7 campos de entrada → 22 datos derivados
+      value:
+        id: 3f1c2a9e-8b7d-4e21-9c55-0a6b2d4e7f10
+        trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+        nodo: sur
+        registrado_en: "2026-11-30T14:15:01.123456Z"
+        entrada:
+          tipo: administracion_medicamento
+          medicamento: aspirina 100 mg
+          profesional_id: CMP-012345
+          especialidad: medicina general
+          lat: -15.8402
+          lon: -70.0219
+          timestamp: "2026-11-30T09:15:00-05:00"
+        derivados:
+          ubigeo: "210101"
+          ubigeo_departamento: "21"
+          ubigeo_provincia: "2101"
+          distrito: PUNO
+          provincia: PUNO
+          region: PUNO
+          macro_region: sur
+          fecha_local: "2026-11-30"
+          hora_local: "09:15"
+          dia_semana: lunes
+          es_fin_de_semana: false
+          turno: manana
+          es_feriado: false
+          semana_epidemiologica: 48
+          anio_epidemiologico: 2026
+          mes: 11
+          trimestre: 4
+          periodo: "2026-11"
+          dia_del_anio: 334
+          es_horario_laboral: true
+          especialidad_normalizada: medicina general
+          colegio_profesional: CMP

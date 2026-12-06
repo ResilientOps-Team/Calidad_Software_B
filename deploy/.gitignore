@@ -1,0 +1,2 @@
+# Valores locales de docker compose (copiar desde .env.example).
+.env

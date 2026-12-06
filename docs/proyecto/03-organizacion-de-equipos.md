@@ -49,8 +49,10 @@ por ellos (y para que la evaluación individual tenga evidencia).
 ### Pull Requests
 
 - Todo cambio entra por PR; nadie hace push directo a `main`.
-- Mínimo **1 aprobación del CODEOWNER** del área y **CI en verde** (quality gate).
-- PRs que tocan `chassis/` o `deploy/` necesitan además 1 aprobación de **otro grupo**.
+- Mínimo **1 aprobación** de cualquier miembro y **CI en verde** (quality gate). `CODEOWNERS`
+  pide revisión al equipo dueño del área; su aprobación es recomendable pero no obligatoria
+  (regla ajustada el 2026-12-04 para no bloquear PRs que tocan carpetas de varios grupos).
+- PRs que tocan `chassis/` o `deploy/`: se recomienda además la revisión de **otro grupo**.
 - PRs pequeños (idealmente < 400 líneas cambiadas) y enlazados a su issue (`Closes #NN`).
 - Conflictos: los resuelve el autor del PR rebasando sobre `main`; si involucra a otro grupo, se
   resuelve en pareja.

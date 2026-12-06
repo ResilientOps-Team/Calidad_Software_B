@@ -1,0 +1,158 @@
+name: Reutilizable · Imagen Docker
+
+# Construye la imagen de un servicio, verifica el estándar de contenedores del chasis
+# (usuario no root, HEALTHCHECK y /health sano) y, si se pide, la publica en GHCR con tags
+# por versión. Uso y parámetros: chassis/build-logic/docker/README.md
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Carpeta del servicio (contexto de build)
+        required: true
+        type: string
+      image-name:
+        description: Nombre de la imagen en GHCR (normalmente el componente, p. ej. motor-coincidencias)
+        required: true
+        type: string
+      dockerfile:
+        description: Ruta del Dockerfile relativa a working-directory
+        type: string
+        default: Dockerfile
+      build-args:
+        description: Argumentos de build, uno por línea (CLAVE=valor)
+        type: string
+        default: ""
+      push:
+        description: Publica la imagen en GHCR (usar solo en push a main o en tags de release)
+        type: boolean
+        default: false
+      verify-health:
+        description: Arranca el contenedor y espera a que su HEALTHCHECK quede healthy
+        type: boolean
+        default: true
+      health-timeout:
+        description: Segundos máximos de espera para el estado healthy
+        type: number
+        default: 120
+
+# Sin bloque `permissions`: hereda los del workflow que lo llama. Para publicar, ese workflow
+# debe conceder `packages: write`; para solo construir y verificar basta `contents: read`.
+
+jobs:
+  imagen:
+    name: Imagen ${{ inputs.image-name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGEN_LOCAL: local/${{ inputs.image-name }}:ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nombre de la imagen en GHCR
+        id: nombre
+        env:
+          OWNER: ${{ github.repository_owner }}
+          IMAGE_NAME: ${{ inputs.image-name }}
+        run: echo "imagen=ghcr.io/${OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Tags por versión a partir de los tags de release-please (<componente>-vX.Y.Z).
+      - name: Tags y etiquetas
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.nombre.outputs.imagen }}
+          tags: |
+            type=match,pattern=${{ inputs.image-name }}-v(\d+\.\d+\.\d+),group=1
+            type=match,pattern=${{ inputs.image-name }}-v(\d+\.\d+)\.\d+,group=1
+            type=raw,value=main,enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+            type=sha,format=short
+          labels: |
+            org.opencontainers.image.title=${{ inputs.image-name }}
+
+      - name: Construir la imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ inputs.working-directory }}
+          file: ${{ inputs.working-directory }}/${{ inputs.dockerfile }}
+          build-args: ${{ inputs.build-args }}
+          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ env.IMAGEN_LOCAL }}
+          load: true
+          cache-from: type=gha,scope=${{ inputs.image-name }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.image-name }}
+
+      - name: Verificar usuario no root y HEALTHCHECK
+        run: |
+          usuario=$(docker image inspect "$IMAGEN_LOCAL" --format '{{.Config.User}}')
+          salud=$(docker image inspect "$IMAGEN_LOCAL" \
+            --format '{{if .Config.Healthcheck}}{{join .Config.Healthcheck.Test " "}}{{end}}')
+          echo "Usuario: ${usuario:-(vacío = root)}"
+          echo "HEALTHCHECK: ${salud:-(ninguno)}"
+          case "${usuario%%:*}" in
+            ""|0|root) echo "::error::La imagen corre como root: agrega USER con un usuario sin privilegios"; exit 1 ;;
+          esac
+          if [ -z "$salud" ] || [ "$salud" = "NONE" ]; then
+            echo "::error::La imagen no define HEALTHCHECK"; exit 1
+          fi
+          {
+            echo "### Imagen ${{ inputs.image-name }}"
+            echo "| Comprobación | Resultado |"
+            echo "|---|---|"
+            echo "| Usuario no root | \`${usuario}\` |"
+            echo "| HEALTHCHECK | \`${salud}\` |"
+            echo "| Tamaño | $(docker image inspect "$IMAGEN_LOCAL" --format '{{.Size}}' | numfmt --to=iec) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verificar que el contenedor queda healthy
+        if: ${{ inputs.verify-health }}
+        env:
+          TIMEOUT: ${{ inputs.health-timeout }}
+        run: |
+          docker run -d --name prueba-salud "$IMAGEN_LOCAL"
+          fin=$((SECONDS + TIMEOUT))
+          while [ "$SECONDS" -lt "$fin" ]; do
+            estado=$(docker inspect -f '{{.State.Status}}/{{.State.Health.Status}}' prueba-salud)
+            echo "Estado: $estado"
+            case "$estado" in
+              running/healthy) echo "| Contenedor | healthy |" >> "$GITHUB_STEP_SUMMARY"; exit 0 ;;
+              exited/*|dead/*) break ;;
+            esac
+            sleep 5
+          done
+          echo "::error::El contenedor no llegó a healthy en ${TIMEOUT} s"
+          docker logs prueba-salud | tail -n 50
+          exit 1
+
+      - name: Iniciar sesión en GHCR
+        if: ${{ inputs.push }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar en GHCR
+        if: ${{ inputs.push }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ inputs.working-directory }}
+          file: ${{ inputs.working-directory }}/${{ inputs.dockerfile }}
+          build-args: ${{ inputs.build-args }}
+          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.meta.outputs.tags }}
+          push: true
+          cache-from: type=gha,scope=${{ inputs.image-name }}
+
+      - name: Tags publicados
+        if: ${{ inputs.push }}
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Publicada en GHCR"
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

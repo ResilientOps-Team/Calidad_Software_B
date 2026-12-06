@@ -1,0 +1,51 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "b36126a9d4a2a6121246a87c7f6d3351e00add01",
+  "include-component-in-tag": true,
+  "include-v-in-tag": true,
+  "tag-separator": "-",
+  "bump-minor-pre-major": true,
+  "initial-version": "0.1.0",
+  "separate-pull-requests": false,
+  "changelog-sections": [
+    { "type": "feat", "section": "Funcionalidades" },
+    { "type": "fix", "section": "Correcciones" },
+    { "type": "perf", "section": "Rendimiento" },
+    { "type": "refactor", "section": "Refactorización" },
+    { "type": "revert", "section": "Reversiones" },
+    { "type": "docs", "section": "Documentación" },
+    { "type": "test", "section": "Pruebas", "hidden": true },
+    { "type": "build", "section": "Build", "hidden": true },
+    { "type": "ci", "section": "CI", "hidden": true },
+    { "type": "chore", "section": "Mantenimiento", "hidden": true },
+    { "type": "style", "section": "Estilo", "hidden": true }
+  ],
+  "packages": {
+    "services/padron-ciudadano": {
+      "component": "padron-ciudadano",
+      "package-name": "padron-ciudadano",
+      "release-type": "maven",
+      "skip-snapshot": true
+    },
+    "services/motor-coincidencias": {
+      "component": "motor-coincidencias",
+      "package-name": "motor-coincidencias",
+      "release-type": "simple"
+    },
+    "services/eventos-trazabilidad": {
+      "component": "eventos-trazabilidad",
+      "package-name": "eventos-trazabilidad",
+      "release-type": "python"
+    },
+    "services/notificaciones": {
+      "component": "notificaciones",
+      "package-name": "notificaciones",
+      "release-type": "python"
+    },
+    "services/app-tablero": {
+      "component": "app-tablero",
+      "package-name": "app_tablero",
+      "release-type": "dart"
+    }
+  }
+}

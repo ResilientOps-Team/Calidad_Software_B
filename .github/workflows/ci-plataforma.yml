@@ -1,0 +1,106 @@
+name: CI · Plataforma (autoprueba de workflows reutilizables)
+
+# Comprueba los workflows reutilizables cada vez que cambian: C++ contra el motor real y
+# Java, Python y Flutter contra los proyectos mínimos de chassis/build-logic/ci/ejemplos/.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/reutilizable-*.yml
+      - .github/workflows/ci-plataforma.yml
+      - chassis/build-logic/ci/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/reutilizable-*.yml
+      - .github/workflows/ci-plataforma.yml
+      - chassis/build-logic/ci/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    uses: ./.github/workflows/reutilizable-java.yml
+    with:
+      working-directory: chassis/build-logic/ci/ejemplos/java
+      coverage-min: 80
+
+  cpp:
+    uses: ./.github/workflows/reutilizable-cpp.yml
+    with:
+      working-directory: services/motor-coincidencias
+      coverage-min: 70
+      sanitizers-option: MOTOR_SANITIZERS
+
+  python:
+    uses: ./.github/workflows/reutilizable-python.yml
+    with:
+      working-directory: chassis/build-logic/ci/ejemplos/python
+      coverage-min: 80
+
+  flutter:
+    uses: ./.github/workflows/reutilizable-flutter.yml
+    with:
+      working-directory: chassis/build-logic/ci/ejemplos/flutter
+      coverage-min: 80
+
+  pacts:
+    uses: ./.github/workflows/reutilizable-pact.yml
+    with:
+      provider-name: proveedor-ejemplo
+      pacts-dir: chassis/build-logic/ci/ejemplos/pact/pacts
+      working-directory: chassis/build-logic/ci/ejemplos/pact
+      start-command: nohup python3 proveedor.py > proveedor.log 2>&1 &
+      provider-port: 8099
+
+  pacts-cambio-incompatible:
+    name: Un cambio incompatible rompe la verificación de pacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PACT_DO_NOT_TRACK: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar pact-verifier
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL \
+            "https://github.com/pact-foundation/pact-reference/releases/download/pact_verifier_cli-v1.4.0/pact-verifier-linux-x86_64.gz" \
+            | gunzip > "$RUNNER_TEMP/bin/pact-verifier"
+          chmod +x "$RUNNER_TEMP/bin/pact-verifier"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Levantar el proveedor con el cambio incompatible
+        shell: bash
+        working-directory: chassis/build-logic/ci/ejemplos/pact
+        env:
+          PROVEEDOR_ROTO: "1"
+        run: nohup python3 proveedor.py > proveedor.log 2>&1 &
+
+      - name: Esperar a que el proveedor esté listo
+        shell: bash
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:8099/health > /dev/null 2>&1; then exit 0; fi
+            sleep 1
+          done
+          echo "El proveedor no respondió en 30 s" >&2
+          exit 1
+
+      - name: La verificación debe fallar
+        shell: bash
+        run: |
+          if pact-verifier \
+            --dir chassis/build-logic/ci/ejemplos/pact/pacts \
+            --provider-name proveedor-ejemplo \
+            --hostname localhost \
+            --port 8099 \
+            --request-timeout 5000; then
+            echo "El verificador aceptó un proveedor incompatible" >&2
+            exit 1
+          fi
+          echo "El verificador rechazó el cambio incompatible, como se esperaba."

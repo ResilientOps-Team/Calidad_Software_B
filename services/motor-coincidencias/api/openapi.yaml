@@ -1,0 +1,696 @@
+openapi: 3.1.0
+info:
+  title: Motor de Coincidencias
+  version: 1.0.0
+  summary: Normaliza nombres de personas y detecta registros duplicados.
+  description: |
+    Contrato v1 de `motor-coincidencias` (ATED-Perú). Consumidor: `padron-ciudadano`.
+
+    **Servicio interno.** Solo es accesible desde la red interna; no se publica por el gateway
+    y no exige token (`security: []`).
+
+    **Operaciones seguras e idempotentes.** Las tres operaciones de `/api/v1` son funciones puras:
+    no guardan nada y la misma entrada produce la misma salida. Aunque usan POST, se pueden
+    reintentar ([RFC 9110 §9.2.2](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2)).
+    Reintentar solo errores de conexión, 502, 503 y 504, con *backoff* y respetando `Retry-After`.
+    No reintentar 4xx ni 500: con la misma entrada se repite el mismo resultado.
+
+    **Salida determinista.** Los arrays de las respuestas tienen un orden fijo, descrito en cada
+    esquema; repetir una petición devuelve exactamente la misma respuesta.
+
+    **Scores.** Valores en [0, 1] redondeados a 4 decimales. El campo `algoritmo` identifica la
+    fórmula que los produjo y cambia solo si cambia la fórmula.
+
+    **Errores.** Todos los errores usan `application/problem+json`
+    ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html)) con `trace_id`. Si algún registro
+    o campo es inválido, se rechaza la petición completa (422) y `errors` indica dónde.
+
+    **Compatibilidad.** El cliente debe ignorar los campos de respuesta que no conozca: se pueden
+    agregar campos nuevos sin cambiar de versión. Las peticiones no admiten campos desconocidos.
+  contact:
+    name: G3 · Motor de Coincidencias
+    url: https://github.com/ResilientOps-Team/Calidad_Software_B/tree/main/services/motor-coincidencias
+servers:
+  - url: http://motor-coincidencias:8082
+    description: Red interna de Docker Compose
+  - url: http://localhost:8082
+    description: Desarrollo local
+security: []
+tags:
+  - name: dominio
+    description: Normalización, comparación y agrupación de registros de personas.
+  - name: chasis
+    description: Salud y métricas comunes a todos los servicios (estándar del chasis, §2.3).
+paths:
+  /api/v1/normalizar:
+    post:
+      tags: [dominio]
+      operationId: normalizar
+      summary: Normaliza una lista de nombres
+      description: |
+        Devuelve cada valor en mayúsculas, sin tildes ni diéresis (la Ñ se conserva) y con los
+        espacios repetidos reducidos a uno. La salida tiene la misma longitud y el mismo orden
+        que la entrada.
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NormalizarPeticion'
+            examples:
+              tildes-y-enie:
+                summary: Tildes, eñe, diéresis, espacios y apellido compuesto
+                value:
+                  valores: ['José', '  maría   elena ', 'Núñez', 'Güere', 'de la Cruz', 'Ñahui']
+      responses:
+        '200':
+          description: Valores normalizados, en el mismo orden que la entrada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NormalizarRespuesta'
+              examples:
+                tildes-y-enie:
+                  summary: Salida real del dominio para la petición de ejemplo
+                  value:
+                    normalizados: ['JOSE', 'MARIA ELENA', 'NUÑEZ', 'GUERE', 'DE LA CRUZ', 'ÑAHUI']
+        '400':
+          $ref: '#/components/responses/JsonInvalido'
+        '413':
+          $ref: '#/components/responses/CuerpoDemasiadoGrande'
+        '415':
+          $ref: '#/components/responses/TipoNoSoportado'
+        '422':
+          description: Algún valor no cumple el contrato.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              examples:
+                valor-vacio:
+                  summary: Un valor queda vacío al normalizarlo
+                  value:
+                    type: https://github.com/ResilientOps-Team/Calidad_Software_B/blob/main/services/motor-coincidencias/api/problemas.md#validacion
+                    title: Validación fallida
+                    status: 422
+                    detail: 1 error en la petición
+                    trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+                    errors:
+                      - pointer: '#/valores/1'
+                        detail: queda vacío al normalizarlo
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '503':
+          $ref: '#/components/responses/Sobrecarga'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /api/v1/comparar:
+    post:
+      tags: [dominio]
+      operationId: comparar
+      summary: Compara dos registros
+      description: |
+        Calcula la similitud entre dos registros, campo por campo y en total. Cada campo se
+        normaliza antes de comparar. La fecha de nacimiento no entra en el score: la usa
+        `agrupar` para formar bloques, y comprobar que coincide le corresponde al consumidor.
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompararPeticion'
+            examples:
+              misma-persona:
+                summary: Misma persona escrita con y sin tildes
+                value:
+                  a: { id: MINSA-000123, nombres: José, apellido_paterno: Núñez, apellido_materno: Quispe, fecha_nacimiento: '1985-03-14' }
+                  b: { id: MINAGRI-004571, nombres: JOSE, apellido_paterno: NUNEZ, apellido_materno: QUISPE, fecha_nacimiento: '1985-03-14' }
+              materno-ausente:
+                summary: Una fuente no tiene apellido materno
+                value:
+                  a: { id: MINSA-000123, nombres: José, apellido_paterno: Quispe, apellido_materno: Mamani, fecha_nacimiento: '1985-03-14' }
+                  b: { id: PRODUCE-000077, nombres: JOSE, apellido_paterno: QUISPE }
+              personas-distintas:
+                summary: Dos personas distintas
+                value:
+                  a: { id: MINSA-000456, nombres: Rosa, apellido_paterno: Flores, apellido_materno: Ccahuana, fecha_nacimiento: '1990-07-02' }
+                  b: { id: MINAGRI-009901, nombres: CARLOS, apellido_paterno: HUAMAN, apellido_materno: TICONA, fecha_nacimiento: '1978-11-20' }
+      responses:
+        '200':
+          description: Similitud por campo y total.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompararRespuesta'
+              examples:
+                misma-persona:
+                  summary: Scores por campo reales; total ilustrativo (pesos provisionales iguales)
+                  value:
+                    total: 0.9644
+                    campos: { nombres: 1, apellido_paterno: 0.8933, apellido_materno: 1 }
+                    algoritmo: jw-ponderado-1
+                materno-ausente:
+                  summary: El materno no se compara y no entra en el total
+                  value:
+                    total: 1
+                    campos: { nombres: 1, apellido_paterno: 1, apellido_materno: null }
+                    algoritmo: jw-ponderado-1
+                personas-distintas:
+                  summary: Scores por campo reales; total ilustrativo (pesos provisionales iguales)
+                  value:
+                    total: 0.3194
+                    campos: { nombres: 0.4444, apellido_paterno: 0, apellido_materno: 0.5139 }
+                    algoritmo: jw-ponderado-1
+        '400':
+          $ref: '#/components/responses/JsonInvalido'
+        '413':
+          $ref: '#/components/responses/CuerpoDemasiadoGrande'
+        '415':
+          $ref: '#/components/responses/TipoNoSoportado'
+        '422':
+          description: Algún campo no cumple el contrato.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              examples:
+                fecha-inexistente:
+                  summary: La fecha tiene el formato correcto pero no existe
+                  value:
+                    type: https://github.com/ResilientOps-Team/Calidad_Software_B/blob/main/services/motor-coincidencias/api/problemas.md#validacion
+                    title: Validación fallida
+                    status: 422
+                    detail: 1 error en la petición
+                    trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+                    errors:
+                      - pointer: '#/b/fecha_nacimiento'
+                        detail: 'fecha inexistente: 1990-02-30'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '503':
+          $ref: '#/components/responses/Sobrecarga'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /api/v1/agrupar:
+    post:
+      tags: [dominio]
+      operationId: agrupar
+      summary: Agrupa los registros que probablemente son la misma persona
+      description: |
+        Compara los registros del lote y devuelve los pares con `score ≥ umbral` y los grupos
+        que forman.
+
+        **Solo se agrupa dentro de una misma llamada.** El motor no guarda estado: todo lo que
+        deba compararse entre sí tiene que viajar en el mismo lote. Partir un lote al azar en
+        varias llamadas pierde los duplicados que caen en llamadas distintas.
+
+        **Los grupos son propuestas.** Un grupo es una componente conexa de los pares: si A~B y
+        B~C superan el umbral, A, B y C forman un grupo aunque A y C no tengan un par entre sí.
+        La decisión de fusionar registros le corresponde al consumidor, usando `pares`.
+
+        **Para no comparar todos contra todos**, el motor solo compara registros con la misma
+        inicial del apellido paterno normalizado y el mismo año de nacimiento; un registro sin
+        fecha se compara con todos los de su misma inicial.
+
+        **Reintentos.** Un lote grande puede tardar cerca del timeout del cliente; reintentar tras
+        un timeout puede duplicar el trabajo del servidor. Con lotes grandes, reintentar a lo
+        sumo una vez.
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgruparPeticion'
+            examples:
+              lote-con-duplicados:
+                summary: Tres registros de José Núñez y dos de Rosa Flores
+                value:
+                  umbral: 0.92
+                  registros:
+                    - { id: MINSA-000123, nombres: José, apellido_paterno: Núñez, apellido_materno: Quispe, fecha_nacimiento: '1985-03-14' }
+                    - { id: MINAGRI-004571, nombres: JOSE, apellido_paterno: NUNEZ, apellido_materno: QUISPE, fecha_nacimiento: '1985-03-14' }
+                    - { id: PRODUCE-000077, nombres: José, apellido_paterno: Nuñes, apellido_materno: Quispe, fecha_nacimiento: null }
+                    - { id: MINSA-000456, nombres: Rosa, apellido_paterno: Flores, apellido_materno: Ccahuana, fecha_nacimiento: '1990-07-02' }
+                    - { id: MINAGRI-009901, nombres: ROSA, apellido_paterno: FLOREZ, apellido_materno: CCAHUANA, fecha_nacimiento: '1990-07-02' }
+              sin-duplicados:
+                summary: Ningún par llega al umbral
+                value:
+                  umbral: 0.92
+                  registros:
+                    - { id: MINSA-000789, nombres: Ana, apellido_paterno: Torres, apellido_materno: Vega, fecha_nacimiento: '1975-01-30' }
+                    - { id: MINAGRI-001122, nombres: Luis, apellido_paterno: Mendoza, apellido_materno: Rojas, fecha_nacimiento: '1982-09-09' }
+      responses:
+        '200':
+          description: Pares sobre el umbral y grupos que forman.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgruparRespuesta'
+              examples:
+                lote-con-duplicados:
+                  summary: Scores ilustrativos (pesos provisionales iguales); orden por id
+                  value:
+                    grupos:
+                      - [MINAGRI-004571, MINSA-000123, PRODUCE-000077]
+                      - [MINAGRI-009901, MINSA-000456]
+                    pares:
+                      - { a: MINAGRI-004571, b: MINSA-000123, score: 0.9644 }
+                      - { a: MINAGRI-004571, b: PRODUCE-000077, score: 0.9289 }
+                      - { a: MINAGRI-009901, b: MINSA-000456, score: 0.9778 }
+                      - { a: MINSA-000123, b: PRODUCE-000077, score: 0.9733 }
+                    algoritmo: jw-ponderado-1
+                sin-duplicados:
+                  summary: Sin grupos ni pares
+                  value:
+                    grupos: []
+                    pares: []
+                    algoritmo: jw-ponderado-1
+        '400':
+          $ref: '#/components/responses/JsonInvalido'
+        '413':
+          $ref: '#/components/responses/CuerpoDemasiadoGrande'
+        '415':
+          $ref: '#/components/responses/TipoNoSoportado'
+        '422':
+          description: |
+            JSON válido que no cumple el contrato: tipos, campos obligatorios, límites, `umbral`
+            fuera de rango, fecha inexistente, `id` con formato inválido o repetido en el lote,
+            nombre que queda vacío al normalizarlo. Se rechaza la petición completa.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              examples:
+                umbral-e-id-repetido:
+                  summary: Umbral fuera de rango e id repetido en el lote
+                  value:
+                    type: https://github.com/ResilientOps-Team/Calidad_Software_B/blob/main/services/motor-coincidencias/api/problemas.md#validacion
+                    title: Validación fallida
+                    status: 422
+                    detail: 2 errores en la petición
+                    trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+                    errors:
+                      - pointer: '#/umbral'
+                        detail: debe estar entre 0.85 y 1
+                      - pointer: '#/registros/3/id'
+                        detail: 'id repetido en el lote: MINSA-000123'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        '503':
+          $ref: '#/components/responses/Sobrecarga'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /health:
+    get:
+      tags: [chasis]
+      operationId: salud
+      summary: Indica si el proceso está vivo
+      description: Responde en menos de 200 ms. No comprueba dependencias.
+      responses:
+        '200':
+          description: El proceso está vivo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+              examples:
+                vivo:
+                  value: { status: UP, service: motor-coincidencias, version: 0.1.0, node: centro }
+  /ready:
+    get:
+      tags: [chasis]
+      operationId: preparado
+      summary: Indica si el servicio acepta peticiones
+      description: |
+        El motor no tiene dependencias: está listo en cuanto escucha. Responde 503 mientras
+        arranca y mientras se apaga (al recibir SIGTERM termina lo que está en curso y deja de
+        aceptar peticiones nuevas).
+      responses:
+        '200':
+          description: Listo para recibir peticiones.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+              examples:
+                listo:
+                  value: { status: UP, service: motor-coincidencias, version: 0.1.0, node: centro }
+        '503':
+          description: Arrancando o apagándose.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+              examples:
+                apagandose:
+                  value: { status: DOWN, service: motor-coincidencias, version: 0.1.0, node: centro }
+  /metrics:
+    get:
+      tags: [chasis]
+      operationId: metricas
+      summary: Métricas en formato de texto de Prometheus
+      description: |
+        Formato de exposición de texto de Prometheus, con el `Content-Type` exacto: desde
+        Prometheus 3.0 la recolección falla si falta o no es válido
+        ([exposition formats](https://prometheus.io/docs/instrumenting/exposition_formats/)).
+
+        Métricas mínimas, con etiquetas `service`, `route` (plantilla de la ruta; las rutas
+        desconocidas se agrupan en un solo valor) y `status`:
+        - `http_requests_total` (contador).
+        - `http_request_duration_seconds` (histograma, con límites en 0.3 y 2 segundos para medir
+          el SLO de 300 ms y el timeout de 2 s del cliente).
+
+        El motor añade un histograma del tamaño de lote de `/api/v1/agrupar` (SLI de MOT-19).
+      responses:
+        '200':
+          description: Métricas actuales.
+          content:
+            text/plain; version=0.0.4:
+              schema:
+                type: string
+              examples:
+                fragmento:
+                  value: |
+                    # HELP http_requests_total Peticiones HTTP atendidas.
+                    # TYPE http_requests_total counter
+                    http_requests_total{service="motor-coincidencias",route="/api/v1/agrupar",status="200"} 42
+                    # HELP http_request_duration_seconds Duración de las peticiones HTTP.
+                    # TYPE http_request_duration_seconds histogram
+                    http_request_duration_seconds_bucket{service="motor-coincidencias",route="/api/v1/agrupar",status="200",le="0.3"} 30
+                    http_request_duration_seconds_bucket{service="motor-coincidencias",route="/api/v1/agrupar",status="200",le="2"} 42
+                    http_request_duration_seconds_bucket{service="motor-coincidencias",route="/api/v1/agrupar",status="200",le="+Inf"} 42
+                    http_request_duration_seconds_sum{service="motor-coincidencias",route="/api/v1/agrupar",status="200"} 21.7
+                    http_request_duration_seconds_count{service="motor-coincidencias",route="/api/v1/agrupar",status="200"} 42
+components:
+  parameters:
+    Traceparent:
+      name: traceparent
+      in: header
+      required: false
+      description: |
+        Cabecera [W3C Trace Context](https://www.w3.org/TR/trace-context/), p. ej.
+        `00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`. Si es válida, su trace-id es el
+        `trace_id` de los logs y de los errores. Si falta o es inválida, el motor genera un
+        trace-id nuevo; nunca responde 400 ni 422 por esta cabecera.
+      schema:
+        type: string
+  schemas:
+    EstadoServicio:
+      type: object
+      required: [status, service, version, node]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        service:
+          type: string
+          description: Nombre del servicio (`ATED_SERVICE_NAME`).
+        version:
+          type: string
+          description: Versión del servicio.
+        node:
+          type: string
+          description: Nodo o réplica que responde (`ATED_NODO`).
+    Nombre:
+      type: string
+      description: Nombre o apellido tal como viene de la fuente. No puede quedar vacío al normalizarlo.
+      minLength: 1
+      maxLength: 100
+      pattern: '\S'
+    IdRegistro:
+      type: string
+      description: |
+        Identificador del registro, asignado por el consumidor. Único dentro de un lote. ASCII
+        para que el orden sea el mismo en cualquier lenguaje (orden por bytes).
+      pattern: '^[A-Za-z0-9._-]{1,64}$'
+    Score:
+      type: number
+      description: Similitud en [0, 1], redondeada a 4 decimales.
+      minimum: 0
+      maximum: 1
+    Algoritmo:
+      type: string
+      description: Identificador de la fórmula del score. Cambia solo si cambia la fórmula.
+    Registro:
+      type: object
+      additionalProperties: false
+      required: [id, nombres, apellido_paterno]
+      properties:
+        id:
+          $ref: '#/components/schemas/IdRegistro'
+        nombres:
+          $ref: '#/components/schemas/Nombre'
+        apellido_paterno:
+          $ref: '#/components/schemas/Nombre'
+        apellido_materno:
+          type: [string, 'null']
+          description: Opcional. Ausente y `null` significan lo mismo; el campo no entra en el score.
+          minLength: 1
+          maxLength: 100
+          pattern: '\S'
+        fecha_nacimiento:
+          type: [string, 'null']
+          format: date
+          description: |
+            Fecha completa `AAAA-MM-DD` (RFC 3339 `full-date`); el motor comprueba que exista en el
+            calendario. Ausente y `null` significan "sin fecha". Una cadena vacía es inválida.
+    NormalizarPeticion:
+      type: object
+      additionalProperties: false
+      required: [valores]
+      properties:
+        valores:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items:
+            $ref: '#/components/schemas/Nombre'
+    NormalizarRespuesta:
+      type: object
+      required: [normalizados]
+      properties:
+        normalizados:
+          type: array
+          description: Un valor por cada valor de entrada, en el mismo orden.
+          items:
+            type: string
+    CompararPeticion:
+      type: object
+      additionalProperties: false
+      required: [a, b]
+      properties:
+        a:
+          $ref: '#/components/schemas/Registro'
+        b:
+          $ref: '#/components/schemas/Registro'
+    CompararRespuesta:
+      type: object
+      required: [total, campos, algoritmo]
+      properties:
+        total:
+          allOf:
+            - $ref: '#/components/schemas/Score'
+          description: Media ponderada de los campos comparables. Los pesos están en el README del servicio.
+        campos:
+          type: object
+          required: [nombres, apellido_paterno, apellido_materno]
+          properties:
+            nombres:
+              $ref: '#/components/schemas/Score'
+            apellido_paterno:
+              $ref: '#/components/schemas/Score'
+            apellido_materno:
+              type: [number, 'null']
+              description: '`null` si a alguno de los dos registros le falta el apellido materno.'
+              minimum: 0
+              maximum: 1
+        algoritmo:
+          $ref: '#/components/schemas/Algoritmo'
+    AgruparPeticion:
+      type: object
+      additionalProperties: false
+      required: [registros, umbral]
+      properties:
+        registros:
+          type: array
+          description: Lote de registros. Los `id` deben ser únicos dentro del lote.
+          maxItems: 10000
+          items:
+            $ref: '#/components/schemas/Registro'
+        umbral:
+          type: number
+          minimum: 0.85
+          maximum: 1
+          description: |
+            Score mínimo (inclusivo) para que un par se incluya en `pares` y una a sus registros
+            en `grupos`. Obligatorio: la política de fusión es del consumidor. Depende de la
+            fórmula de `comparar`; un cambio de esa fórmula se anuncia con un nuevo `algoritmo`.
+    Par:
+      type: object
+      required: [a, b, score]
+      properties:
+        a:
+          $ref: '#/components/schemas/IdRegistro'
+        b:
+          $ref: '#/components/schemas/IdRegistro'
+        score:
+          allOf:
+            - $ref: '#/components/schemas/Score'
+          description: Igual al `total` de `comparar` para el mismo par de registros.
+    AgruparRespuesta:
+      type: object
+      required: [grupos, pares, algoritmo]
+      properties:
+        grupos:
+          type: array
+          description: |
+            Grupos de 2 o más registros; un `id` que no aparece no tiene candidatos a duplicado.
+            Ningún `id` aparece en dos grupos. Orden: `id` ascendentes dentro de cada grupo y
+            grupos ordenados por su primer `id`.
+          items:
+            type: array
+            minItems: 2
+            items:
+              $ref: '#/components/schemas/IdRegistro'
+        pares:
+          type: array
+          description: Pares con `score ≥ umbral`, con `a < b`, ordenados por (`a`, `b`).
+          items:
+            $ref: '#/components/schemas/Par'
+        algoritmo:
+          $ref: '#/components/schemas/Algoritmo'
+    Problema:
+      type: object
+      description: |
+        Problem Details (RFC 9457). Con `type: about:blank`, `title` es la frase estándar del
+        código HTTP. El cliente debe ignorar los miembros que no conozca.
+      required: [type, title, status, trace_id]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        trace_id:
+          type: string
+          description: trace-id W3C de la petición (32 caracteres hexadecimales en minúscula).
+          pattern: '^[0-9a-f]{32}$'
+        errors:
+          type: array
+          description: Solo en el 422. Como máximo 100 errores.
+          maxItems: 100
+          items:
+            type: object
+            required: [pointer, detail]
+            properties:
+              pointer:
+                type: string
+                description: JSON Pointer (en forma de fragmento URI) a la parte de la petición que falla.
+              detail:
+                type: string
+  responses:
+    JsonInvalido:
+      description: El cuerpo no es JSON válido (sintaxis rota o UTF-8 inválido).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            utf8-invalido:
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: 'El cuerpo no es JSON válido: UTF-8 mal formado.'
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    CuerpoDemasiadoGrande:
+      description: |
+        El cuerpo supera 16 MiB. Cualquier petición válida serializada sin espacios sobrantes y
+        sin escapes `\uXXXX` cabe en ese límite.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            demasiado-grande:
+              value:
+                type: about:blank
+                title: Content Too Large
+                status: 413
+                detail: El cuerpo supera el límite de 16 MiB.
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    TipoNoSoportado:
+      description: El `Content-Type` no es `application/json`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            texto-plano:
+              value:
+                type: about:blank
+                title: Unsupported Media Type
+                status: 415
+                detail: El Content-Type debe ser application/json.
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    ErrorInterno:
+      description: Error interno. No incluye detalles de la implementación; informar el `trace_id`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            interno:
+              value:
+                type: about:blank
+                title: Internal Server Error
+                status: 500
+                detail: Error interno. Informe el trace_id.
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    Sobrecarga:
+      description: El motor está sobrecargado; reintentar después del tiempo indicado.
+      headers:
+        Retry-After:
+          description: Segundos que conviene esperar antes de reintentar.
+          schema:
+            type: integer
+            minimum: 0
+          example: 2
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            sobrecarga:
+              value:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                detail: El motor está sobrecargado. Reintente después de Retry-After.
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    OtroError:
+      description: Cualquier otro error HTTP (404, 405…), también como Problem Details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            ruta-inexistente:
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: La ruta no existe.
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736

@@ -1,0 +1,11 @@
+# Fuente de datos de logs (PLT-27). El uid fijo lo usa el tablero ATED · Logs y trazas.
+apiVersion: 1
+datasources:
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      maxLines: 1000

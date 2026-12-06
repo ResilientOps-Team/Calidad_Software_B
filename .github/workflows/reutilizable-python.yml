@@ -1,0 +1,81 @@
+name: Reutilizable · Python
+
+# Lint (ruff), pruebas (pytest) y umbral de cobertura (pytest-cov) para un servicio
+# Python. Uso y parámetros: chassis/build-logic/ci/README.md
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Carpeta del servicio (la que contiene pyproject.toml)
+        required: true
+        type: string
+      python-version:
+        description: Versión de Python
+        type: string
+        default: "3.12"
+      coverage-min:
+        description: Cobertura mínima de líneas en % (0 desactiva el umbral)
+        type: number
+        default: 70
+      source-dir:
+        description: Paquete o carpeta cuya cobertura se mide
+        type: string
+        default: "src"
+      install-command:
+        description: Comando que instala el servicio y sus dependencias de desarrollo
+        type: string
+        default: pip install -e ".[dev]"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Lint, pruebas y cobertura
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+          cache-dependency-path: ${{ inputs.working-directory }}/pyproject.toml
+
+      - name: Instalar dependencias
+        env:
+          INSTALL_COMMAND: ${{ inputs.install-command }}
+        run: |
+          python -m pip install --upgrade pip
+          bash -c "$INSTALL_COMMAND"
+          python -m pip install ruff pytest pytest-cov
+
+      - name: Lint (ruff)
+        run: python -m ruff check .
+
+      - name: Pruebas y umbral de cobertura
+        env:
+          COVERAGE_MIN: ${{ inputs.coverage-min }}
+          SOURCE_DIR: ${{ inputs.source-dir }}
+        run: |
+          python -m pytest --cov="$SOURCE_DIR" --cov-report=term-missing \
+            --cov-report=xml:coverage.xml --cov-fail-under="$COVERAGE_MIN" \
+            --junitxml=pytest-report.xml
+          {
+            echo "### Cobertura Python (mínimo ${COVERAGE_MIN} %)"
+            python -m coverage report --format=markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar reportes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: reportes-python
+          path: |
+            ${{ inputs.working-directory }}/coverage.xml
+            ${{ inputs.working-directory }}/pytest-report.xml
+          if-no-files-found: ignore

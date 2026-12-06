@@ -1,0 +1,201 @@
+persona_id,dni,nombres,apellido_paterno,apellido_materno,fecha_nacimiento,sexo,ubigeo,celular,correo,cultivo,hectareas,actividad
+P-0000001,16988000,Alberto,Saavedra,Medina,1988-07-29,M,100101,953183930,alberto.saavedra.1@ated.test,Uva,1.82,ARTESANÍA
+P-0000002,43880483,Ruth,Chávez,Ruiz,1991-07-01,F,230101,915264275,ruth.chavez.2@ated.test,Fresa,2.57,PESCA ARTESANAL
+P-0000003,68446522,Silvia,Cusi,Castillo,1999-10-13,F,200101,981575918,silvia.cusi.3@ated.test,Maíz,1.69,ACUICULTURA
+P-0000004,69695681,Beatriz Lucía,Llanos,Chávez,1980-08-22,F,220101,982154552,beatriz.llanos.4@ated.test,Fresa,0.72,MYPE ALIMENTOS
+P-0000005,87865468,Yesenia Lourdes,De la Cruz,Córdova,1952-05-14,F,010101,931555175,yesenia.delacruz.5@ated.test,Café,1.16,MYPE METALMECÁNICA
+P-0000006,14775684,Jesús Carlos,Vásquez,Yupanqui,1945-07-06,M,200101,903861350,jesus.vasquez.6@ated.test,Mango,1.08,PESCA ARTESANAL
+P-0000007,30968745,Noemí,Valverde,Llanos,1973-03-10,F,010101,902305983,noemi.valverde.7@ated.test,Maíz,3.68,PESCA ARTESANAL
+P-0000008,81668968,Sofía Dina,Chávez,Vásquez,1996-08-21,F,040101,968693937,sofia.chavez.8@ated.test,Maíz,3.22,CARPINTERÍA
+P-0000009,84414184,María,López,Flores,1953-09-17,F,160101,909110559,maria.lopez.9@ated.test,Papa,1.79,CARPINTERÍA
+P-0000010,75700087,Ángela Gladys,Córdova,Ayala,2005-07-09,F,050101,910755872,angela.cordova.10@ated.test,Fresa,2.22,MYPE ALIMENTOS
+P-0000011,57453983,Rubén,Ticona,Güere,1952-02-01,M,160101,908883570,ruben.ticona.11@ated.test,Uva,2.54,PESCA ARTESANAL
+P-0000012,77848884,Wilber,Ñahui,Cárdenas,2002-11-08,M,250101,939928323,wilber.nahui.12@ated.test,Cacao,2.29,MYPE METALMECÁNICA
+P-0000013,74526008,Óscar Jorge,Mendoza,Soto,1936-06-23,M,120101,988776037,oscar.mendoza.13@ated.test,Fresa,6.33,PESCA ARTESANAL
+P-0000014,99051283,Flor Marleni,Ortiz,Córdova,1950-03-06,F,150131,911353761,flor.ortiz.14@ated.test,Espárrago,1.36,PROCESAMIENTO PESQUERO
+P-0000015,66888073,Isabel Silvia,Quispe,De la Cruz,1990-05-12,F,190101,944899915,isabel.quispe.15@ated.test,Fresa,2.15,ACUICULTURA
+P-0000016,79721495,Luis,Rojas,García,1955-05-25,M,160101,916194873,luis.rojas.16@ated.test,Café,2.75,ARTESANÍA
+P-0000017,60202768,Ángel,Güere,Sánchez,1997-04-28,M,240101,945070437,angel.guere.17@ated.test,Papa,1.24,MYPE ALIMENTOS
+P-0000018,33203407,Isabel,Córdova,De la Cruz,1980-03-30,F,130101,931489738,isabel.cordova.18@ated.test,Café,0.99,PROCESAMIENTO PESQUERO
+P-0000019,01340220,Yesenia Ana,Rodríguez,Vilca,1975-11-15,F,090101,916295124,yesenia.rodriguez.19@ated.test,Maíz,2.89,ARTESANÍA
+P-0000020,83437103,Pedro Raúl,Condori,Cárdenas,1971-11-12,M,211101,912715688,pedro.condori.20@ated.test,Uva,1.97,MYPE TEXTIL
+P-0000021,11834547,Jesús,Rodríguez,Mamani,2005-12-15,M,070101,975635179,jesus.rodriguez.21@ated.test,Fresa,0.59,MYPE METALMECÁNICA
+P-0000022,15862807,Manuel,Pérez,Salazar,1988-11-05,M,160101,910905529,manuel.perez.22@ated.test,Arroz,2.83,MYPE ALIMENTOS
+P-0000023,39552728,Noemí Raquel,Güere,Llanos,1939-04-18,F,190101,940827128,noemi.guere.23@ated.test,Maíz,1.77,MYPE METALMECÁNICA
+P-0000024,14160265,Lourdes,Núñez,Pérez,1989-06-15,F,110101,946305779,lourdes.nunez.24@ated.test,Arándano,2.70,ACUICULTURA
+P-0000025,61351650,Ángel Víctor,Vásquez,Núñez,1983-03-29,M,050101,957284583,angel.vasquez.25@ated.test,Arándano,1.37,MYPE TEXTIL
+P-0000026,02542004,Manuel,Ñahui,Zavala,1948-11-30,M,050101,977588228,manuel.nahui.26@ated.test,Fresa,1.09,PESCA ARTESANAL
+P-0000027,92963043,Óscar,Ortiz,Cruz,1979-12-08,M,160101,993580649,oscar.ortiz.27@ated.test,Fresa,2.06,PESCA ARTESANAL
+P-0000028,66805171,Wilber Manuel,Ríos,Peña,1959-01-28,M,110101,971184481,wilber.rios.28@ated.test,Papa,1.67,MYPE ALIMENTOS
+P-0000029,92186040,Pedro,Benítez,Gómez,1986-02-24,M,180101,948217366,pedro.benitez.29@ated.test,Fresa,0.98,CARPINTERÍA
+P-0000030,43175656,Jorge Pedro,Soto,Medina,1992-11-25,M,230101,927344239,jorge.soto.30@ated.test,Fresa,1.07,MYPE ALIMENTOS
+P-0000031,29215876,Silvia Zoila,Condori,Cárdenas,1998-08-21,F,200101,957904578,silvia.condori.31@ated.test,Mango,3.71,ACUICULTURA
+P-0000032,54313617,Efraín Andrés,Ruiz,Chambi,1970-08-26,M,230101,965440811,efrain.ruiz.32@ated.test,Fresa,2.15,PESCA ARTESANAL
+P-0000033,34757517,Iván,Apaza,Zavala,1966-01-17,M,210101,919274228,ivan.apaza.33@ated.test,Papa,0.87,PROCESAMIENTO PESQUERO
+P-0000034,47661846,Ana Zoila,Castillo,Vargas,1970-03-27,F,150122,954275728,ana.castillo.34@ated.test,Papa,2.39,PROCESAMIENTO PESQUERO
+P-0000035,48866880,Alberto,Pari,Vargas,1942-10-25,M,160101,914119401,alberto.pari.35@ated.test,Papa,4.79,MYPE ALIMENTOS
+P-0000036,51512102,Efraín Juan,Pari,Espinoza,1992-08-06,M,230101,971463894,efrain.pari.36@ated.test,Mango,2.42,MYPE TEXTIL
+P-0000037,69932553,Carmen Lucía,Ortiz,Ccahuana,1961-01-15,F,070101,906090755,carmen.ortiz.37@ated.test,Arroz,2.25,PESCA ARTESANAL
+P-0000038,86592988,Patricia Yolanda,Ticona,Ccori,1938-10-27,F,010101,945461117,patricia.ticona.38@ated.test,Maíz,1.93,ACUICULTURA
+P-0000039,11243483,Rubén,Del Castillo,Pérez,2005-11-18,M,080101,984663410,ruben.delcastillo.39@ated.test,Maíz,7.20,CARPINTERÍA
+P-0000040,98054446,Beatriz Carmen,Benítez,Salazar,1989-01-16,F,010101,962323665,beatriz.benitez.40@ated.test,Papa,9.55,MYPE ALIMENTOS
+P-0000041,46686986,Rubén,Chambi,Ccori,1995-08-12,M,150122,971994005,ruben.chambi.41@ated.test,Fresa,1.30,ARTESANÍA
+P-0000042,13034628,Hugo Raúl,Gómez,Ibáñez,1942-02-14,M,250101,932778274,hugo.gomez.42@ated.test,Papa,1.48,PESCA ARTESANAL
+P-0000043,75819744,Manuel Julián,Espinoza,Villanueva,1972-03-09,M,080101,986113663,manuel.espinoza.43@ated.test,Café,1.11,CARPINTERÍA
+P-0000044,73217824,Celia Yolanda,Ccori,Huanca,1981-08-20,F,100101,906114543,celia.ccori.44@ated.test,Arroz,0.84,PESCA ARTESANAL
+P-0000045,40207934,Yesenia,Ramírez,Ayala,1998-01-03,F,190101,988958863,yesenia.ramirez.45@ated.test,Arándano,4.17,PESCA ARTESANAL
+P-0000046,39601278,Patricia Dina,Soto,Medina,1968-09-03,F,250101,992537812,patricia.soto.46@ated.test,Arroz,0.77,MYPE ALIMENTOS
+P-0000047,62397604,Carlos Víctor,Torres,Apaza,1977-01-11,M,180101,935802308,carlos.torres.47@ated.test,Palta,3.02,CARPINTERÍA
+P-0000048,19909714,Hugo,Peña,Cusi,2007-07-28,M,160101,983102499,hugo.pena.48@ated.test,Espárrago,3.01,PESCA ARTESANAL
+P-0000049,87542925,Carmen Yolanda,Mendoza,Condori,1976-04-06,F,150122,930016252,carmen.mendoza.49@ated.test,Fresa,0.58,MYPE METALMECÁNICA
+P-0000050,95485997,Gladys,Saavedra,Chambi,1998-05-04,F,080101,937465638,gladys.saavedra.50@ated.test,Uva,0.74,PROCESAMIENTO PESQUERO
+P-0000051,97155640,Nélida Dina,Llanos,Pérez,1977-04-11,F,100101,948277518,nelida.llanos.51@ated.test,Papa,1.40,MYPE TEXTIL
+P-0000052,78500451,Sebastián,Ramos,Flores,1998-07-18,M,110101,979136666,sebastian.ramos.52@ated.test,Arándano,3.82,MYPE ALIMENTOS
+P-0000053,42473104,Ángela Beatriz,Díaz,Benítez,1967-06-19,F,230101,924346829,angela.diaz.53@ated.test,Quinua,0.92,MYPE METALMECÁNICA
+P-0000054,04320452,Lourdes Julia,Llanos,Quispe,1954-07-03,F,070101,902038646,lourdes.llanos.54@ated.test,Arroz,2.44,PROCESAMIENTO PESQUERO
+P-0000055,96410327,Ángel,Apaza,Ríos,1941-12-29,M,040101,970573195,angel.apaza.55@ated.test,Fresa,3.39,MYPE ALIMENTOS
+P-0000056,50505484,Rosa Gladys,García,Ñahui,1959-12-30,F,190101,995670944,rosa.garcia.56@ated.test,Cacao,3.07,PROCESAMIENTO PESQUERO
+P-0000057,49793812,Isabel Yolanda,Pérez,Cruz,1949-07-10,F,070101,937601403,isabel.perez.57@ated.test,Fresa,5.88,ACUICULTURA
+P-0000058,62884106,Sofía,Flores,Llanos,1944-04-29,F,100101,951564371,sofia.flores.58@ated.test,Fresa,2.53,CARPINTERÍA
+P-0000059,57669073,Ruth,Rojas,Cusi,1952-11-01,F,220101,913061977,ruth.rojas.59@ated.test,Fresa,3.32,MYPE TEXTIL
+P-0000060,13171427,Celia Rosa,Medina,García,1949-08-15,F,090101,948972198,celia.medina.60@ated.test,Fresa,1.41,PESCA ARTESANAL
+P-0000061,54522449,Óscar Luis,Paz,Cusi,1994-09-08,M,070101,990926329,oscar.paz.61@ated.test,Uva,3.48,MYPE TEXTIL
+P-0000062,79613714,Pablo Rubén,Espinoza,Mendoza,1997-06-21,M,150122,960682955,pablo.espinoza.62@ated.test,Quinua,2.50,PESCA ARTESANAL
+P-0000063,75416889,Teresa Rosa,Ortiz,Ramos,1939-07-18,F,150122,916476311,teresa.ortiz.63@ated.test,Maíz,2.65,MYPE TEXTIL
+P-0000064,67901508,María,Apaza,Huamán,2002-05-22,F,150131,941991161,maria.apaza.64@ated.test,Palta,0.39,CARPINTERÍA
+P-0000065,16629378,César Wilber,Rojas,Del Castillo,1955-04-20,M,180101,955792377,cesar.rojas.65@ated.test,Quinua,4.15,ACUICULTURA
+P-0000066,58102035,Miguel,Ticona,Chávez,1951-10-09,M,080101,972348029,miguel.ticona.66@ated.test,Espárrago,1.47,PESCA ARTESANAL
+P-0000067,68962320,Ángela,Chávez,Flores,1998-05-20,F,230101,903543062,angela.chavez.67@ated.test,Palta,2.08,MYPE ALIMENTOS
+P-0000068,81552815,Mónica,Cruz,Salazar,1960-03-28,F,010101,969524457,monica.cruz.68@ated.test,Palta,3.07,MYPE METALMECÁNICA
+P-0000069,66905026,Patricia Carmen,Cruz,Rojas,1972-03-26,F,220101,950508903,patricia.cruz.69@ated.test,Fresa,1.86,PROCESAMIENTO PESQUERO
+P-0000070,54438575,Inés Rosa,Rojas,Gómez,1938-12-13,F,070101,905545789,ines.rojas.70@ated.test,Maíz,1.63,ACUICULTURA
+P-0000071,71417695,Ángel Iván,Ccori,Huamán,1940-06-19,M,250101,936001140,angel.ccori.71@ated.test,Maíz,0.68,PESCA ARTESANAL
+P-0000072,35714533,Jorge,Ramírez,Gómez,1939-10-16,M,150131,977784034,jorge.ramirez.72@ated.test,Palta,2.73,MYPE TEXTIL
+P-0000073,57366902,Edwin,Cusi,Cusi,1980-01-28,M,020101,989614381,edwin.cusi.73@ated.test,Café,7.32,MYPE METALMECÁNICA
+P-0000074,76698815,Teresa,Torres,Castillo,1966-07-29,F,110101,929039804,teresa.torres.74@ated.test,Quinua,14.70,MYPE ALIMENTOS
+P-0000075,65315788,Nélida Isabel,Ticona,Choque,1959-11-19,F,040101,949661287,nelida.ticona.75@ated.test,Maíz,4.83,PROCESAMIENTO PESQUERO
+P-0000076,69846905,Wilber,Cruz,Saavedra,1951-08-06,M,010101,958973602,wilber.cruz.76@ated.test,Maíz,3.44,PESCA ARTESANAL
+P-0000077,70523069,Rosa Noemí,Ortiz,Apaza,1984-08-30,F,150131,955011901,rosa.ortiz.77@ated.test,Papa,2.62,PROCESAMIENTO PESQUERO
+P-0000078,04405927,Noemí,Benítez,Vásquez,2001-06-09,F,070101,994989305,noemi.benitez.78@ated.test,Fresa,4.56,ACUICULTURA
+P-0000079,78244482,Iván Martín,Torres,Condori,1976-11-29,M,020101,901596392,ivan.torres.79@ated.test,Papa,1.90,MYPE ALIMENTOS
+P-0000080,31135217,Sofía Lourdes,Benítez,Rojas,1946-09-10,F,020101,979018407,sofia.benitez.80@ated.test,Uva,0.86,ACUICULTURA
+P-0000081,18313932,Wilber,Vilca,Ayala,1957-02-14,M,190101,934508690,wilber.vilca.81@ated.test,Fresa,1.38,ACUICULTURA
+P-0000082,07561596,Pedro Efraín,Mamani,Ñahui,1951-11-16,M,120101,901809128,pedro.mamani.82@ated.test,Café,1.37,MYPE TEXTIL
+P-0000083,95578218,María Lourdes,Pérez,Choque,1955-03-19,F,150131,946831171,maria.perez.83@ated.test,Mango,8.19,CARPINTERÍA
+P-0000084,71224935,Edwin Alberto,López,Chávez,1979-07-23,M,130101,907392362,edwin.lopez.84@ated.test,Fresa,0.82,MYPE METALMECÁNICA
+P-0000085,90990712,Miguel,Cruz,Ibáñez,1992-05-06,M,150122,937442970,miguel.cruz.85@ated.test,Café,1.72,MYPE ALIMENTOS
+P-0000086,14767568,Zoila Patricia,Rojas,Chávez,1936-12-18,F,170101,943222476,zoila.rojas.86@ated.test,Fresa,2.26,ACUICULTURA
+P-0000087,97275386,Efraín,Ramos,Torres,1961-03-28,M,090101,928388404,efrain.ramos.87@ated.test,Papa,3.52,CARPINTERÍA
+P-0000088,84524993,Celia,Quispe,Castillo,1966-06-01,F,130101,959343051,celia.quispe.88@ated.test,Cacao,7.04,PROCESAMIENTO PESQUERO
+P-0000089,58634371,Pedro Joaquín,Paz,Gómez,1972-10-07,M,170101,937960075,pedro.paz.89@ated.test,Quinua,1.77,PROCESAMIENTO PESQUERO
+P-0000090,64087744,José Wilber,Mendoza,Mamani,1943-11-06,M,190101,994695395,jose.mendoza.90@ated.test,Fresa,3.39,CARPINTERÍA
+P-0000091,20114289,Silvia Sofía,Apaza,Vásquez,1998-09-15,F,150122,994126829,silvia.apaza.91@ated.test,Arándano,0.93,CARPINTERÍA
+P-0000092,65708126,Beatriz Lourdes,Huanca,Ccahuana,1983-09-16,F,170101,957207759,beatriz.huanca.92@ated.test,Fresa,5.32,ACUICULTURA
+P-0000093,31726097,Ricardo Carlos,Huanca,Paz,1986-09-21,M,090101,974309176,ricardo.huanca.93@ated.test,Fresa,0.85,PROCESAMIENTO PESQUERO
+P-0000094,17376341,Raquel Ruth,Ruiz,Núñez,1952-12-28,F,150122,906234778,raquel.ruiz.94@ated.test,Papa,0.80,MYPE METALMECÁNICA
+P-0000095,85110291,Noemí Zoila,Vásquez,Rojas,1992-11-14,F,160101,927906739,noemi.vasquez.95@ated.test,Arroz,3.96,MYPE METALMECÁNICA
+P-0000096,95047344,Hugo,Cusi,Soto,1977-08-26,M,150131,970367609,hugo.cusi.96@ated.test,Fresa,4.69,MYPE METALMECÁNICA
+P-0000097,62310167,Carmen Beatriz,Chambi,Sánchez,1979-10-14,F,120101,972610635,carmen.chambi.97@ated.test,Palta,7.00,PROCESAMIENTO PESQUERO
+P-0000098,91503438,Iván,Cruz,Peña,2002-03-06,M,020101,926202262,ivan.cruz.98@ated.test,Maíz,2.37,MYPE ALIMENTOS
+P-0000099,64002611,Raúl Edwin,Huillca,Ñahui,1960-02-06,M,150101,939532603,raul.huillca.99@ated.test,Maíz,9.12,MYPE ALIMENTOS
+P-0000100,96901695,Raúl Ricardo,Vásquez,Ccahuana,1982-09-21,M,230101,997263243,raul.vasquez.100@ated.test,Maíz,2.79,CARPINTERÍA
+P-0000101,74233523,Pablo,Pari,Ccori,1942-09-06,M,150101,969920243,pablo.pari.101@ated.test,Cacao,4.51,CARPINTERÍA
+P-0000102,34689519,Julián Fernando,Saavedra,De la Cruz,1998-06-14,M,090101,904086609,julian.saavedra.102@ated.test,Maíz,2.77,MYPE TEXTIL
+P-0000103,76134554,Víctor,Peña,Vargas,1997-07-13,M,250101,989791047,victor.pena.103@ated.test,Maíz,3.43,PROCESAMIENTO PESQUERO
+P-0000104,54966306,Patricia,Huillca,Ccahuana,1951-04-19,F,250101,919918519,patricia.huillca.104@ated.test,Quinua,1.24,ARTESANÍA
+P-0000105,90892850,César,Pérez,Núñez,1980-04-14,M,150131,925971559,cesar.perez.105@ated.test,Maíz,1.97,PESCA ARTESANAL
+P-0000106,42289034,Ángela Verónica,Ortiz,Pérez,1953-02-17,F,250101,976677405,angela.ortiz.106@ated.test,Arroz,1.59,PROCESAMIENTO PESQUERO
+P-0000107,74571250,Noemí,Pérez,Chávez,1942-01-21,F,150122,945942810,noemi.perez.107@ated.test,Fresa,1.19,PESCA ARTESANAL
+P-0000108,87820486,Andrés,Flores,Huamán,1964-01-24,M,150131,908497635,andres.flores.108@ated.test,Fresa,2.63,MYPE TEXTIL
+P-0000109,68363825,Luis Héctor,Del Castillo,Medina,1961-03-02,M,110101,979231326,luis.delcastillo.109@ated.test,Maíz,1.56,MYPE METALMECÁNICA
+P-0000110,94727401,Yolanda Sofía,Choque,Ayala,1944-03-06,F,060101,992197594,yolanda.choque.110@ated.test,Papa,3.09,PESCA ARTESANAL
+P-0000111,65275917,Rosa Zoila,Valverde,Ramírez,1961-01-03,F,060101,953988981,rosa.valverde.111@ated.test,Café,5.88,MYPE TEXTIL
+P-0000112,54948553,Manuel,Cruz,Flores,2007-07-16,M,150122,927273538,manuel.cruz.112@ated.test,Arroz,5.64,PROCESAMIENTO PESQUERO
+P-0000113,59125246,Manuel,García,Gutiérrez,1948-10-21,M,130101,930868338,manuel.garcia.113@ated.test,Arándano,1.51,PESCA ARTESANAL
+P-0000114,28183296,Luis Juan,Espinoza,Rojas,1949-02-11,M,160101,983730396,luis.espinoza.114@ated.test,Papa,3.89,MYPE ALIMENTOS
+P-0000115,40510228,Lucía Julia,Yupanqui,Pari,1959-12-28,F,150131,959071728,lucia.yupanqui.115@ated.test,Arroz,2.09,MYPE METALMECÁNICA
+P-0000116,37109392,Raúl Wilber,Ibáñez,Vargas,2000-05-25,M,230101,904918323,raul.ibanez.116@ated.test,Café,1.24,ARTESANÍA
+P-0000117,02245123,Beatriz Carmen,Ramos,Soto,1986-08-27,F,110101,998861618,beatriz.ramos.117@ated.test,Mango,6.34,ACUICULTURA
+P-0000118,05443850,Andrés,Pari,Quispe,1994-09-24,M,080101,941953543,andres.pari.118@ated.test,Palta,2.81,ARTESANÍA
+P-0000119,21111687,Raquel Inés,Vargas,Ibáñez,1986-01-06,F,230101,991332071,raquel.vargas.119@ated.test,Arroz,2.47,PROCESAMIENTO PESQUERO
+P-0000120,88998874,Elena Gladys,Vilca,Peña,1960-11-30,F,110101,912267212,elena.vilca.120@ated.test,Cacao,1.97,MYPE METALMECÁNICA
+P-0000121,81164653,Carlos Raúl,Ñahui,Soto,1942-10-19,M,130101,993373914,carlos.nahui.121@ated.test,Maíz,4.67,MYPE ALIMENTOS
+P-0000122,62502247,Hugo Miguel,Vargas,Ramos,2001-12-09,M,010101,994009449,hugo.vargas.122@ated.test,Espárrago,0.72,CARPINTERÍA
+P-0000123,71180947,Verónica,Soto,Vilca,1976-04-13,F,180101,945456944,veronica.soto.123@ated.test,Maíz,3.85,MYPE ALIMENTOS
+P-0000124,66701930,Patricia,Huamán,Huanca,1975-02-06,F,200101,959372324,patricia.huaman.124@ated.test,Papa,2.82,MYPE TEXTIL
+P-0000125,49309773,Patricia,Salazar,Peña,1952-12-18,F,010101,997209158,patricia.salazar.125@ated.test,Papa,1.94,PESCA ARTESANAL
+P-0000126,27821744,Teresa Isabel,Soto,Gutiérrez,1963-10-20,F,170101,912164472,teresa.soto.126@ated.test,Cacao,2.50,MYPE TEXTIL
+P-0000127,35911442,Beatriz,Ticona,Ibáñez,1952-10-14,F,220101,996367634,beatriz.ticona.127@ated.test,Palta,0.84,PESCA ARTESANAL
+P-0000128,93965631,Jorge,Condori,Córdova,1951-10-05,M,130101,931524496,jorge.condori.128@ated.test,Fresa,1.24,MYPE TEXTIL
+P-0000129,66171986,Joaquín Rubén,Saavedra,Chambi,1986-11-18,M,150131,969082775,joaquin.saavedra.129@ated.test,Mango,3.78,CARPINTERÍA
+P-0000130,63633522,Martín Fernando,Ortiz,Cruz,1936-12-09,M,020101,921738908,martin.ortiz.130@ated.test,Fresa,5.54,MYPE ALIMENTOS
+P-0000131,69621065,Sebastián Ricardo,Paz,Mendoza,1958-08-12,M,100101,901150429,sebastian.paz.131@ated.test,Papa,1.02,PESCA ARTESANAL
+P-0000132,67727300,Flor Marleni,Soto,Gómez,1972-09-12,F,240101,902327648,flor.soto.132@ated.test,Fresa,0.53,CARPINTERÍA
+P-0000133,59281295,Miguel Carlos,Córdova,Gómez,2006-04-01,M,190101,905543261,miguel.cordova.133@ated.test,Cacao,10.34,MYPE METALMECÁNICA
+P-0000134,75871749,Lucía Silvia,Flores,Cárdenas,1938-04-11,F,190101,922395401,lucia.flores.134@ated.test,Papa,0.73,ACUICULTURA
+P-0000135,90106819,Sofía,Ramos,Cruz,2006-07-08,F,110101,939174192,sofia.ramos.135@ated.test,Fresa,1.18,PROCESAMIENTO PESQUERO
+P-0000136,05512393,Yolanda Beatriz,Cusi,Huamán,1938-12-18,F,120101,908689793,yolanda.cusi.136@ated.test,Papa,2.22,PESCA ARTESANAL
+P-0000137,39932423,Carlos Juan,Choque,Cusi,1947-12-23,M,020101,967032984,carlos.choque.137@ated.test,Fresa,0.39,PROCESAMIENTO PESQUERO
+P-0000138,43500997,Celia,Saavedra,Huanca,1939-04-08,F,210101,928290152,celia.saavedra.138@ated.test,Palta,3.78,CARPINTERÍA
+P-0000139,62425491,Luis Edwin,Yupanqui,Ticona,1952-06-03,M,190101,903818699,luis.yupanqui.139@ated.test,Cacao,9.41,PROCESAMIENTO PESQUERO
+P-0000140,14203533,María,Mendoza,Salazar,2003-01-16,F,230101,902341831,maria.mendoza.140@ated.test,Café,0.62,ACUICULTURA
+P-0000141,59847902,Manuel César,Córdova,Soto,2004-02-12,M,060101,901979721,manuel.cordova.141@ated.test,Fresa,0.96,PESCA ARTESANAL
+P-0000142,93520726,Julián Fernando,Cruz,Huanca,1961-07-01,M,100101,911212971,julian.cruz.142@ated.test,Fresa,0.59,MYPE ALIMENTOS
+P-0000143,97169478,Zoila,Villanueva,Ruiz,1989-01-30,F,250101,939830839,zoila.villanueva.143@ated.test,Uva,0.68,PROCESAMIENTO PESQUERO
+P-0000144,70145394,Ana Julia,Rodríguez,Soto,1972-09-23,F,150101,918818697,ana.rodriguez.144@ated.test,Espárrago,6.37,MYPE METALMECÁNICA
+P-0000145,35739729,Silvia Julia,Paz,Llanos,1992-11-07,F,030101,964518629,silvia.paz.145@ated.test,Uva,6.35,ACUICULTURA
+P-0000146,61789987,Luis Hugo,Llanos,Castillo,1984-12-15,M,090101,955192097,luis.llanos.146@ated.test,Café,2.76,PESCA ARTESANAL
+P-0000147,25568398,Hugo,Vargas,Saavedra,1970-11-18,M,110101,910632020,hugo.vargas.147@ated.test,Arroz,1.27,MYPE METALMECÁNICA
+P-0000148,58146759,María,Flores,Ayala,1956-09-23,F,130101,931670908,maria.flores.148@ated.test,Papa,0.95,PESCA ARTESANAL
+P-0000149,98707066,Pedro,Apaza,Sánchez,1997-11-08,M,070101,948804814,pedro.apaza.149@ated.test,Fresa,13.24,MYPE METALMECÁNICA
+P-0000150,65309920,Jorge Rubén,Espinoza,Ccori,1994-07-29,M,030101,970506747,jorge.espinoza.150@ated.test,Fresa,2.40,MYPE ALIMENTOS
+P-0000151,09629549,Efraín César,De la Cruz,Torres,2004-12-25,M,040101,928693364,efrain.delacruz.151@ated.test,Cacao,1.93,ACUICULTURA
+P-0000152,88046671,Gladys,Huillca,Ccori,1947-06-13,F,040101,974497347,gladys.huillca.152@ated.test,Arándano,5.41,PESCA ARTESANAL
+P-0000153,36764479,Jesús Rubén,Ayala,Flores,1949-07-15,M,180101,984344927,jesus.ayala.153@ated.test,Maíz,1.41,ACUICULTURA
+P-0000154,67896901,Mónica,Ríos,Benítez,1942-09-30,F,020101,912741186,monica.rios.154@ated.test,Arroz,0.42,PESCA ARTESANAL
+P-0000155,50677843,Wilber,Ccori,Huillca,1968-12-11,M,100101,941493971,wilber.ccori.155@ated.test,Papa,1.49,ACUICULTURA
+P-0000156,13973827,Yesenia Raquel,Quispe,Flores,1999-07-04,F,050101,949702656,yesenia.quispe.156@ated.test,Maíz,1.00,PROCESAMIENTO PESQUERO
+P-0000157,27116972,Óscar Iván,Flores,Peña,1984-10-29,M,211101,982147306,oscar.flores.157@ated.test,Quinua,1.13,PESCA ARTESANAL
+P-0000158,56205206,Edwin Jorge,Zavala,Ríos,1990-07-13,M,130101,980156002,edwin.zavala.158@ated.test,Papa,0.69,ARTESANÍA
+P-0000159,20643929,Lucía Marleni,Valverde,Ibáñez,2003-03-30,F,200101,977313991,lucia.valverde.159@ated.test,Palta,0.91,MYPE TEXTIL
+P-0000160,61316750,Raúl Carlos,Córdova,Ccahuana,1975-10-23,M,170101,990143804,raul.cordova.160@ated.test,Fresa,1.31,CARPINTERÍA
+P-0000161,02883416,Hugo Edwin,Pari,Ríos,1998-09-08,M,240101,967758353,hugo.pari.161@ated.test,Papa,2.53,PESCA ARTESANAL
+P-0000162,13370664,Mónica Nélida,Vargas,Rodríguez,2003-12-02,F,150131,946165061,monica.vargas.162@ated.test,Arroz,1.54,MYPE METALMECÁNICA
+P-0000163,01028718,Celia,Chávez,Medina,2004-09-23,F,030101,922952744,celia.chavez.163@ated.test,Palta,3.76,PESCA ARTESANAL
+P-0000164,61563108,Carlos Andrés,Ccori,Ortiz,1967-07-28,M,170101,945185650,carlos.ccori.164@ated.test,Fresa,1.76,ARTESANÍA
+P-0000165,78932180,Carlos,Mamani,Quispe,1965-06-03,M,210101,918503171,carlos.mamani.165@ated.test,Papa,2.60,MYPE METALMECÁNICA
+P-0000166,74362139,José Julián,Condori,Rodríguez,1979-11-08,M,220101,922650905,jose.condori.166@ated.test,Papa,1.53,MYPE TEXTIL
+P-0000167,12148871,Jesús Martín,Ccori,Benítez,1998-01-21,M,211101,962203260,jesus.ccori.167@ated.test,Fresa,2.61,MYPE ALIMENTOS
+P-0000168,82890761,Nélida Zoila,Ñahui,Ibáñez,1936-09-29,F,100101,910445071,nelida.nahui.168@ated.test,Fresa,4.83,ARTESANÍA
+P-0000169,27681370,Ángela Mónica,Condori,Huanca,1971-11-16,F,150122,917992045,angela.condori.169@ated.test,Uva,2.86,PESCA ARTESANAL
+P-0000170,34264201,Andrés Jesús,Núñez,Cruz,1991-04-19,M,030101,965003465,andres.nunez.170@ated.test,Maíz,1.22,CARPINTERÍA
+P-0000171,17216039,Héctor,Cusi,Ibáñez,1958-06-09,M,150131,911535869,hector.cusi.171@ated.test,Papa,1.43,CARPINTERÍA
+P-0000172,84359230,Manuel Pedro,Peña,Apaza,1959-03-03,M,150131,940628074,manuel.pena.172@ated.test,Papa,3.81,PESCA ARTESANAL
+P-0000173,06994039,Edwin Héctor,Condori,Ramírez,1991-06-21,M,150131,928628195,edwin.condori.173@ated.test,Arroz,4.36,MYPE TEXTIL
+P-0000174,74343091,Sebastián,Peña,Pérez,1997-10-09,M,180101,939640631,sebastian.pena.174@ated.test,Arroz,0.56,MYPE ALIMENTOS
+P-0000175,37042350,Carmen Celia,Cruz,Ríos,1966-05-03,F,010101,946181518,carmen.cruz.175@ated.test,Arroz,1.20,ARTESANÍA
+P-0000176,90721481,Pablo,Ramírez,Gonzáles,1953-10-16,M,040101,926509268,pablo.ramirez.176@ated.test,Fresa,0.76,ACUICULTURA
+P-0000177,86283083,Inés,Sánchez,Cruz,1951-02-24,F,160101,992217475,ines.sanchez.177@ated.test,Maíz,1.96,ARTESANÍA
+P-0000178,48949368,Yesenia,Villanueva,Vilca,1958-08-30,F,140101,971763400,yesenia.villanueva.178@ated.test,Papa,1.70,MYPE METALMECÁNICA
+P-0000179,21771657,Edwin,Flores,Ibáñez,1964-12-09,M,090101,957056961,edwin.flores.179@ated.test,Fresa,1.14,MYPE METALMECÁNICA
+P-0000180,01688684,Raquel,Quispe,Rodríguez,1959-04-10,F,080101,973309097,raquel.quispe.180@ated.test,Cacao,0.55,MYPE TEXTIL
+P-0000181,43069571,Ricardo,Huillca,Vilca,1964-07-06,M,230101,931695167,ricardo.huillca.181@ated.test,Arroz,4.08,ARTESANÍA
+P-0000182,90198595,Flor,Rojas,Condori,1943-05-13,F,060101,911155072,flor.rojas.182@ated.test,Papa,1.56,PROCESAMIENTO PESQUERO
+P-0000183,79257718,Ricardo,Cusi,Flores,1987-05-09,M,010101,973640532,ricardo.cusi.183@ated.test,Arroz,0.85,PESCA ARTESANAL
+P-0000184,78079038,Gladys Verónica,Soto,Ibáñez,1963-10-28,F,030101,979046332,gladys.soto.184@ated.test,Arroz,0.42,MYPE METALMECÁNICA
+P-0000185,67033634,Julián,Díaz,Condori,1973-01-24,M,120101,924043130,julian.diaz.185@ated.test,Maíz,1.53,MYPE ALIMENTOS
+P-0000186,93577565,Óscar,Mamani,Yupanqui,1943-09-11,M,080101,920936335,oscar.mamani.186@ated.test,Café,1.92,CARPINTERÍA
+P-0000187,97700199,Sofía Inés,Quispe,Ibáñez,1985-06-08,F,130101,962172239,sofia.quispe.187@ated.test,Arroz,3.67,PESCA ARTESANAL
+P-0000188,19101218,Fernando Hugo,Chambi,García,1945-01-17,M,050101,981307845,fernando.chambi.188@ated.test,Cacao,5.03,MYPE TEXTIL
+P-0000189,74256520,Alberto,Zavala,Torres,1985-12-29,M,240101,946787843,alberto.zavala.189@ated.test,Espárrago,0.79,ARTESANÍA
+P-0000190,30920845,Patricia Beatriz,Rodríguez,Mendoza,1947-08-24,F,150131,932366472,patricia.rodriguez.190@ated.test,Espárrago,2.03,PROCESAMIENTO PESQUERO
+P-0000191,64482774,Ángel,Sánchez,Valverde,1996-03-29,M,211101,905923342,angel.sanchez.191@ated.test,Arándano,1.23,MYPE METALMECÁNICA
+P-0000192,79911235,Ángel,Condori,Llanos,1988-09-27,M,100101,988493461,angel.condori.192@ated.test,Mango,5.79,PROCESAMIENTO PESQUERO
+P-0000193,18611550,Sofía Ángela,Huamán,Ríos,1963-10-01,F,130101,977775433,sofia.huaman.193@ated.test,Quinua,9.03,CARPINTERÍA
+P-0000194,81280510,Rubén Miguel,Vásquez,García,1939-03-28,M,150131,954863397,ruben.vasquez.194@ated.test,Uva,0.75,MYPE METALMECÁNICA
+P-0000195,93952007,Elena,Ñahui,Apaza,1939-01-31,F,060101,987789795,elena.nahui.195@ated.test,Uva,0.62,PROCESAMIENTO PESQUERO
+P-0000196,68742558,Raúl Alberto,Ruiz,Llanos,1996-11-17,M,160101,966872143,raul.ruiz.196@ated.test,Papa,2.03,MYPE TEXTIL
+P-0000197,40014429,Nélida Julia,Saavedra,García,2003-06-12,F,210101,943651535,nelida.saavedra.197@ated.test,Mango,5.11,ACUICULTURA
+P-0000198,12332433,César,Ayala,Salazar,1980-01-03,M,200101,940178132,cesar.ayala.198@ated.test,Café,1.11,CARPINTERÍA
+P-0000199,57073339,Ricardo Andrés,Cárdenas,Pari,1953-07-15,M,150101,928141889,ricardo.cardenas.199@ated.test,Café,2.21,MYPE ALIMENTOS
+P-0000200,90731916,Joaquín Pedro,Choque,Núñez,1974-03-09,M,090101,963995919,joaquin.choque.200@ated.test,Arroz,1.23,MYPE TEXTIL

@@ -1,0 +1,4 @@
+build*/
+corpus-trabajo/
+crash-*
+leak-*

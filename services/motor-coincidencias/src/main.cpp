@@ -1,0 +1,71 @@
+// Servidor HTTP del motor con el chasis instalado: /health, /ready, /metrics,
+// traceparent, logs JSON y errores RFC 9457. Las rutas del contrato
+// (api/openapi.yaml) llegan en los siguientes PR de MOT-08.
+//
+//   ./build/motor > logs.jsonl     (puerto 8082; ATED_PORT lo cambia)
+
+#include <pthread.h>
+#include <signal.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <iostream>
+#include <string>
+#include <thread>
+
+#include "api/config_motor.hpp"
+#include "ated/chasis/adaptador_httplib.hpp"
+
+int main() {
+  using namespace ated::chasis;
+
+  // SIGINT y SIGTERM se bloquean antes de crear hilos y los atiende un hilo con
+  // sigwait: Server::stop() no se puede llamar desde un manejador de senales.
+  sigset_t senales;
+  sigemptyset(&senales);
+  sigaddset(&senales, SIGINT);
+  sigaddset(&senales, SIGTERM);
+  pthread_sigmask(SIG_BLOCK, &senales, nullptr);
+
+  Config config;
+  try {
+    config = motor::api::leer_config_motor();
+  } catch (const ErrorDeConfig& error) {
+    std::cerr << error.what() << '\n';  // todavia no hay identidad para el log
+    return 1;
+  }
+
+  Logger logger(config.identidad, std::cout);
+  Metricas metricas(config.identidad.servicio);
+  Disponibilidad disponibilidad;
+  httplib::Server servidor;
+  instalar(servidor, {config.identidad, logger, metricas, disponibilidad});
+
+  const auto puerto = std::to_string(config.puerto);
+  if (!servidor.bind_to_port("0.0.0.0", config.puerto)) {
+    logger.escribir(Nivel::Error, "no se pudo escuchar en el puerto " + puerto);
+    return 1;
+  }
+
+  // Al apagarse, /ready vuelve a 503 (contrato) y stop() deja terminar las
+  // peticiones en curso.
+  std::atomic<bool> senal_recibida{false};
+  std::thread apagado([&] {
+    int senal = 0;
+    sigwait(&senales, &senal);
+    senal_recibida = true;
+    disponibilidad.marcar_no_lista();
+    logger.escribir(Nivel::Info, "señal recibida: apagando");
+    servidor.stop();
+  });
+
+  disponibilidad.marcar_lista();
+  logger.escribir(Nivel::Info, "escuchando en el puerto " + puerto);
+  const bool sin_error = servidor.listen_after_bind();
+  if (!senal_recibida) {
+    kill(getpid(), SIGTERM);  // listen termino solo: despierta al hilo de apagado
+  }
+  apagado.join();
+  logger.escribir(Nivel::Info, "servidor detenido");
+  return sin_error ? 0 : 1;
+}
