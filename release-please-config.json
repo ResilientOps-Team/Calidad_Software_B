@@ -30,7 +30,8 @@
     "services/motor-coincidencias": {
       "component": "motor-coincidencias",
       "package-name": "motor-coincidencias",
-      "release-type": "simple"
+      "release-type": "simple",
+      "extra-files": ["CMakeLists.txt"]
     },
     "services/eventos-trazabilidad": {
       "component": "eventos-trazabilidad",
