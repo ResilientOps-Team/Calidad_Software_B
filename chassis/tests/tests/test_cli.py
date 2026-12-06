@@ -67,3 +67,10 @@ def test_se_ejecuta_como_modulo():
     )
     assert resultado.returncode == 0
     assert "conformidad" in resultado.stdout
+
+
+def test_no_falla_en_una_consola_que_no_es_utf8(servicio_conforme, monkeypatch):
+    # La consola de Windows usa cp1252, que no tiene "→" ni "·".
+    consola = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", consola)
+    assert main([servicio_conforme]) == 0
