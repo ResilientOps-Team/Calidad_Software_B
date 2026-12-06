@@ -14,8 +14,8 @@ from infrastructure.cola_memoria import ColaEnMemoria
 from infrastructure.config import Config
 from infrastructure.padron_memoria import PadronEnMemoria, ProductorMemoria
 from infrastructure.repositorio_memoria import RepositorioCampanasEnMemoria
-from infrastructure.smtp_memoria import SmtpEnMemoria
 from infrastructure.sli import SliEntrega
+from infrastructure.smtp_memoria import SmtpEnMemoria
 from main import crear_app
 from worker import WorkerNotificaciones
 
@@ -125,4 +125,5 @@ def test_api_y_worker_comparten_el_sli_y_metrics_lo_expone(cuerpo_fresas: dict) 
     texto = cliente.get("/metrics").text
     assert f"{NOMBRE}_count{{{ENVIADO}}} 100" in texto
     assert f'{NOMBRE}_bucket{{{ENVIADO},le="60.0"}} 100' in texto
-    assert 'notificaciones_cola_profundidad{service="notificaciones",cola="notificaciones.envio"} 0' in texto
+    cola_etiquetas = 'service="notificaciones",cola="notificaciones.envio"'
+    assert f"notificaciones_cola_profundidad{{{cola_etiquetas}}} 0" in texto

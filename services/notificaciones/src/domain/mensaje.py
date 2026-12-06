@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 from uuid import UUID
 
 
@@ -12,3 +13,6 @@ class MensajeCampana:
     cuerpo: str
     trace_id: str | None = None
     intentos: int = 0
+    # Instante (epoch, segundos) en que se encoló. Se conserva en los reintentos: el SLO de
+    # entrega cuenta desde el primer encolado hasta el resultado final.
+    encolado_en: float = field(default_factory=time.time)

@@ -20,6 +20,7 @@ def crear_app(
     padron: PadronEnMemoria | None = None,
     cola: ColaEnMemoria | None = None,
     repositorio: RepositorioCampanasEnMemoria | None = None,
+    sli: SliEntrega | None = None,
 ) -> FastAPI:
     config = config or Config.desde_entorno()
     padron = padron or PadronEnMemoria()
@@ -36,7 +37,7 @@ def crear_app(
     )
     aplicacion.state.config = config
     aplicacion.state.metricas = Metricas(config.service_name)
-    aplicacion.state.sli = SliEntrega(config.service_name)
+    aplicacion.state.sli = sli or SliEntrega(config.service_name)
     aplicacion.state.padron = padron
     aplicacion.state.cola = cola
     aplicacion.state.repositorio = repositorio

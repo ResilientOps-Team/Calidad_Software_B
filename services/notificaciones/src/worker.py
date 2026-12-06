@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import signal
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 
 from application.casos_uso import COLA_ENVIOS
@@ -14,6 +15,7 @@ from domain.puertos import ColaMensajes, EnviadorCorreo, RepositorioCampanas
 from infrastructure.cola_memoria import ColaEnMemoria
 from infrastructure.config import Config
 from infrastructure.repositorio_memoria import RepositorioCampanasEnMemoria
+from infrastructure.sli import SliEntrega
 from infrastructure.smtp_memoria import ErrorEnvio, SmtpEnMemoria
 
 logger = logging.getLogger("notificaciones.worker")
@@ -30,12 +32,16 @@ class WorkerNotificaciones:
         repositorio: RepositorioCampanas | None = None,
         correo: EnviadorCorreo | None = None,
         max_intentos: int = MAX_INTENTOS,
+        sli: SliEntrega | None = None,
+        reloj: Callable[[], float] = time.time,
     ) -> None:
         self.config = config or Config.desde_entorno()
         self.cola = cola or ColaEnMemoria()
         self.repositorio = repositorio or RepositorioCampanasEnMemoria()
         self.correo = correo or SmtpEnMemoria()
         self.max_intentos = max_intentos
+        self.sli = sli
+        self._reloj = reloj
         self._activo = False
 
     @property
@@ -86,13 +92,20 @@ class WorkerNotificaciones:
             return
 
         self.cola.ack(COLA_ENVIOS, mensaje)
+        self._registrar_entrega(mensaje, enviado=True)
         if campana.estado is EstadoCampana.ENVIANDO:
             campana.registrar_envio()
             self.repositorio.guardar(campana)
 
+    def _registrar_entrega(self, mensaje: MensajeCampana, *, enviado: bool) -> None:
+        """SLI de entrega: segundos desde el primer encolado hasta el resultado final."""
+        if self.sli is not None:
+            self.sli.registrar(self._reloj() - mensaje.encolado_en, enviado=enviado)
+
     def _reintentar_o_dlq(self, mensaje: MensajeCampana) -> None:
         if mensaje.intentos + 1 >= self.max_intentos:
             self.cola.enviar_a_dlq(COLA_ENVIOS, mensaje)
+            self._registrar_entrega(mensaje, enviado=False)
             campana = self.repositorio.obtener(mensaje.campana_id)
             if campana.estado is EstadoCampana.ENVIANDO:
                 campana.registrar_fallo()
