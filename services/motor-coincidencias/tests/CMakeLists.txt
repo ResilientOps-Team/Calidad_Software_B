@@ -49,6 +49,14 @@ if(Python3_FOUND)
     COMMAND sh ${_chasis}/libs/cpp/tests/conformidad.sh $<TARGET_FILE:motor>
             ${Python3_EXECUTABLE} ${_chasis}/tests/src ${MOTOR_PUERTO_CONFORMIDAD})
   set_tests_properties(conformidad PROPERTIES TIMEOUT 60)
+
+  # Los ejemplos de api/openapi.yaml como pruebas: validos contra su esquema y
+  # reproducidos por el motor. Sin PyYAML o jsonschema, el script sale con 77.
+  set(MOTOR_PUERTO_CONTRATO 18083 CACHE STRING "Puerto del motor en la prueba de los ejemplos del contrato")
+  add_test(NAME contrato_ejemplos
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/contrato_ejemplos.py
+            $<TARGET_FILE:motor> ${PROJECT_SOURCE_DIR}/api/openapi.yaml ${MOTOR_PUERTO_CONTRATO})
+  set_tests_properties(contrato_ejemplos PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 else()
-  message(STATUS "Prueba de conformidad omitida: hace falta Python 3.12+ (-DPython3_EXECUTABLE=...)")
+  message(STATUS "Pruebas de conformidad y del contrato omitidas: hace falta Python 3.12+ (-DPython3_EXECUTABLE=...)")
 endif()
