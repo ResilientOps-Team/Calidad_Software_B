@@ -142,6 +142,36 @@ jobs:
             --error-exitcode=99 --track-origins=yes \
             ./build/tests/motor_tests
 
+  ejemplos-contrato:
+    name: Ejemplos del contrato contra el motor
+    needs: cambios
+    if: ${{ needs.cambios.outputs.motor == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # MOT-08: cada ejemplo de api/openapi.yaml valida contra su esquema y el
+    # motor lo reproduce. En los demas jobs la prueba se omite si faltan PyYAML
+    # o jsonschema; aqui se instalan y MOTOR_CONTRATO_OBLIGATORIO=1 hace que la
+    # falta sea un error. --no-tests=error: falla si la prueba no se registro
+    # (sin Python 3.12, por ejemplo) en vez de pasar sin correr nada.
+    defaults:
+      run:
+        working-directory: services/motor-coincidencias
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar PyYAML y jsonschema
+        working-directory: /
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-yaml python3-jsonschema
+      - name: Configurar y compilar el motor
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Debug -DPython3_EXECUTABLE=/usr/bin/python3
+          cmake --build build --parallel --target motor
+      - name: Ejemplos del contrato
+        env:
+          MOTOR_CONTRATO_OBLIGATORIO: "1"
+        run: ctest --test-dir build -R '^contrato_ejemplos$' --no-tests=error --output-on-failure
+
   contrato:
     name: Lint del contrato OpenAPI (Spectral)
     needs: cambios
@@ -164,7 +194,7 @@ jobs:
 
   resultado:
     name: Motor · Resultado
-    needs: [cambios, cpp, version-minima, valgrind, contrato]
+    needs: [cambios, cpp, version-minima, valgrind, ejemplos-contrato, contrato]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
