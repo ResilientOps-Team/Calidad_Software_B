@@ -1,0 +1,11 @@
+# Carga los tableros de deploy/observability/grafana/dashboards/ (PLT-26).
+# Se editan en el repositorio, no en la interfaz: los cambios en Grafana no se guardan.
+apiVersion: 1
+providers:
+  - name: ated
+    folder: ATED-Perú
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

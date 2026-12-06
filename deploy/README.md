@@ -41,6 +41,8 @@ Para cambiar valores locales (usuario de RabbitMQ, número de workers), copia `.
 | `eventos-trazabilidad` | 8083 | G4 |
 | `notificaciones` + `notificaciones-worker` | 8084 | G4 |
 | `app-tablero` | 8090 | G5 |
+| `prometheus` | 9090 | Métricas, SLOs y alertas de burn rate |
+| `grafana` | 3000 | Tableros (sin login; admin / `ated-dev` para editar) |
 
 Los servicios se encuentran entre sí por nombre (`http://motor-coincidencias:8082`,
 `haproxy:26257`, `rabbitmq:5672`, `mailpit:1025`) y reciben su configuración solo por
@@ -160,4 +162,3 @@ CockroachDB.
 |-------|-----------------|
 | PLT-15 (#26) | Rutas `/api/v1/*` y validación de JWT en `gateway/dynamic/` |
 | PLT-16 (#27) | Arnés E2E en `../e2e/` que usa este compose |
-| PLT-26 (#37) | Prometheus y Grafana en `observability/` |
