@@ -70,7 +70,7 @@ class WorkerNotificaciones:
         self.config = config or Config.desde_entorno()
         self.cola = cola or crear_cola(self.config)
         self.repositorio = repositorio or crear_repositorio(self.config)
-        self.correo = correo or SmtpEnMemoria()
+        self.correo = correo or SmtpEnMemoria(latencia=self.config.smtp_latencia_ms / 1000)
         self.max_intentos = max_intentos
         self.sli = sli
         self._reloj = reloj
