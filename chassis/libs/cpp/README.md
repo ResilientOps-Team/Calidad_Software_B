@@ -1,8 +1,8 @@
 # Librería del chasis en C++ (`ated_chasis`)
 
 Implementa los estándares de [`chassis/cross-cutting/`](../../cross-cutting/) para los servicios
-C++ (hoy, `motor-coincidencias`). Se construye por partes en MOT-05: **traza** (hecha), errores
-RFC 9457, logs JSON, métricas Prometheus y, al final, `/health`, `/ready` y el adaptador para
+C++ (hoy, `motor-coincidencias`). Se construye por partes en MOT-05: **traza** y **errores RFC 9457**
+(hechas), logs JSON, métricas Prometheus y, al final, `/health`, `/ready` y el adaptador para
 cpp-httplib. El núcleo no depende de HTTP y se prueba sin red.
 
 ```cmake
@@ -29,6 +29,23 @@ const auto traza = ated::chasis::traza_de_peticion(cabecera, azar);
   deterministas. Si una fuente inyectada da solo ceros, tras `kIntentosTraceId` intentos se usa
   `000…01`: la función siempre termina.
 
+## Errores (Problem Details)
+
+Sigue [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457):
+
+```cpp
+ated::chasis::Problema problema{404, "La ruta no existe.", traza.trace_id};
+const auto cuerpo = ated::chasis::a_json(problema);
+// Content-Type: ated::chasis::kTipoContenidoProblema ("application/problem+json")
+```
+
+- Siempre incluye `type`, `title`, `status` (número igual al código HTTP), `detail` y `trace_id`,
+  que es lo que revisa la prueba de conformidad.
+- Con `titulo` vacío usa la frase de RFC 9110 del código (`Content Too Large`, `Unprocessable
+  Content`…), como pide la sección 4.2.1 de RFC 9457 para `about:blank`.
+- `errors` (puntero JSON y detalle) aparece solo si hay errores, con un máximo de 100.
+- Un texto con UTF-8 inválido no lanza excepción: se reemplaza por U+FFFD.
+
 ## Compilar y probar
 
 ```
@@ -37,5 +54,5 @@ CC=gcc-12 CXX=g++-12 cmake -B build && cmake --build build && ctest --test-dir b
 
 - ASan y UBSan: `-DCHASIS_SANITIZERS=ON`, en otro directorio de build.
 - Cobertura mínima: **80 %** de líneas (MOT-01). Se mide con gcovr, como en el motor.
-- Requisitos: CMake ≥ 3.22 y C++20 (GCC 12+ o Clang 15+). GoogleTest 1.14.0 se descarga en la
-  primera configuración, fijado por SHA-256.
+- Requisitos: CMake ≥ 3.22 y C++20 (GCC 12+ o Clang 15+). GoogleTest 1.14.0 y nlohmann/json
+  3.12.0 se descargan en la primera configuración, fijados por SHA-256.
