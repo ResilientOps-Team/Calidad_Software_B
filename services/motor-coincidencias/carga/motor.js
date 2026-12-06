@@ -17,7 +17,7 @@
 
 import http from "k6/http";
 import { check, sleep } from "k6";
-import { Trend } from "k6/metrics";
+import { Counter, Trend } from "k6/metrics";
 
 const MOTOR = (__ENV.ATED_MOTOR_URL || "http://localhost:8082").replace(/\/$/, "");
 const RPS = parseInt(__ENV.ATED_K6_RPS || "50", 10);
@@ -32,6 +32,9 @@ const CABECERAS = { "Content-Type": "application/json" };
 
 // Duracion de los /agrupar atendidos (sin los 503 de admision ni las esperas).
 const duracionAgrupar = new Trend("agrupar_duracion", true);
+// Lotes con 200: si queda en 0 (todo fue 503), el p95 de arriba no mide nada y
+// el reporte lo dice en vez de imprimir un 0.0 que parece que pasa.
+const lotesAtendidos = new Counter("agrupar_atendidos");
 
 export const options = {
   scenarios: {
@@ -141,6 +144,7 @@ export function agrupar() {
   });
   if (res.status === 200) {
     duracionAgrupar.add(res.timings.duration);
+    lotesAtendidos.add(1);
   }
 }
 
@@ -148,12 +152,17 @@ export function handleSummary(datos) {
   const d = datos.metrics;
   const p95 = (m) => (d[m] ? d[m].values["p(95)"].toFixed(1) : "—");
   const tasa = (m) => (d[m] ? (d[m].values.rate * 100).toFixed(2) : "—");
+  const atendidos = d.agrupar_atendidos ? d.agrupar_atendidos.values.count : 0;
+  const lineaAgrupar =
+    atendidos > 0
+      ? `agrupar   p95 ${p95("agrupar_duracion")} ms (umbral < ${P95_AGRUPAR_MS})  errores ${tasa("http_req_failed{escenario:agrupar}")} %  (${atendidos} lotes)`
+      : `agrupar   sin lotes atendidos: todo fue 503 de admision, no hay p95 que medir`;
   const lineas = [
     `Prueba de carga del motor (MOT-17) — ${new Date().toISOString()}`,
     `comparar: ${RPS} rps durante ${DURACION}; agrupar: lote de ${LOTE} en serie`,
     ``,
     `comparar  p95 ${p95("http_req_duration{escenario:comparar}")} ms (SLO <= ${P95_COMPARAR_MS})  errores ${tasa("http_req_failed{escenario:comparar}")} %`,
-    `agrupar   p95 ${p95("agrupar_duracion")} ms (umbral < ${P95_AGRUPAR_MS})  errores ${tasa("http_req_failed{escenario:agrupar}")} %`,
+    lineaAgrupar,
     ``,
   ].join("\n");
   return {

@@ -19,6 +19,8 @@ services/motor-coincidencias/carga/correr-k6.sh
 ```
 
 Usa el `k6` local si está instalado; si no, el contenedor `grafana/k6` con la red del host.
+En Docker Desktop (Windows/macOS) `--network host` no llega al `localhost` de la máquina:
+ahí conviene el `k6` local, o `ATED_MOTOR_URL=http://host.docker.internal:8082`.
 El reporte queda en `reportes/motor-k6.txt` (resumen) y `motor-k6.json` (completo), y el
 script sale con código 99 si algún umbral no se cumple.
 
