@@ -1,0 +1,77 @@
+# Rutas del gateway (PLT-15). Traefik las recarga sola al guardar este archivo.
+#
+# - Toda ruta /api/v1/* pasa por el middleware `jwt`: sin token válido responde 401.
+# - Públicas: /auth/token (emisor de desarrollo), /ping (salud del gateway) y la app web.
+# - motor-coincidencias es interno: no se publica (chassis/cross-cutting/security/ESTANDAR.md).
+# Endpoints de cada componente: sección 2.2 de docs/proyecto/02-arquitectura-y-estandares.md
+http:
+  routers:
+    padron:
+      entryPoints: [web]
+      rule: >-
+        PathPrefix(`/api/v1/importaciones`) || PathPrefix(`/api/v1/ciudadanos`)
+        || PathPrefix(`/api/v1/productores`) || PathPrefix(`/api/v1/calidad-datos`)
+      middlewares: [jwt, cabeceras-seguras]
+      service: padron-ciudadano
+
+    eventos:
+      entryPoints: [web]
+      rule: PathPrefix(`/api/v1/eventos`) || PathPrefix(`/api/v1/indicadores`)
+      middlewares: [jwt, cabeceras-seguras]
+      service: eventos-trazabilidad
+
+    notificaciones:
+      entryPoints: [web]
+      rule: PathPrefix(`/api/v1/campanas`)
+      middlewares: [jwt, cabeceras-seguras]
+      service: notificaciones
+
+    # Cualquier otra ruta de la API también exige token; con token válido responde 404.
+    api-sin-ruta:
+      entryPoints: [web]
+      rule: PathPrefix(`/api/`)
+      priority: 2
+      middlewares: [jwt, cabeceras-seguras]
+      service: emisor-tokens
+
+    tokens:
+      entryPoints: [web]
+      rule: Path(`/auth/token`)
+      middlewares: [cabeceras-seguras]
+      service: emisor-tokens
+
+    tablero:
+      entryPoints: [web]
+      rule: PathPrefix(`/`)
+      priority: 1
+      middlewares: [cabeceras-seguras]
+      service: app-tablero
+
+  middlewares:
+    # Traefik pregunta al emisor si el token es válido antes de pasar la petición.
+    # Si lo es, el servicio recibe X-Ated-Usuario y X-Ated-Rol (sobrescritos, no se pueden falsificar).
+    jwt:
+      forwardAuth:
+        address: http://emisor-tokens:8099/verificar
+        authResponseHeaders: [X-Ated-Usuario, X-Ated-Rol]
+
+  services:
+    padron-ciudadano:
+      loadBalancer:
+        servers: [{ url: http://padron-ciudadano:8081 }]
+        healthCheck: { path: /health, interval: 10s, timeout: 3s }
+    eventos-trazabilidad:
+      loadBalancer:
+        servers: [{ url: http://eventos-trazabilidad:8083 }]
+        healthCheck: { path: /health, interval: 10s, timeout: 3s }
+    notificaciones:
+      loadBalancer:
+        servers: [{ url: http://notificaciones:8084 }]
+        healthCheck: { path: /health, interval: 10s, timeout: 3s }
+    emisor-tokens:
+      loadBalancer:
+        servers: [{ url: http://emisor-tokens:8099 }]
+    app-tablero:
+      loadBalancer:
+        servers: [{ url: http://app-tablero:8090 }]
+        healthCheck: { path: /health, interval: 10s, timeout: 3s }

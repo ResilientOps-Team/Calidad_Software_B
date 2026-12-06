@@ -11,6 +11,9 @@ x-nodo-cockroach: &nodo-cockroach
   image: cockroachdb/cockroach:v24.2.5
   restart: unless-stopped
   networks: [ated]
+  # Al apagar un nodo (docker stop), CockroachDB primero cede sus leases a los otros nodos.
+  # Con los 10 s por defecto Docker lo mataría a medio camino.
+  stop_grace_period: 60s
   healthcheck:
     # La imagen no trae curl: se consulta /health?ready=1 con bash.
     test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health?ready=1 HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
@@ -70,22 +73,34 @@ services:
     volumes:
       - datos-sur:/cockroach/cockroach-data
 
-  # Inicializa el cluster una sola vez (es idempotente). Las bases lógicas, los usuarios y el
-  # factor de replicación los agrega el script de PLT-14 en deploy/database/.
+  # Inicializa el cluster y ejecuta deploy/database/init/*.sql en orden (bases lógicas,
+  # usuarios, factor de replicación 3). Todo es idempotente: corre en cada `up`.
   db-init:
     image: cockroachdb/cockroach:v24.2.5
     networks: [ated]
     restart: "no"
     depends_on: [nodo-norte, nodo-centro, nodo-sur]
+    volumes:
+      - ./database/init:/init:ro
     entrypoint: ["bash", "-c"]
     command:
       - |
+        set -e
         until cockroach init --insecure --host=nodo-norte:26257 > /tmp/init.log 2>&1 \
               || grep -q "already been initialized" /tmp/init.log; do
           echo "db-init: esperando a los nodos..."
           sleep 2
         done
         echo "db-init: cluster inicializado"
+        until cockroach sql --insecure --host=nodo-norte:26257 -e "SELECT 1" > /dev/null 2>&1; do
+          echo "db-init: esperando SQL..."
+          sleep 2
+        done
+        for script in /init/*.sql; do
+          echo "db-init: ejecutando $$(basename "$$script")"
+          cockroach sql --insecure --host=nodo-norte:26257 --file="$$script"
+        done
+        echo "db-init: bases, usuarios y replicación listos"
 
   # Punto de entrada único a la BD: los servicios usan haproxy:26257.
   haproxy:
@@ -164,6 +179,12 @@ services:
       - --log.format=json
       - --accesslog=true
       - --accesslog.format=json
+      # Métricas para Prometheus en un entrypoint interno (no se publica en el host).
+      - --entrypoints.metrics.address=:8082
+      - --metrics.prometheus=true
+      - --metrics.prometheus.entrypoint=metrics
+      - --metrics.prometheus.addServicesLabels=true
+      - --metrics.prometheus.buckets=0.05,0.1,0.3,0.5,1,2.5,5
     volumes:
       - ./gateway/dynamic:/etc/traefik/dynamic:ro
     ports:
@@ -173,6 +194,19 @@ services:
       interval: 10s
       timeout: 3s
       retries: 6
+
+  # Emisor de tokens de desarrollo y validador de JWT del gateway (PLT-15). Interno: Traefik
+  # publica solo POST /auth/token y lo consulta en /verificar antes de cada API no pública.
+  emisor-tokens:
+    <<: *componente
+    build: ./gateway/emisor-tokens
+    image: ated/emisor-tokens:dev
+    environment:
+      ATED_SERVICE_NAME: emisor-tokens
+      ATED_PORT: "8099"
+      ATED_NODO: centro
+      ATED_JWT_SECRET: ${ATED_JWT_SECRET:-solo-desarrollo-cambiar}
+      ATED_JWT_TTL: ${ATED_JWT_TTL:-3600}
 
   # ---------------------------------------------------------------------------
   # Los 5 componentes (sección 2.2). Cada uno se construye desde services/<componente>/.
@@ -195,6 +229,7 @@ services:
       ATED_DB_HOST: haproxy
       ATED_DB_PORT: "26257"
       ATED_DB_NAME: padron
+      ATED_DB_USER: padron
       ATED_MOTOR_URL: http://motor-coincidencias:8082
     ports:
       - "8081:8081"
@@ -227,6 +262,7 @@ services:
       ATED_DB_HOST: haproxy
       ATED_DB_PORT: "26257"
       ATED_DB_NAME: eventos
+      ATED_DB_USER: eventos
       ATED_RABBITMQ_URL: amqp://${ATED_RABBITMQ_USER:-ated}:${ATED_RABBITMQ_PASSWORD:-ated-dev}@rabbitmq:5672/
     ports:
       - "8083:8083"
@@ -249,6 +285,7 @@ services:
       ATED_DB_HOST: haproxy
       ATED_DB_PORT: "26257"
       ATED_DB_NAME: notificaciones
+      ATED_DB_USER: notificaciones
       ATED_RABBITMQ_URL: amqp://${ATED_RABBITMQ_USER:-ated}:${ATED_RABBITMQ_PASSWORD:-ated-dev}@rabbitmq:5672/
       ATED_SMTP_HOST: mailpit
       ATED_SMTP_PORT: "1025"
@@ -285,6 +322,55 @@ services:
     ports:
       - "8090:8090"
 
+  # ---------------------------------------------------------------------------
+  # Observabilidad (PLT-26): métricas, SLOs y tableros. Ver deploy/observability/README.md
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    restart: unless-stopped
+    networks: [ated]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - datos-prometheus:/prometheus
+    ports:
+      - "9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: grafana
+    restart: unless-stopped
+    networks: [ated]
+    depends_on: [prometheus]
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${ATED_GRAFANA_PASSWORD:-ated-dev}
+      # Cualquiera puede ver los tableros sin iniciar sesión (solo lectura).
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/slos.json
+      GF_USERS_DEFAULT_LANGUAGE: es-ES
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - datos-grafana:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
 networks:
   ated:
     name: ated
@@ -294,3 +380,5 @@ volumes:
   datos-centro:
   datos-sur:
   datos-rabbitmq:
+  datos-prometheus:
+  datos-grafana:

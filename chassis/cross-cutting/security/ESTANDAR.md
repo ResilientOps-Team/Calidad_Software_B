@@ -19,8 +19,8 @@ datos personales reales (`CONTRIBUTING.md`).
 
 ## Implementación
 
-- El gateway (Traefik) validará el JWT y tendrá un emisor de tokens de desarrollo (PLT-15,
-  pendiente).
+- El gateway (Traefik) valida el JWT con un `forwardAuth` hacia `emisor-tokens`, que también
+  emite tokens de desarrollo en `POST /auth/token` (`deploy/gateway/`, PLT-15).
 - Las librerías del chasis de Java (PAD-05) y de Python (EVT-05) incluyen la validación de JWT.
 
 ## Requisitos relacionados

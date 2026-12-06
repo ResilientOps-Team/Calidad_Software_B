@@ -11,10 +11,10 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 
 | Estado | Tareas | Issues |
 |--------|--------|--------|
-| Hecho | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-18, PLT-21 | #12 … #15, #17, #18, #29, #32 |
-| En revisión | PLT-13 (`deploy/docker-compose.yml`, rama `feat/deploy-compose-sistema`) | #24 |
-| En curso | PLT-05 (faltan integrantes en `g2-padron`), PLT-08 (`ESTANDAR.md`) | #16, #19 |
-| Listo para tomar | PLT-09, PLT-20 | #20, #31 |
+| Hecho | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-11, PLT-13, PLT-18, PLT-21 | #12 … #15, #17, #18, #19, #22, #24, #29, #32 |
+| En revisión | PLT-20 (imágenes base y publicación en GHCR, rama `ci/plataforma-imagenes-docker`) | #31 |
+| En curso | PLT-05 (faltan integrantes en `g2-padron`) | #16 |
+| Listo para tomar | PLT-09, PLT-14, PLT-15, PLT-16, PLT-25, PLT-26 | #20, #25, #26, #27, #36, #37 |
 | Backlog | PLT-10 … PLT-30 (salvo las anteriores) | #21 … #41 |
 
 ## 1. Archivos agregados al repositorio
@@ -189,7 +189,8 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 - [x] PLT-18: revisión y merge de los workflows reutilizables (#29).
 - [ ] PLT-08: terminar los `ESTANDAR.md` del chasis (#19); desbloquea PLT-11.
 - [ ] PLT-09: ADR 0001–0007 (#20).
-- [ ] PLT-13: revisión y merge de `deploy/docker-compose.yml` (#24); base del hito de la semana 6.
+- [x] PLT-13: revisión y merge de `deploy/docker-compose.yml` (#24); base del hito de la semana 6.
+- [ ] PLT-20: revisión y merge de las imágenes base y la publicación en GHCR (#31); desbloquea PLT-24.
 
 **Hito de la semana 2 cumplido:** esqueletos de los 5 componentes creados y `main` protegida.
 
@@ -207,3 +208,5 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 | 2026-12-04 | PLT-18: workflows reutilizables para Java, C++, Python y Flutter con autoprueba |
 | 2026-12-05 | PLT-11: prueba de conformidad del chasis con TDD (`python -m conformidad`) |
 | 2026-12-04 | PLT-13: `deploy/docker-compose.yml` con CockroachDB 3 nodos + HAProxy, RabbitMQ, Mailpit, Traefik y los 5 componentes por perfil, en la rama `feat/deploy-compose-sistema` |
+| 2026-12-04 | PLT-13 fusionado (PR #141) |
+| 2026-12-04 | PLT-20: plantillas Dockerfile por stack, workflow reutilizable de imágenes con publicación en GHCR y autoprueba, en la rama `ci/plataforma-imagenes-docker` |
