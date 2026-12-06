@@ -159,6 +159,22 @@ TEST(LeerCuerpo, ClavesRepetidasAnidadasEnOrdenDelDocumento) {
                              "#/registros/1/x/k/0/z", "#/a~1b"}));
 }
 
+// Cada tipo de valor hace avanzar el indice del arreglo que lo contiene.
+TEST(LeerCuerpo, ElPunteroCuentaTodosLosTiposDeValor) {
+  const auto r = rechazo(leer_cuerpo(
+      kJson, R"([null,true,false,-1,1,1.5,"s",[],{},{"a":0,"a":0}])"));
+  EXPECT_EQ(punteros(r), (std::vector<std::string>{"#/9/a"}));
+}
+
+TEST(LeerCuerpo, ElTopeDeValoresCuentaLosContenedores) {
+  // [0,...,0,[]]: el valor que sobra es el arreglo del final.
+  auto json = arreglo_de_ceros(kMaxValores - 1);
+  json.insert(json.size() - 1, ",[]");
+  const auto r = rechazo(leer_cuerpo(kJson, json));
+  ASSERT_EQ(r.errores.size(), 1u);
+  EXPECT_EQ(r.errores[0].detalle, "el JSON tiene más de 100000 valores");
+}
+
 TEST(LeerCuerpo, LaMismaClaveEnObjetosDistintosNoSeRepite) {
   EXPECT_TRUE(std::holds_alternative<nlohmann::json>(
       leer_cuerpo(kJson, R"([{"id":"a"},{"id":"b"},{"o":{"id":"c"}}])")));
