@@ -41,6 +41,11 @@ registro se procesa.
 
 Si hay más de 100 errores, se devuelven los 100 primeros; `detail` del problema indica el total.
 
+**Orden:** los elementos de un arreglo, por índice; dentro de un objeto, sus campos en el orden
+del contrato (en `/agrupar`, `umbral` antes que `registros`) y después los que sobran. Cada campo
+da como mucho un error, el primero que encuentra (p. ej. un nombre vacío no avisa además de que
+queda vacío al normalizarlo). El mismo cuerpo produce siempre la misma lista.
+
 ```json
 {
   "type": "https://github.com/ResilientOps-Team/Calidad_Software_B/blob/main/services/motor-coincidencias/api/problemas.md#validacion",
