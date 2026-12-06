@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "api/admision.hpp"
+#include "api/sli.hpp"
 #include "ated/chasis/adaptador_httplib.hpp"
 
 namespace motor::api {
@@ -21,8 +22,13 @@ inline constexpr std::string_view kTipoValidacion =
 // `agrupar` limita los /agrupar simultaneos (los unicos caros): sin turno, la
 // peticion recibe 503 con Retry-After. Las pruebas pasan la suya para ocupar
 // el cupo.
+//
+// `lote`, si no es nulo, observa el tamaño de cada lote que /agrupar responde
+// con 200 (SLI de MOT-19); el mismo objeto va en metricas_extra del chasis
+// para que /metrics lo exponga.
 void registrar_rutas(httplib::Server& servidor,
                      std::shared_ptr<Admision> agrupar =
-                         std::make_shared<Admision>(limite_agrupar_por_defecto()));
+                         std::make_shared<Admision>(limite_agrupar_por_defecto()),
+                     std::shared_ptr<HistogramaLote> lote = nullptr);
 
 }  // namespace motor::api

@@ -223,6 +223,31 @@ Umbrales comprometidos para este servicio (MOT-01):
 | Rendimiento de comparación | >= 50 000 comparaciones/s |
 | `POST /agrupar` con 10 000 registros | < 2 s |
 
+### SLIs del motor (MOT-19)
+
+`GET /metrics` expone, además de las métricas del chasis, el SLI propio del motor:
+
+- Latencia de `/agrupar`: ya la da el chasis,
+  `http_request_duration_seconds{route="/api/v1/agrupar"}`.
+- Tamaño de lote: `motor_agrupar_lote_registros` (histograma propio, buckets 1 a 10 000, el
+  límite del contrato). Solo lo alimentan los `/agrupar` con 200; la serie existe desde el
+  arranque para que Grafana la vea aunque no haya lotes.
+
+Prometheus ya recoge `motor-coincidencias:8082` (`deploy/observability/prometheus`), así que
+ambos aparecen en Grafana. Consultas de referencia:
+
+```
+# p95 de la latencia de /agrupar (SLO <= 300 ms no aplica: su presupuesto es < 2 s con 10 000)
+histogram_quantile(0.95, sum by (le)
+  (rate(http_request_duration_seconds_bucket{service="motor-coincidencias",route="/api/v1/agrupar"}[5m])))
+
+# p95 del tamaño de lote
+histogram_quantile(0.95, sum by (le) (rate(motor_agrupar_lote_registros_bucket[5m])))
+```
+
+El histograma se implementa en [`src/api/sli.hpp`](src/api/sli.hpp); el chasis lo publica por
+el campo `metricas_extra` de `PiezasChasis`.
+
 ## Contrato (API)
 
 El contrato está en [`api/openapi.yaml`](api/openapi.yaml) (OpenAPI 3.1). Se escribe **antes**

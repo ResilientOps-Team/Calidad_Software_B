@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
+#include <string>
 #include <string_view>
 
 #include <httplib.h>
@@ -27,6 +29,11 @@ struct PiezasChasis {
   Logger& logger;
   Metricas& metricas;
   const Disponibilidad& disponibilidad;
+  // SLIs propios del servicio (MOT-19): texto en formato Prometheus 0.0.4,
+  // terminado en salto de linea, que GET /metrics agrega tras las metricas
+  // del chasis. Opcional. Se llama desde los hilos del servidor: debe poder
+  // usarse en paralelo.
+  std::function<std::string()> metricas_extra;
 };
 
 struct OpcionesHttp {

@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <thread>
 
@@ -40,8 +41,13 @@ int main() {
   Metricas metricas(config.identidad.servicio);
   Disponibilidad disponibilidad;
   httplib::Server servidor;
-  instalar(servidor, {config.identidad, logger, metricas, disponibilidad});
-  motor::api::registrar_rutas(servidor);
+  // SLI de MOT-19: el mismo histograma observa en /agrupar y sale en /metrics.
+  const auto lote = std::make_shared<motor::api::HistogramaLote>(config.identidad.servicio);
+  instalar(servidor, {config.identidad, logger, metricas, disponibilidad,
+                      [lote] { return lote->exponer(); }});
+  motor::api::registrar_rutas(
+      servidor, std::make_shared<motor::api::Admision>(motor::api::limite_agrupar_por_defecto()),
+      lote);
 
   const auto puerto = std::to_string(config.puerto);
   if (!servidor.bind_to_port("0.0.0.0", config.puerto)) {
