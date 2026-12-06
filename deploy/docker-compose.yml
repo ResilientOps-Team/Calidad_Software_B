@@ -264,6 +264,7 @@ services:
       ATED_PORT: "8083"
       ATED_NODO: centro
       ATED_REPOSITORIO: cockroach  # EVT-09: migra al arrancar (python -m infrastructure.migrar)
+      ATED_PUBLICADOR: rabbitmq  # EVT-10: publica evento.registrado
       ATED_DB_HOST: haproxy
       ATED_DB_PORT: "26257"
       ATED_DB_NAME: eventos

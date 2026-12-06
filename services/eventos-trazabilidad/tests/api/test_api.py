@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
@@ -29,6 +29,29 @@ def test_ready_responde_503_si_la_base_no_esta_disponible(cliente_sin_base: Test
     assert r.status_code == 503
     assert r.headers["content-type"].startswith("application/problem+json")
     assert r.json()["trace_id"] == TRACE
+
+
+def test_ready_responde_503_si_el_broker_no_esta_disponible(
+    cliente_sin_broker: TestClient,
+) -> None:
+    r = cliente_sin_broker.get("/ready")
+
+    assert r.status_code == 503
+    assert "broker" in r.json()["detail"]
+
+
+def test_registrar_un_evento_publica_evento_registrado_con_su_trace_id(
+    cliente: TestClient, cuerpo_aspirina: dict
+) -> None:
+    traceparent = f"00-{TRACE}-00f067aa0ba902b7-01"
+
+    creado = cliente.post(
+        "/api/v1/eventos", json=cuerpo_aspirina, headers={"traceparent": traceparent}
+    )
+
+    publicados = cliente.app.state.publicador.publicados
+    assert [e.id for e in publicados] == [UUID(creado.json()["id"])]
+    assert publicados[0].trace_id == TRACE
 
 
 def test_health_sigue_en_200_aunque_la_base_no_este_disponible(

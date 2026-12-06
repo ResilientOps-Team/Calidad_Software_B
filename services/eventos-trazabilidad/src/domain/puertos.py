@@ -24,3 +24,13 @@ class RepositorioEventos(Protocol):
     def disponible(self) -> bool:
         """Si puede atender lecturas y escrituras ahora mismo (lo usa `/ready`)."""
         ...
+
+
+class PublicadorEventos(Protocol):
+    def publicar(self, evento: Evento) -> None:
+        """Publica `evento.registrado`; lanza `PublicacionFallida` si el broker no lo confirma."""
+        ...
+
+    def disponible(self) -> bool:
+        """Si el broker responde ahora mismo (lo usa `/ready`)."""
+        ...

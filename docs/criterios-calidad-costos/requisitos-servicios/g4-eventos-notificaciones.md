@@ -56,7 +56,7 @@ Umbrales clave del criterio de aceptación de EVT-01:
 | RNF-EVT-01 | Se mide | `services/eventos-trazabilidad/pyproject.toml` (`--cov-fail-under=70`) |
 | RNF-EVT-02 | Se mide en humo | `tests/calidad/test_latencia.py` (en proceso, sin red); falta Locust (EVT-17) |
 | RNF-EVT-03 | Se mide | `tests/api/test_api.py` (22 datos derivados) |
-| RNF-EVT-04 | Parcial | `traceparent` en respuestas; faltan logs JSON (EVT-05) y RabbitMQ (EVT-10) |
+| RNF-EVT-04 | Parcial | `traceparent` en respuestas y en la cabecera de `evento.registrado` (`tests/integracion/test_api_rabbitmq.py`, EVT-10); faltan logs JSON (EVT-05) |
 | RNF-EVT-05 | Se mide | `tests/api/test_api.py` + `tests/contrato/test_openapi.py` |
 | RNF-EVT-06 | Se mide | `test_health_cumple_estandar_del_chasis` + `HEALTHCHECK` |
 | RNF-EVT-07 | Parcial | `mypy --strict` configurado para `domain`; mutmut pendiente (EVT-15) |

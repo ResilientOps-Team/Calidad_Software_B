@@ -30,9 +30,10 @@ def metricas(request: Request) -> Response:
 
 @salud.get("/ready", response_model=Salud)
 def ready(request: Request) -> Salud:
-    # TODO(EVT-10): verificar también el broker.
     if not request.app.state.repositorio.disponible():
         raise NoListo("La base de datos de eventos no responde")
+    if not request.app.state.publicador.disponible():
+        raise NoListo("El broker de mensajes (RabbitMQ) no responde")
     return health(request)
 
 
