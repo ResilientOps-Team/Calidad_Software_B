@@ -6,7 +6,12 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from domain.errores import CampanaInvalida, CampanaNoEncontrada, NoImplementado
+from domain.errores import (
+    CampanaInvalida,
+    CampanaNoEncontrada,
+    NoImplementado,
+    TransicionInvalida,
+)
 
 MEDIA_TYPE = "application/problem+json"
 
@@ -36,6 +41,10 @@ def registrar_manejadores(app: FastAPI) -> None:
     @app.exception_handler(CampanaInvalida)
     async def _invalida(request: Request, exc: CampanaInvalida) -> JSONResponse:
         return problema(request, 422, "Campaña inválida", str(exc))
+
+    @app.exception_handler(TransicionInvalida)
+    async def _transicion(request: Request, exc: TransicionInvalida) -> JSONResponse:
+        return problema(request, 409, "Transición inválida", str(exc))
 
     @app.exception_handler(RequestValidationError)
     async def _validacion(request: Request, exc: RequestValidationError) -> JSONResponse:

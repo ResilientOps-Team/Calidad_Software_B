@@ -4,6 +4,8 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from application.casos_uso import COLA_ENVIOS
+
 TRACE = "4bf92f3577b34da6a3ce929d0e0e4736"
 
 
@@ -38,8 +40,8 @@ def test_genera_trace_id_si_no_llega(cliente: TestClient) -> None:
     assert len(r.headers["traceparent"].split("-")[1]) == 32
 
 
-def test_crear_campana_responde_no_implementado(
-    cliente: TestClient, cuerpo_fresas: dict
+def test_crear_campana_encola_un_mensaje_por_destinatario(
+    cliente: TestClient, cuerpo_fresas: dict, app_deps
 ) -> None:
     r = cliente.post(
         "/api/v1/campanas",
@@ -47,11 +49,13 @@ def test_crear_campana_responde_no_implementado(
         headers={"traceparent": f"00-{TRACE}-00f067aa0ba902b7-01"},
     )
 
-    assert r.status_code == 501
-    assert r.headers["content-type"].startswith("application/problem+json")
+    assert r.status_code == 201
     cuerpo = r.json()
-    assert cuerpo["status"] == 501
+    assert cuerpo["estado"] == "en_cola"
+    assert cuerpo["total"] == 100
+    assert cuerpo["enviados"] == 0
     assert cuerpo["trace_id"] == TRACE
+    assert app_deps["cola"].profundidad(COLA_ENVIOS) == 100
 
 
 def test_obtener_campana_responde_no_implementado(cliente: TestClient) -> None:
@@ -67,3 +71,17 @@ def test_cuerpo_invalido_devuelve_problem_details(cliente: TestClient) -> None:
     assert r.status_code == 422
     assert r.headers["content-type"].startswith("application/problem+json")
     assert r.json()["title"] == "Solicitud inválida"
+
+
+def test_sin_productores_devuelve_campana_invalida(cliente: TestClient) -> None:
+    r = cliente.post(
+        "/api/v1/campanas",
+        json={
+            "nombre": "Vacia",
+            "plantilla": "hola",
+            "criterios": {"cultivo": "fresa", "regiones": ["TUMBES"]},
+        },
+    )
+
+    assert r.status_code == 422
+    assert r.json()["title"] == "Campaña inválida"
