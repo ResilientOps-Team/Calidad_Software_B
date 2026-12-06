@@ -78,6 +78,13 @@ set(CHASIS_SANITIZERS ${MOTOR_SANITIZERS})
 set(CHASIS_TSAN ${MOTOR_TSAN})
 add_subdirectory(../../chassis/libs/cpp chasis EXCLUDE_FROM_ALL)
 
+# Capa HTTP (MOT-08): configuracion ATED_ y servidor con el chasis instalado.
+add_library(motor_api src/api/config_motor.cpp)
+target_link_libraries(motor_api PUBLIC motor_dominio ated::chasis_httplib PRIVATE motor_avisos)
+
+add_executable(motor src/main.cpp)
+target_link_libraries(motor PRIVATE motor_api motor_avisos)
+
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()
   add_subdirectory(tests)
