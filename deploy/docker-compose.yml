@@ -308,10 +308,11 @@ services:
     environment:
       <<: *entorno-notificaciones
       ATED_SERVICE_NAME: notificaciones-worker
+      ATED_METRICS_PORT: "9094"  # el worker expone solo /metrics
     deploy:
       replicas: ${ATED_WORKERS:-2}
     healthcheck:
-      disable: true      # el worker no expone HTTP; el HEALTHCHECK de la imagen es de la API
+      disable: true      # sin HTTP de API; solo /metrics en 9094 (HEALTHCHECK de la imagen es de la API)
 
   app-tablero:
     <<: *componente

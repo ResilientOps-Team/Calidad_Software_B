@@ -84,6 +84,8 @@ disable = ["C0114", "C0115", "C0116", "R0903", "R0801"]
 [tool.pylint.design]
 # Las entidades del dominio son dataclasses con muchos campos (el evento deriva > 20 datos).
 max-attributes = 25
+# Los constructores reciben sus dependencias por nombre (inyección), p. ej. el worker.
+max-args = 8
 
 [tool.mutmut]
 # EVT-15: mutation testing del dominio. Umbral: mutation score >= 60 % (workflow mutacion-g4.yml).
