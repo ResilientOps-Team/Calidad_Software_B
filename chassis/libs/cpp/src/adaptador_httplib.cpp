@@ -15,20 +15,29 @@ using httplib::Response;
 using Resultado = httplib::Server::HandlerResponse;
 using RelojMonotono = std::chrono::steady_clock;
 
-// Datos de cada peticion, en Response::user_data.
-const std::string kClaveTraza = "ated.chasis.traza";
-const std::string kClaveInicio = "ated.chasis.inicio";
+// Claves de los datos de cada peticion en Response::user_data, que las recibe
+// como const std::string&. Estaticas de funcion y no globales: si construirlas
+// lanza, la excepcion se puede capturar (CERT ERR58-CPP).
+const std::string& clave_traza() {
+  static const std::string clave = "ated.chasis.traza";
+  return clave;
+}
+
+const std::string& clave_inicio() {
+  static const std::string clave = "ated.chasis.inicio";
+  return clave;
+}
 
 // La traza de la peticion. Los 400 que httplib genera antes de enrutar no pasan
 // por el pre-routing: para ellos se crea aqui.
 const Traza& asegurar_traza(const Request& peticion, Response& respuesta,
                             const FuenteAleatoria& aleatoria) {
-  if (const auto* traza = respuesta.user_data.get<Traza>(kClaveTraza)) {
+  if (const auto* traza = respuesta.user_data.get<Traza>(clave_traza())) {
     return *traza;
   }
-  respuesta.user_data.set(kClaveTraza,
+  respuesta.user_data.set(clave_traza(),
                           traza_de_peticion(peticion.get_header_value("traceparent"), aleatoria));
-  return *respuesta.user_data.get<Traza>(kClaveTraza);
+  return *respuesta.user_data.get<Traza>(clave_traza());
 }
 
 std::string detalle(int estado, std::size_t limite_cuerpo) {
@@ -55,7 +64,8 @@ Nivel nivel_para(int estado) {
 std::string mensaje_acceso(const Request& peticion, std::string_view ruta, int estado,
                            double segundos) {
   char duracion[32];
-  std::snprintf(duracion, sizeof duracion, "%.1f ms", segundos * 1000);
+  // Si no cabe, snprintf trunca y termina en '\0': basta para un log.
+  static_cast<void>(std::snprintf(duracion, sizeof duracion, "%.1f ms", segundos * 1000));
   return peticion.method + " " + std::string(ruta) + " " + std::to_string(estado) + " " + duracion;
 }
 
@@ -72,7 +82,7 @@ void instalar(httplib::Server& servidor, PiezasChasis piezas, OpcionesHttp opcio
   servidor.set_payload_max_length(limite);
 
   servidor.set_pre_routing_handler([aleatoria](const Request& peticion, Response& respuesta) {
-    respuesta.user_data.set(kClaveInicio, RelojMonotono::now());
+    respuesta.user_data.set(clave_inicio(), RelojMonotono::now());
     asegurar_traza(peticion, respuesta, aleatoria);
     return Resultado::Unhandled;
   });
@@ -125,14 +135,14 @@ void instalar(httplib::Server& servidor, PiezasChasis piezas, OpcionesHttp opcio
   servidor.set_logger([&logger, &metricas](const Request& peticion, const Response& respuesta) {
     const std::string ruta =
         peticion.matched_route.empty() ? std::string(kRutaDesconocida) : peticion.matched_route;
-    const auto* inicio = respuesta.user_data.get<RelojMonotono::time_point>(kClaveInicio);
+    const auto* inicio = respuesta.user_data.get<RelojMonotono::time_point>(clave_inicio());
     const double segundos =
         inicio ? std::chrono::duration<double>(RelojMonotono::now() - *inicio).count() : 0.0;
     metricas.registrar(ruta, respuesta.status, segundos);
 
     const auto nivel = nivel_para(respuesta.status);
     const auto mensaje = mensaje_acceso(peticion, ruta, respuesta.status, segundos);
-    if (const auto* traza = respuesta.user_data.get<Traza>(kClaveTraza)) {
+    if (const auto* traza = respuesta.user_data.get<Traza>(clave_traza())) {
       logger.escribir(nivel, traza->trace_id, mensaje);
     } else {
       logger.escribir(nivel, mensaje);
@@ -141,7 +151,7 @@ void instalar(httplib::Server& servidor, PiezasChasis piezas, OpcionesHttp opcio
 }
 
 std::string_view trace_id_de(const httplib::Response& respuesta) {
-  const auto* traza = respuesta.user_data.get<Traza>(kClaveTraza);
+  const auto* traza = respuesta.user_data.get<Traza>(clave_traza());
   if (traza == nullptr) {
     throw std::logic_error("trace_id_de: el servidor no paso por ated::chasis::instalar()");
   }
