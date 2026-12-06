@@ -114,6 +114,31 @@ TEST(Agrupar, LosGruposSonTransitivosSinParDirecto) {
   EXPECT_EQ(r.grupos, esperados);
 }
 
+TEST(Agrupar, DosRegistrosSinFechaSeComparanEntreSi) {
+  // Mutante MOT-15: el arranque x + 1 del lazo de pares sin fecha.
+  const std::vector<RegistroPersona> lote{
+      {"A1", "José", "Quispe", std::nullopt, std::nullopt},
+      {"B1", "JOSE", "QUISPE", std::nullopt, std::nullopt},
+  };
+  const auto r = agrupar(lote, 0.92);
+  ASSERT_EQ(r.pares.size(), 1u);
+  EXPECT_EQ(r.pares[0].a, "A1");
+  EXPECT_EQ(r.pares[0].b, "B1");
+}
+
+TEST(Agrupar, UnPaternoDeUnaSolaEnieFormaBloquePorSuInicial) {
+  // Mutante MOT-15: el limite size() >= 2 de inicial_de. Un paterno que es
+  // solo "Ñ" (2 bytes) comparte bloque con los que empiezan con Ñ.
+  const std::vector<RegistroPersona> lote{
+      {"A1", "Rosa", "Ñ", std::nullopt, "1990-01-01"},
+      {"B1", "ROSA", "Ña", std::nullopt, "1990-01-01"},
+  };
+  // JW(Ñ, ÑA) = 0.85 -> total (1 + 0.85) / 2 = 0.925 >= 0.92.
+  const auto r = agrupar(lote, 0.92);
+  ASSERT_EQ(r.pares.size(), 1u);
+  EXPECT_NEAR(r.pares[0].score, 0.925, kTolerancia);
+}
+
 TEST(Agrupar, UmbralInclusivoSobreElScorePublicado) {
   // El contrato publica los scores con 4 decimales y el umbral es inclusivo
   // sobre ese valor. MARIA/MRIA da 47/50 y QUISPE/QAISPE 9/10: el total es

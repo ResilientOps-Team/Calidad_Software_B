@@ -1,11 +1,9 @@
 # Calidad_Software_B
 
 Estructura basada en el patrón **Microservice Chassis**
-(https://microservices.io/patterns/microservice-chassis.html).
 
-Un *chassis* es un framework base reutilizable por todos los microservicios. Contiene
-la lógica de construcción y la solución a los aspectos transversales (*cross-cutting
-concerns*), de modo que cada servicio se centra solo en su lógica de negocio.
+Un chassis es un framework base reutilizable por todos los microservicios. Contiene
+la lógica de construcción y la solución a los aspectos transversales, de modo que cada servicio se centra solo en su lógica de negocio.
 
 ```
 .
@@ -61,5 +59,3 @@ concerns*), de modo que cada servicio se centra solo en su lógica de negocio.
 
 **ATED-Perú** — Acelerador Transversal, Escalable y Distribuido para el Estado Peruano.
 Ver el plan completo en [docs/proyecto/](docs/proyecto/README.md).
-
-> Los archivos `.gitkeep` solo existen para que Git versione las carpetas vacías.

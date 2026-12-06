@@ -152,6 +152,33 @@ pesos; los de `normalizar` son la salida real del dominio.
 - Si cambia la fórmula del score, cambia `algoritmo` y se avisa al padrón, que calibra su umbral
   con ella.
 
+## Mutation testing (MOT-15)
+
+Mide si las pruebas detectan cambios en la lógica (mutantes). Requiere `clang-18` y
+`mull-18` ([repo apt de Mull](https://mull.readthedocs.io/)); la configuración está en
+[`mull.yml`](mull.yml) y solo muta `src/domain`.
+
+```
+CC=clang-18 CXX=clang++-18 cmake -B build-mull -DCMAKE_CXX_FLAGS="-fpass-plugin=/usr/lib/mull-ir-frontend-18 -g -grecord-command-line -O0"
+cmake --build build-mull
+mull-runner-18 build-mull/tests/motor_tests
+```
+
+Resultado actual: 88 % de mutation score (criterio: >= 60 %), medido con Mull 0.39.1 /
+LLVM 18.1.3. Los sobrevivientes están analizados uno por uno en el PR de MOT-15; son de
+dos familias y ninguno indica una prueba faltante:
+
+- Equivalentes estrictos: no cambian el comportamiento observable (p. ej. índices que
+  caen en el terminador nulo de `basic_string`, que es un acceso definido, o un Jaro base
+  que en `double` nunca iguala exactamente el umbral 0.7 del bono de Winkler).
+- Observables solo con UTF-8 inválido: cambian cómo se decodifica un byte líder `0xC0` o
+  una secuencia truncada. La API deberá rechazar ese cuerpo con 400 (contrato, decisión
+  D7; llega con MOT-08); mientras tanto el dominio es total y no tiene UB con esas
+  entradas (verificado con sanitizers).
+
+Si un cambio en `src/domain` baja el score o revive un mutante no documentado, falta una
+prueba.
+
 ## Algoritmo de similitud (`jw-ponderado-1`)
 
 Es el `algoritmo` que declaran las respuestas de `/comparar` y `/agrupar` (MOT-06):
