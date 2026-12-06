@@ -7,10 +7,14 @@ Se usa la cabecera `traceparent` del estándar W3C Trace Context.
 
 - Si la petición trae `traceparent`, el servicio lo respeta y lo usa.
 - Si no llega, el servicio genera uno nuevo.
+- Si el `traceparent` que llega es inválido, se ignora y se genera uno nuevo; no se responde con
+  error (W3C Trace Context).
 - Se propaga en toda llamada saliente (HTTP a otro servicio).
 - Se propaga en los mensajes que se publican al broker, para no perder la traza entre servicios
   (por ejemplo, `evento.registrado`, EVT-10).
 - El `trace_id` va en cada línea de log (ver estándar de logs) y en las respuestas de error.
+- No se exige devolver `traceparent` en las respuestas: el `trace_id` se devuelve en las
+  respuestas de error.
 
 ## Formato
 
@@ -27,7 +31,6 @@ traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
 
 ## Verificación
 
-La prueba de conformidad (`chassis/tests/`, PLT-11) comprueba que el servicio genere un
-`trace-id` (que no sea todo ceros) cuando no llega `traceparent` y que reutilice el que llega.
-Lo lee del campo `trace_id` del error o, si no está, de la cabecera `traceparent` de la
-respuesta.
+La prueba de conformidad (`chassis/tests/`, PLT-11) pide una ruta inexistente, con y sin
+`traceparent`, y comprueba en el campo `trace_id` del error que el servicio genere un `trace-id`
+(que no sea todo ceros) cuando no llega y que reutilice el que llega.
