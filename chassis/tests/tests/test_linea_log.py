@@ -28,3 +28,11 @@ def test_linea_que_no_es_json_se_rechaza():
 
 def test_json_que_no_es_un_objeto_se_rechaza():
     assert validar_linea("[1, 2, 3]") == ["no es un objeto JSON"]
+
+    
+def test_linea_sin_un_campo_obligatorio_se_rechaza():
+    assert validar_linea(linea(trace_id=None)) == ["faltan trace_id"]
+
+
+def test_linea_sin_varios_campos_los_nombra_en_orden():
+    assert validar_linea(linea(node=None, message=None)) == ["faltan node, message"]
