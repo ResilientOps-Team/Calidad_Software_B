@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import time
 from collections.abc import Callable
@@ -15,12 +16,14 @@ from domain.puertos import ColaMensajes, EnviadorCorreo, RepositorioCampanas
 from infrastructure.cola_memoria import ColaEnMemoria
 from infrastructure.config import Config
 from infrastructure.repositorio_memoria import RepositorioCampanasEnMemoria
+from infrastructure.servidor_metricas import ServidorMetricas
 from infrastructure.sli import SliEntrega
 from infrastructure.smtp_memoria import ErrorEnvio, SmtpEnMemoria
 
 logger = logging.getLogger("notificaciones.worker")
 
 MAX_INTENTOS = 3
+PUERTO_METRICAS = 9094  # el worker no tiene HTTP propio: expone solo /metrics
 
 
 class WorkerNotificaciones:
@@ -154,14 +157,22 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    worker = WorkerNotificaciones()
+    sli = SliEntrega(Config.desde_entorno().service_name)
+    servidor = ServidorMetricas(
+        sli, puerto=int(os.getenv("ATED_METRICS_PORT", str(PUERTO_METRICAS)))
+    )
+    servidor.iniciar()
+    worker = WorkerNotificaciones(sli=sli)
 
     def _senal(_signum: int, _frame: object) -> None:
         worker.detener()
 
     signal.signal(signal.SIGINT, _senal)
     signal.signal(signal.SIGTERM, _senal)
-    worker.ejecutar()
+    try:
+        worker.ejecutar()
+    finally:
+        servidor.detener()
 
 
 if __name__ == "__main__":

@@ -34,7 +34,8 @@ def test_metrics_expone_el_histograma_de_entrega(servidor) -> None:
 
     assert respuesta.status == 200
     assert respuesta.headers["Content-Type"].startswith("text/plain; version=0.0.4")
-    assert 'notificaciones_entrega_segundos_count{service="notificaciones",resultado="enviado"} 1' in texto
+    etiquetas = 'service="notificaciones",resultado="enviado"'
+    assert f"notificaciones_entrega_segundos_count{{{etiquetas}}} 1" in texto
 
 
 def test_refleja_las_entregas_registradas_despues_de_arrancar(servidor) -> None:
