@@ -64,13 +64,17 @@ option(MOTOR_FUZZING "Compila el fuzzer de normalizar (libFuzzer, requiere Clang
 add_library(motor_avisos INTERFACE)
 target_compile_options(motor_avisos INTERFACE -Wall -Wextra -Wpedantic)
 
-add_library(motor_dominio
+# Lista unica de fuentes del dominio: la usan motor_dominio y el fuzzer (que
+# las recompila instrumentadas); agregar un .cpp aqui alcanza para ambos.
+set(MOTOR_FUENTES_DOMINIO
   src/domain/servicio_info.cpp
   src/domain/normalizador.cpp
   src/domain/similitud.cpp
   src/domain/comparador.cpp
   src/domain/agrupador.cpp
 )
+
+add_library(motor_dominio ${MOTOR_FUENTES_DOMINIO})
 target_include_directories(motor_dominio PUBLIC src)
 target_compile_definitions(motor_dominio PRIVATE MOTOR_VERSION="${PROJECT_VERSION}")
 target_link_libraries(motor_dominio PRIVATE motor_avisos)

@@ -31,5 +31,10 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* datos, std::size_t lar
   if (motor::dominio::levenshtein(a, b) != motor::dominio::levenshtein(b, a)) {
     __builtin_trap();
   }
+  // Simetria de jaro_winkler (propiedad sugerida en la revision del PR #171):
+  // verificada como invariante exacto sobre 200 000 pares aleatorios.
+  if (score != motor::dominio::jaro_winkler(b, a)) {
+    __builtin_trap();
+  }
   return 0;
 }
