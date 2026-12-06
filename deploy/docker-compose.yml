@@ -189,6 +189,19 @@ services:
       timeout: 3s
       retries: 6
 
+  # Emisor de tokens de desarrollo y validador de JWT del gateway (PLT-15). Interno: Traefik
+  # publica solo POST /auth/token y lo consulta en /verificar antes de cada API no pública.
+  emisor-tokens:
+    <<: *componente
+    build: ./gateway/emisor-tokens
+    image: ated/emisor-tokens:dev
+    environment:
+      ATED_SERVICE_NAME: emisor-tokens
+      ATED_PORT: "8099"
+      ATED_NODO: centro
+      ATED_JWT_SECRET: ${ATED_JWT_SECRET:-solo-desarrollo-cambiar}
+      ATED_JWT_TTL: ${ATED_JWT_TTL:-3600}
+
   # ---------------------------------------------------------------------------
   # Los 5 componentes (sección 2.2). Cada uno se construye desde services/<componente>/.
   #
