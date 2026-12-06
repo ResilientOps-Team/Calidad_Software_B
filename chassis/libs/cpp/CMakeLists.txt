@@ -22,12 +22,28 @@ endif()
 add_library(chasis_avisos INTERFACE)
 target_compile_options(chasis_avisos INTERFACE -Wall -Wextra -Wpedantic)
 
+include(FetchContent)
+# CMP0135 (CMake >= 3.24): fecha de extraccion en los archivos descargados.
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+
+# nlohmann/json 3.12.0: archivo de la release fijado por el SHA-256 que publican
+# sus notas de version. Se usa solo dentro de la libreria (PRIVATE).
+FetchContent_Declare(
+  nlohmann_json
+  URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+  URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+)
+FetchContent_MakeAvailable(nlohmann_json)
+
 add_library(ated_chasis
   src/traza.cpp
+  src/problema.cpp
 )
 add_library(ated::chasis ALIAS ated_chasis)
 target_include_directories(ated_chasis PUBLIC include)
-target_link_libraries(ated_chasis PRIVATE chasis_avisos)
+target_link_libraries(ated_chasis PRIVATE chasis_avisos nlohmann_json::nlohmann_json)
 
 if(PROJECT_IS_TOP_LEVEL)
   enable_testing()
