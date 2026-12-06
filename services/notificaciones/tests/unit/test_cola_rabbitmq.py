@@ -24,6 +24,10 @@ class CanalFalso:
         self.declaradas: list[str] = []
         self.publicaciones: list[dict] = []
         self._tag = 0
+        self.confirmaciones = False
+
+    def confirm_delivery(self) -> None:
+        self.confirmaciones = True
 
     def queue_declare(self, queue: str, durable: bool = False, **_: object) -> SimpleNamespace:
         assert durable, "las colas deben ser durables para sobrevivir a un reinicio del broker"
@@ -214,3 +218,12 @@ def test_si_la_reconexion_tambien_falla_propaga_el_error(canal: CanalFalso) -> N
 
     with pytest.raises(AMQPConnectionError):
         cola.publicar(COLA, _mensaje())
+
+
+def test_activa_las_confirmaciones_del_editor_para_no_perder_mensajes(
+    cola: ColaRabbitMQ, canal: CanalFalso
+) -> None:
+    cola.publicar(COLA, _mensaje())
+
+    # Sin confirmación, la API respondería "creada" aunque el broker no hubiera encolado aún.
+    assert canal.confirmaciones
