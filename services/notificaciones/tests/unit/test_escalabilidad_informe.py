@@ -5,7 +5,6 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 import pytest
-
 from carga.informe import Fila, a_csv, a_svg, resumir
 
 MEDIDAS = {1: [19.0, 20.0, 21.0], 3: [55.0, 58.0, 61.0], 5: [80.0, 90.0, 100.0]}
