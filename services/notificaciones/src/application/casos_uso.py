@@ -10,6 +10,7 @@ from domain.puertos import ClientePadron, ColaMensajes, Productor, RepositorioCa
 
 COLA_ENVIOS = "notificaciones.envio"
 TAMANO_PAGINA = 50
+TAMANO_LOTE_PUBLICACION = 100  # mensajes por transacción al encolar una campaña
 
 
 class CrearBorradorCampana:
@@ -77,17 +78,19 @@ class CrearCampana:
         # termine el bucle y necesita encontrar la campaña.
         self._repositorio.guardar(campana)
 
-        for productor in destinatarios:
-            self._cola.publicar(
-                COLA_ENVIOS,
-                MensajeCampana(
-                    campana_id=campana.id,
-                    productor_id=productor.id,
-                    correo=productor.correo,
-                    cuerpo=campana.plantilla,
-                    trace_id=trace_id,
-                ),
+        mensajes = [
+            MensajeCampana(
+                campana_id=campana.id,
+                productor_id=productor.id,
+                correo=productor.correo,
+                cuerpo=campana.plantilla,
+                trace_id=trace_id,
             )
+            for productor in destinatarios
+        ]
+        for inicio in range(0, len(mensajes), TAMANO_LOTE_PUBLICACION):
+            lote = mensajes[inicio : inicio + TAMANO_LOTE_PUBLICACION]
+            self._cola.publicar_lote(COLA_ENVIOS, lote)
 
         return campana
 

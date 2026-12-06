@@ -64,4 +64,6 @@ def test_una_campana_pequena_es_un_solo_lote() -> None:
 
 
 def test_todos_los_destinatarios_llegan_a_la_cola() -> None:
-    assert _crear(TAMANO_LOTE_PUBLICACION + 1).profundidad(COLA_ENVIOS) == TAMANO_LOTE_PUBLICACION + 1
+    esperados = TAMANO_LOTE_PUBLICACION + 1
+
+    assert _crear(esperados).profundidad(COLA_ENVIOS) == esperados
