@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response, status
 
+from api.errores import NoListo
 from api.esquemas import EventoCrear, EventoRespuesta, IndicadoresRespuesta, Salud
 from api.metricas import TIPO_CONTENIDO_METRICAS
 from application.casos_uso import ConsultarIndicadores, ObtenerEvento, RegistrarEvento
@@ -29,7 +30,9 @@ def metricas(request: Request) -> Response:
 
 @salud.get("/ready", response_model=Salud)
 def ready(request: Request) -> Salud:
-    # TODO(EVT-09/EVT-10): verificar BD y broker.
+    # TODO(EVT-10): verificar también el broker.
+    if not request.app.state.repositorio.disponible():
+        raise NoListo("La base de datos de eventos no responde")
     return health(request)
 
 

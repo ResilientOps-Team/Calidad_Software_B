@@ -11,7 +11,7 @@ from domain.enriquecimiento import EnriquecedorEvento
 from domain.puertos import Enriquecedor, RepositorioEventos
 from infrastructure.catalogo_inei import crear_catalogo, crear_geolocalizador
 from infrastructure.config import Config
-from infrastructure.repositorio_memoria import RepositorioEventosEnMemoria
+from infrastructure.fabrica_repositorio import crear_repositorio
 
 
 def crear_app(
@@ -20,7 +20,7 @@ def crear_app(
     enriquecedor: Enriquecedor | None = None,
 ) -> FastAPI:
     config = config or Config.desde_entorno()
-    repositorio = repositorio or RepositorioEventosEnMemoria()
+    repositorio = repositorio or crear_repositorio(config)
     enriquecedor = enriquecedor or EnriquecedorEvento(crear_catalogo(), crear_geolocalizador())
 
     aplicacion = FastAPI(
@@ -30,6 +30,7 @@ def crear_app(
     )
     aplicacion.state.config = config
     aplicacion.state.metricas = Metricas(config.service_name)
+    aplicacion.state.repositorio = repositorio
     aplicacion.state.registrar_evento = RegistrarEvento(repositorio, enriquecedor, nodo=config.nodo)
     aplicacion.state.obtener_evento = ObtenerEvento(repositorio)
     aplicacion.state.consultar_indicadores = ConsultarIndicadores(repositorio)

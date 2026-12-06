@@ -73,7 +73,10 @@ paths:
       tags: [salud]
       operationId: ready
       summary: El servicio y sus dependencias están listos
-      description: Con EVT-09/EVT-10 comprobará la base de datos y el broker.
+      description: |
+        Comprueba que la base de datos responde (EVT-09). Con EVT-10 comprobará también el
+        broker. A diferencia de `/health` (liveness), un 503 aquí saca la réplica del balanceo
+        sin reiniciarla.
       security: []
       parameters:
         - $ref: "#/components/parameters/Traceparent"
@@ -87,6 +90,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Salud"
+        "503":
+          description: Una dependencia (la base de datos) no responde
+          headers:
+            traceparent:
+              $ref: "#/components/headers/Traceparent"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problema"
+              example:
+                type: about:blank
+                title: Servicio no disponible
+                status: 503
+                detail: La base de datos de eventos no responde
+                instance: /ready
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
 
   /api/v1/eventos:
     post:

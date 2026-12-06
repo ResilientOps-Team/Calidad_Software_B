@@ -57,6 +57,9 @@ jobs:
             echo "servicio=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # Incluye las pruebas de integración de tests/integracion (EVT-09): Testcontainers levanta
+  # CockroachDB con el Docker del runner. Con CI=true, si no hubiera Docker fallan en vez de
+  # omitirse, así el check no queda en verde sin haberlas ejecutado.
   python:
     name: Python
     needs: cambios

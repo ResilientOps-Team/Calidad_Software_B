@@ -23,6 +23,21 @@ def test_ready_responde(cliente: TestClient) -> None:
     assert cliente.get("/ready").status_code == 200
 
 
+def test_ready_responde_503_si_la_base_no_esta_disponible(cliente_sin_base: TestClient) -> None:
+    r = cliente_sin_base.get("/ready", headers={"traceparent": f"00-{TRACE}-00f067aa0ba902b7-01"})
+
+    assert r.status_code == 503
+    assert r.headers["content-type"].startswith("application/problem+json")
+    assert r.json()["trace_id"] == TRACE
+
+
+def test_health_sigue_en_200_aunque_la_base_no_este_disponible(
+    cliente_sin_base: TestClient,
+) -> None:
+    # /health es liveness: reiniciar el proceso no arregla la base.
+    assert cliente_sin_base.get("/health").status_code == 200
+
+
 def test_registrar_y_consultar_evento(cliente: TestClient, cuerpo_aspirina: dict) -> None:
     creado = cliente.post("/api/v1/eventos", json=cuerpo_aspirina)
     assert creado.status_code == 201

@@ -1,4 +1,4 @@
-# TODO(EVT-09): reemplazar por CockroachDB.
+# Para pruebas y desarrollo; en el despliegue se usa CockroachDB (ATED_REPOSITORIO=cockroach).
 from __future__ import annotations
 
 from threading import Lock
@@ -22,3 +22,6 @@ class RepositorioEventosEnMemoria:
     def listar(self) -> list[Evento]:
         with self._lock:
             return list(self._eventos.values())
+
+    def disponible(self) -> bool:
+        return True

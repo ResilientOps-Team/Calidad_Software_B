@@ -172,6 +172,16 @@ def test_errores_cumplen_problem_details_del_contrato(
     _cumple(registro, "Problema", r.json())
 
 
+def test_ready_sin_base_cumple_el_503_del_contrato(
+    contrato: dict[str, Any], registro: Registry, cliente_sin_base: TestClient
+) -> None:
+    r = cliente_sin_base.get("/ready")
+
+    assert r.status_code == 503
+    assert "503" in contrato["paths"]["/ready"]["get"]["responses"]
+    _cumple(registro, "Problema", r.json())
+
+
 def test_respuestas_devuelven_traceparent_con_el_patron_del_contrato(
     contrato: dict[str, Any], cliente: TestClient
 ) -> None:

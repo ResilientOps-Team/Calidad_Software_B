@@ -11,6 +11,10 @@ dependencies = [
     "fastapi>=0.115,<1",
     "uvicorn[standard]>=0.30,<1",
     "pydantic>=2.7,<3",
+    "sqlalchemy>=2.0,<3",
+    "sqlalchemy-cockroachdb>=2.0,<3",
+    "psycopg[binary]>=3.2,<4",
+    "alembic>=1.13,<2",
 ]
 
 [project.optional-dependencies]
@@ -26,6 +30,7 @@ dev = [
     "pyyaml>=6",
     "openapi-spec-validator>=0.7",
     "jsonschema>=4.18",
+    "testcontainers>=4.8,<5",
 ]
 carga = ["locust>=2.29"]
 
@@ -42,6 +47,7 @@ testpaths = ["tests"]
 addopts = "-ra --cov=src --cov-report=term-missing --cov-fail-under=70"
 markers = [
     "rendimiento: humo de latencia en proceso (RNF-EVT-02); la carga real es Locust (EVT-17)",
+    "integracion: CockroachDB real con Testcontainers (EVT-09); se omiten sin Docker fuera de CI",
 ]
 
 [tool.coverage.run]
@@ -67,6 +73,11 @@ files = ["src"]
 [[tool.mypy.overrides]]
 module = "domain.*"
 strict = true
+
+[[tool.mypy.overrides]]
+# sqlalchemy-cockroachdb no publica tipos (solo se usa run_transaction).
+module = "sqlalchemy_cockroachdb"
+ignore_missing_imports = true
 
 [tool.pylint.main]
 source-roots = ["src"]

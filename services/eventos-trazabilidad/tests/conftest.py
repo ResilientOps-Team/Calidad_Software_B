@@ -7,9 +7,17 @@ from fastapi.testclient import TestClient
 
 from domain.evento import EventoEntrada, TipoEvento
 from infrastructure.config import Config
+from infrastructure.repositorio_memoria import RepositorioEventosEnMemoria
 from main import crear_app
 
 LIMA = timezone(timedelta(hours=-5))
+
+
+class RepositorioSinBase(RepositorioEventosEnMemoria):
+    """Simula que CockroachDB no responde."""
+
+    def disponible(self) -> bool:
+        return False
 
 
 @pytest.fixture
@@ -42,3 +50,9 @@ def cuerpo_aspirina() -> dict[str, object]:
 def cliente() -> TestClient:
     config = Config(service_name="eventos-trazabilidad", version="0.1.0", nodo="sur")
     return TestClient(crear_app(config=config))
+
+
+@pytest.fixture
+def cliente_sin_base() -> TestClient:
+    config = Config(service_name="eventos-trazabilidad", version="0.1.0", nodo="sur")
+    return TestClient(crear_app(config=config, repositorio=RepositorioSinBase()))
