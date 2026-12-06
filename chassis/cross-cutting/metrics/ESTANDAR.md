@@ -14,8 +14,12 @@ Ambas llevan tres etiquetas:
 
 - `service`: nombre del servicio, igual al de su carpeta en `services/`.
 - `route`: plantilla de la ruta (`/api/v1/ciudadanos/{id}`), no la URL con el id real.
-  Una serie por cada id haría crecer la cardinalidad sin control.
+  Una serie por cada id haría crecer la cardinalidad sin control. Las peticiones que no
+  coinciden con ninguna ruta (404) llevan el valor fijo `desconocida`.
 - `status`: código HTTP de la respuesta.
+
+Los límites (`le`) del histograma incluyen `0.3` y `2`: el SLO es p95 ≤ 300 ms y el timeout de
+las llamadas entre servicios es de 2 s.
 
 ## Ejemplo
 
