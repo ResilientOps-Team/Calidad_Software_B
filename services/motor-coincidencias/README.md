@@ -202,6 +202,32 @@ dos familias y ninguno indica una prueba faltante:
 Si un cambio en `src/domain` baja el score o revive un mutante no documentado, falta una
 prueba.
 
+## Benchmarks (MOT-17)
+
+Microbenchmarks del dominio con Google Benchmark (1.9.1, fijado por SHA-256). Siempre en
+Release y nunca junto con sanitizers:
+
+```
+cmake -B build-bench -DMOTOR_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build-bench
+./build-bench/bench/motor_bench
+```
+
+Referencia en un Ryzen de escritorio (los numeros absolutos varian por maquina; lo que se
+vigila es la proporcion):
+
+| Benchmark | Tiempo |
+|-----------|-------:|
+| `normalizar` | ~250 ns |
+| `jaro_winkler` / `levenshtein` | ~220-270 ns |
+| `comparar` | ~800 ns (~1.2 M comparaciones/s; umbral: >= 50 000) |
+| `agrupar` 10 000, 5 % sin fecha | ~220 ms |
+| `agrupar` 10 000, 50 % sin fecha | ~1.5 s (presupuesto: < 2 s) |
+
+El argumento de `agrupar` es el porcentaje de registros sin fecha de nacimiento: es el
+factor que mas pesa, porque un registro sin fecha se compara con todos los de su inicial.
+La prueba de carga HTTP de MOT-17 llega con los endpoints (MOT-08).
+
 ## Algoritmo de similitud (`jw-ponderado-1`)
 
 Es el `algoritmo` que declaran las respuestas de `/comparar` y `/agrupar` (MOT-06):
