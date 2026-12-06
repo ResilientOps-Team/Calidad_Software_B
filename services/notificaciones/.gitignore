@@ -9,3 +9,5 @@ build/
 coverage.xml
 htmlcov/
 .env
+
+mutants/
