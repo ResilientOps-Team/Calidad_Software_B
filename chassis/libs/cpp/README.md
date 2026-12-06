@@ -1,8 +1,8 @@
 # Librería del chasis en C++ (`ated_chasis`)
 
 Implementa los estándares de [`chassis/cross-cutting/`](../../cross-cutting/) para los servicios
-C++ (hoy, `motor-coincidencias`). Se construye por partes en MOT-05: **traza**, **errores RFC 9457** y
-**logs JSON** (hechas), métricas Prometheus y, al final, `/health`, `/ready` y el adaptador para
+C++ (hoy, `motor-coincidencias`). Se construye por partes en MOT-05: **traza**, **errores RFC 9457**,
+**logs JSON** y **métricas Prometheus** (hechas) y, al final, `/health`, `/ready` y el adaptador para
 cpp-httplib. El núcleo no depende de HTTP y se prueba sin red.
 
 ```cmake
@@ -63,6 +63,25 @@ log.escribir(ated::chasis::Nivel::Info, "servidor escuchando");            // si
 - Cada línea se escribe de una vez, protegida por un mutex y con `flush`: los hilos no mezclan
   líneas. Los saltos de línea del mensaje se escapan y el UTF-8 inválido pasa a U+FFFD.
 - No pongas datos personales ni secretos en el mensaje.
+
+## Métricas
+
+`http_requests_total` y el histograma `http_request_duration_seconds`, con `service`, `route` y
+`status`, en el formato de texto 0.0.4 de Prometheus
+([estándar](../../cross-cutting/metrics/ESTANDAR.md)):
+
+```cpp
+ated::chasis::Metricas metricas("motor-coincidencias");          // una para todo el servidor
+metricas.registrar("/api/v1/agrupar", 200, 0.42);                 // plantilla de la ruta
+const auto cuerpo = metricas.exponer();  // Content-Type: kTipoContenidoMetricas
+```
+
+- Límites del histograma: los de los clientes oficiales de Prometheus más **0.3 y 2**, para
+  medir el SLO de 300 ms y el timeout de 2 s sin interpolar dentro de un bucket ancho.
+- `route` es la plantilla de la ruta, nunca la URL real: una serie por URL haría crecer la
+  cardinalidad sin control.
+- Se puede usar desde varios hilos: cada operación toma un mutex.
+- Prometheus 3 guarda `le="2"` como `le="2.0"`: úsalo así en PromQL.
 
 ## Compilar y probar
 
