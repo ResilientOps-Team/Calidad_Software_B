@@ -15,7 +15,7 @@ from domain.mensaje import MensajeCampana
 from domain.puertos import ColaMensajes, EnviadorCorreo, RepositorioCampanas
 from infrastructure.config import Config
 from infrastructure.fabrica_cola import crear_cola
-from infrastructure.repositorio_memoria import RepositorioCampanasEnMemoria
+from infrastructure.fabrica_repositorio import crear_repositorio
 from infrastructure.servidor_metricas import ServidorMetricas
 from infrastructure.sli import SliEntrega
 from infrastructure.smtp_memoria import ErrorEnvio, SmtpEnMemoria
@@ -50,7 +50,7 @@ class WorkerNotificaciones:
     ) -> None:
         self.config = config or Config.desde_entorno()
         self.cola = cola or crear_cola(self.config)
-        self.repositorio = repositorio or RepositorioCampanasEnMemoria()
+        self.repositorio = repositorio or crear_repositorio(self.config)
         self.correo = correo or SmtpEnMemoria()
         self.max_intentos = max_intentos
         self.sli = sli
@@ -89,7 +89,10 @@ class WorkerNotificaciones:
         return True
 
     def _procesar(self, mensaje: MensajeCampana) -> None:
-        campana = self.repositorio.modificar(mensaje.campana_id, self._iniciar_si_en_cola)
+        # Leer es barato; solo se escribe si la campaña sigue en cola (el primer mensaje).
+        campana = self.repositorio.obtener(mensaje.campana_id)
+        if campana.estado is EstadoCampana.EN_COLA:
+            campana = self.repositorio.modificar(mensaje.campana_id, self._iniciar_si_en_cola)
 
         try:
             self.correo.enviar(
