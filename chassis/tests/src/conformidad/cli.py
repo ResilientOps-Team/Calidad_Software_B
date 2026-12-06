@@ -65,8 +65,16 @@ def _leer_logs(origen: str) -> list[str]:
         return archivo.read().splitlines()
 
 
+def _salida_tolerante() -> None:
+    """Evita UnicodeEncodeError en consolas sin UTF-8 (cp1252 en Windows)."""
+    reconfigurar = getattr(sys.stdout, "reconfigure", None)
+    if reconfigurar is not None:
+        reconfigurar(errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _argumentos(argv)
+    _salida_tolerante()
     url = args.url.rstrip("/")
     print(f"Prueba de conformidad del chasis · {url}")
 
