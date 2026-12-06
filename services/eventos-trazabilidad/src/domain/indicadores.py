@@ -37,6 +37,30 @@ def _clave(derivados: DatosDerivados, nivel: NivelGeografico) -> tuple[str, str]
     return codigo, nombre
 
 
+def _en_periodo(derivados: DatosDerivados, desde: date | None) -> bool:
+    if desde is None:
+        return True
+    return derivados.fecha_local is not None and derivados.fecha_local >= desde.isoformat()
+
+
+def _construir(
+    totales: Counter[tuple[str, str]],
+    por_tipo: dict[tuple[str, str], Counter[str]],
+    por_turno: dict[tuple[str, str], Counter[str]],
+) -> list[Indicador]:
+    ordenados = sorted(totales.items(), key=lambda kv: (-kv[1], kv[0][0]))
+    return [
+        Indicador(
+            codigo=clave[0],
+            nombre=clave[1],
+            total_eventos=total,
+            por_tipo=dict(sorted(por_tipo[clave].items())),
+            por_turno=dict(sorted(por_turno.get(clave, Counter()).items())),
+        )
+        for clave, total in ordenados
+    ]
+
+
 def calcular_indicadores(
     eventos: Iterable[Evento], nivel: NivelGeografico, desde: date | None = None
 ) -> list[Indicador]:
@@ -46,9 +70,7 @@ def calcular_indicadores(
 
     for evento in eventos:
         d = evento.derivados
-        if desde is not None and (d.fecha_local is None or d.fecha_local < desde.isoformat()):
-            continue
-        clave = _clave(d, nivel)
+        clave = _clave(d, nivel) if _en_periodo(d, desde) else None
         if clave is None:
             continue
         totales[clave] += 1
@@ -56,13 +78,4 @@ def calcular_indicadores(
         if d.turno is not None:
             por_turno.setdefault(clave, Counter())[d.turno.value] += 1
 
-    return [
-        Indicador(
-            codigo=codigo,
-            nombre=nombre,
-            total_eventos=total,
-            por_tipo=dict(sorted(por_tipo[(codigo, nombre)].items())),
-            por_turno=dict(sorted(por_turno.get((codigo, nombre), Counter()).items())),
-        )
-        for (codigo, nombre), total in sorted(totales.items(), key=lambda kv: (-kv[1], kv[0][0]))
-    ]
+    return _construir(totales, por_tipo, por_turno)
