@@ -13,8 +13,8 @@ from application.casos_uso import COLA_ENVIOS
 from domain.campana import EstadoCampana
 from domain.mensaje import MensajeCampana
 from domain.puertos import ColaMensajes, EnviadorCorreo, RepositorioCampanas
-from infrastructure.cola_memoria import ColaEnMemoria
 from infrastructure.config import Config
+from infrastructure.fabrica_cola import crear_cola
 from infrastructure.repositorio_memoria import RepositorioCampanasEnMemoria
 from infrastructure.servidor_metricas import ServidorMetricas
 from infrastructure.sli import SliEntrega
@@ -39,7 +39,7 @@ class WorkerNotificaciones:
         reloj: Callable[[], float] = time.time,
     ) -> None:
         self.config = config or Config.desde_entorno()
-        self.cola = cola or ColaEnMemoria()
+        self.cola = cola or crear_cola(self.config)
         self.repositorio = repositorio or RepositorioCampanasEnMemoria()
         self.correo = correo or SmtpEnMemoria()
         self.max_intentos = max_intentos
