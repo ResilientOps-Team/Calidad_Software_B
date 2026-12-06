@@ -157,4 +157,8 @@ std::vector<ErrorDeCampo> validar_normalizar(const json& cuerpo) {
   return std::move(v.errores);
 }
 
+// Stubs: las pruebas deben fallar por asercion.
+std::vector<ErrorDeCampo> validar_comparar(const json&) { return {}; }
+std::vector<ErrorDeCampo> validar_agrupar(const json&) { return {}; }
+
 }  // namespace motor::api
