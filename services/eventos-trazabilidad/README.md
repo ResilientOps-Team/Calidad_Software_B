@@ -9,12 +9,14 @@ Recibe un evento mínimo (`tipo`, `medicamento`, `profesional_id`, `especialidad
 src/
 ├── domain/           # Entidades, reglas y puertos
 ├── application/      # Casos de uso
-├── infrastructure/   # Configuración y repositorio
+├── infrastructure/   # Configuración, repositorios (memoria / CockroachDB) y migraciones
 ├── api/              # FastAPI
 └── main.py
 tests/
 ├── unit/
-└── api/
+├── api/
+├── contrato/
+└── integracion/      # CockroachDB real con Testcontainers (EVT-09)
 ```
 
 ## Uso
@@ -26,6 +28,45 @@ pytest
 behave          # escenarios BDD en features/
 uvicorn main:app --app-dir src --port 8083
 ```
+
+## Persistencia en CockroachDB (EVT-09)
+
+`ATED_REPOSITORIO` elige dónde se guardan los eventos:
+
+| Valor | Uso |
+|-------|-----|
+| `memoria` (por defecto) | Pruebas unitarias, Behave y desarrollo sin base |
+| `cockroach` | Despliegue (`deploy/docker-compose.yml`) |
+
+La URL sale de `ATED_DATABASE_URL` (se acepta `postgresql://...`) o, si no está, de `ATED_DB_HOST`,
+`ATED_DB_PORT`, `ATED_DB_NAME` y `ATED_DB_USER`.
+
+- **Esquema:** tabla `eventos` con una columna por cada dato de entrada y cada dato derivado, e
+  índices por región, provincia y distrito + fecha local para los indicadores. El código lo
+  describe en [`tablas.py`](src/infrastructure/tablas.py) y lo crean las migraciones de Alembic
+  en [`migraciones/versions/`](src/infrastructure/migraciones/versions/).
+- **Migraciones:** la imagen ejecuta `python -m infrastructure.migrar` antes de uvicorn: aplica
+  `alembic upgrade head` (no hace nada si ya está al día) y reintenta mientras la base no
+  responde. Para crear una migración nueva, desde esta carpeta:
+  `alembic revision -m "agrega columna x"`.
+- **Reintentos:** las escrituras usan `run_transaction` de sqlalchemy-cockroachdb, que reintenta
+  los abortos por contención (error 40001).
+- **Zona horaria:** `TIMESTAMPTZ` guarda el instante, no la zona; el desfase original se guarda en
+  `timestamp_desfase_min` para devolver el evento tal como llegó.
+- **`/ready`** responde 503 (RFC 9457) si la base no contesta; `/health` sigue en 200.
+
+### Pruebas de integración
+
+```bash
+pytest -m integracion --no-cov        # levanta CockroachDB v24.2.5 con Testcontainers (Docker)
+pytest -m "not integracion"           # solo las rápidas, sin Docker
+```
+
+Sin Docker, en local se omiten; en CI (`CI=true`) fallan, así nunca pasan en verde sin
+ejecutarse. Con `ATED_DB_TEST_URL` usan una base ya levantada en lugar del contenedor.
+Comprueban el viaje de ida y vuelta de cada campo, la concurrencia, que lo guardado sobrevive a un
+reinicio, que las migraciones suben, bajan y son idempotentes, y que el esquema migrado coincide
+con `tablas.py` (si se cambia la tabla sin migración, la prueba falla).
 
 ## Datos derivados (EVT-04 / EVT-06)
 

@@ -43,8 +43,9 @@ Servicio en un solo proceso (uvicorn), repositorio **en memoria**, Windows 11, 5
 
 Cumple el SLO con margen. El p99 de ~2 s del `POST` y de los indicadores son unas pocas
 peticiones lentas (máximo de 2,1 s) que no se investigaron; el p95, que es el SLO, queda muy por debajo.
-Este número **no incluye CockroachDB ni RabbitMQ** (EVT-09 y EVT-10 aún no están): hay que volver
-a medir cuando existan.
+Este número **no incluye CockroachDB ni RabbitMQ**: se midió con el repositorio en memoria. La
+persistencia en CockroachDB ya existe (EVT-09, `ATED_REPOSITORIO=cockroach`); hay que volver a
+medir con ella y cuando exista la publicación en RabbitMQ (EVT-10).
 
 ## Experimento de escalabilidad de notificaciones (pendiente)
 

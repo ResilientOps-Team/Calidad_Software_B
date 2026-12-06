@@ -13,4 +13,5 @@ USER ated
 EXPOSE 8083
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 \
   CMD python -c "import os,urllib.request; urllib.request.urlopen(f'http://localhost:{os.environ[\"ATED_PORT\"]}/health', timeout=2)"
-CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${ATED_PORT}"]
+# EVT-09: aplica las migraciones de Alembic (solo con ATED_REPOSITORIO=cockroach) y luego arranca.
+CMD ["sh", "-c", "python -m infrastructure.migrar && exec uvicorn main:app --host 0.0.0.0 --port ${ATED_PORT}"]
