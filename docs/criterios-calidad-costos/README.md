@@ -20,6 +20,9 @@ Requisitos de calidad por servicio:
 
 | Grupo | Documento |
 |-------|-----------|
+| G5 · app-tablero | [g5-app-tablero.md](requisitos-servicios/g5-app-tablero.md) |
+
+Plantillas: [registro-defectos.csv](plantillas/registro-defectos.csv), [costos-calidad.csv](plantillas/costos-calidad.csv), [deuda-tecnica.csv](plantillas/deuda-tecnica.csv).
 | G4 · eventos-trazabilidad y notificaciones | [g4-eventos-notificaciones.md](requisitos-servicios/g4-eventos-notificaciones.md) |
 
 Plantillas: [registro-defectos.csv](plantillas/registro-defectos.csv), [costos-calidad.csv](plantillas/costos-calidad.csv).
