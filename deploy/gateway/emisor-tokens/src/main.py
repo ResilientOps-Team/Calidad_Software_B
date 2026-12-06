@@ -43,6 +43,8 @@ def _log(nivel: str, mensaje: str, trace_id: str, **extra: object) -> None:
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()) + "Z",
         "level": nivel,
         "service": SERVICIO,
+        "version": VERSION,
+        "node": NODO,
         "trace_id": trace_id,
         "message": mensaje,
         **extra,

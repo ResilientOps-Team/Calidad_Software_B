@@ -43,6 +43,7 @@ Para cambiar valores locales (usuario de RabbitMQ, número de workers), copia `.
 | `app-tablero` | 8090 | G5 |
 | `prometheus` | 9090 | Métricas, SLOs y alertas de burn rate |
 | `grafana` | 3000 | Tableros (sin login; admin / `ated-dev` para editar) |
+| `loki` + `promtail` | 3100 | Logs de todos los contenedores; búsqueda por `trace_id` |
 
 Los servicios se encuentran entre sí por nombre (`http://motor-coincidencias:8082`,
 `haproxy:26257`, `rabbitmq:5672`, `mailpit:1025`) y reciben su configuración solo por
