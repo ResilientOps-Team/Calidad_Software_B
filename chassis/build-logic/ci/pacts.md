@@ -81,3 +81,11 @@ El workflow reutilizable
 | `ready-path` | `/health` | Ruta que responde `200` cuando el proveedor está listo |
 | `ready-timeout` | `60` | Segundos máximos de espera a que el proveedor esté listo |
 | `verifier-version` | `1.4.0` | Versión de `pact_verifier_cli` |
+
+
+## Ejemplo
+
+[`ejemplos/pact/`](ejemplos/pact/) tiene un proveedor mínimo (`proveedor.py`) y su pact
+(`pacts/consumidor-ejemplo.json`). [`ci-plataforma.yml`](../../../.github/workflows/ci-plataforma.yml)
+lo usa para comprobar dos cosas: que el proveedor conforme pasa la verificación y que, con
+`PROVEEDOR_ROTO=1`, que renombra un campo de la respuesta, la verificación falla.

@@ -1,0 +1,20 @@
+{
+  "consumer": { "name": "consumidor-ejemplo" },
+  "provider": { "name": "proveedor-ejemplo" },
+  "interactions": [
+    {
+      "description": "un saludo",
+      "request": {
+        "method": "GET",
+        "path": "/api/v1/saludo",
+        "query": { "nombre": ["Ana"] }
+      },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "body": { "mensaje": "Hola, Ana" }
+      }
+    }
+  ],
+  "metadata": { "pactSpecification": { "version": "3.0.0" } }
+}
