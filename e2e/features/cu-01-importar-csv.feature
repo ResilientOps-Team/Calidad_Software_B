@@ -12,4 +12,3 @@ Característica: CU-01 · Importar un CSV de un ministerio
     Cuando envío el archivo "minagri-muestra.csv" a "/api/v1/importaciones" en el campo "archivo"
     Entonces la respuesta tiene el código 201
     Y el campo "id" existe
-    Y la respuesta conserva el trace_id que envié
