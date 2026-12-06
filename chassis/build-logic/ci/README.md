@@ -129,6 +129,61 @@ jobs:
 **Umbrales del plan:** cobertura ≥ 70 % en los servicios y ≥ 80 % en el chasis desde el módulo 3
 ([04-plan-por-modulos.md](../../../docs/proyecto/04-plan-por-modulos.md)).
 
+## Quality gates
+
+[`quality-gates.yml`](../../../.github/workflows/quality-gates.yml) (PLT-19) aplica los gates a
+cada componente en todos los PR a `main`:
+
+| Gate | Componente | Qué exige |
+|------|------------|-----------|
+| Build, pruebas, cobertura y lint | `padron-ciudadano` (cuando tenga `pom.xml`) | `mvn verify` y JaCoCo ≥ 70 % |
+| | `eventos-trazabilidad`, `notificaciones` | `ruff check`, pytest y cobertura ≥ 70 % |
+| | `app-tablero` | `dart format`, `flutter analyze`, `flutter test` y cobertura ≥ 70 % |
+| | Librería del chasis Python y herramienta de conformidad | Lo mismo con cobertura ≥ 80 % |
+| Conformidad del chasis | Servicios de [`conformidad-servicios.json`](conformidad-servicios.json) | Construye su `Dockerfile`, levanta la imagen y corre `python -m conformidad` con los logs del contenedor |
+
+El motor de coincidencias tiene sus propios gates en
+[`ci-motor.yml`](../../../.github/workflows/ci-motor.yml) (GCC/Clang, cobertura, sanitizers,
+Valgrind y Spectral).
+
+**Checks obligatorios en `main`:** `Validar mensajes de commit`, `Quality gates · Resultado` y
+`Motor · Resultado`. Cada uno es un job que siempre se ejecuta y resume a los demás, así que un
+PR que no toca un componente no espera checks que nunca van a llegar.
+
+**Qué gates corren:** [`detectar-cambios.sh`](detectar-cambios.sh) compara el PR con su base y
+activa solo los componentes que cambiaron y ya tienen proyecto. Si cambia un workflow
+reutilizable, corren todos los componentes que lo usan; si cambia `quality-gates.yml` o el
+script, corren todos. Para probarlo sin GitHub:
+
+```bash
+ARCHIVOS_CAMBIADOS="services/notificaciones/src/main.py" bash chassis/build-logic/ci/detectar-cambios.sh
+```
+
+### Conformidad: de informe a bloqueante
+
+Cada servicio de `conformidad-servicios.json` tiene su puerto (`ATED_PORT`) y `bloquea`:
+
+```json
+{ "servicio": "notificaciones", "puerto": 8084, "bloquea": false }
+```
+
+- `bloquea: false` (modo informe): el job de conformidad se ve en rojo y deja el detalle en el
+  resumen de la ejecución, pero no bloquea el PR.
+- `bloquea: true`: un fallo de conformidad bloquea el PR.
+
+Al 6 de diciembre, `eventos-trazabilidad` y `notificaciones` pasan `/health`, `/ready` y
+`traceparent`, pero les faltan `/metrics` y los errores RFC 9457; los resuelven al adoptar la
+librería del chasis (EVT-05). Cuando un servicio pase la prueba, su grupo cambia `bloquea` a
+`true` en un PR. Un servicio nuevo con `Dockerfile` se agrega a la lista con `bloquea: false`.
+
+### Agregar un componente
+
+1. Agrega su salida y la llamada `gate` en `detectar-cambios.sh`.
+2. Agrega su job en `quality-gates.yml` con el workflow reutilizable de su stack y súmalo a los
+   `needs` de `resultado`.
+3. Si el componente necesita jobs propios (como el motor), créalos en el workflow de su servicio
+   con un job `<Componente> · Resultado` y pide a G1 que lo agregue a los checks obligatorios.
+
 ## Autoprueba
 
 [`ci-plataforma.yml`](../../../.github/workflows/ci-plataforma.yml) ejecuta los cuatro workflows
