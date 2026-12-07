@@ -166,4 +166,28 @@ En la CI lo ejecuta el job `rendimiento` de `ci-app-tablero.yml` sobre la imagen
 construida y guarda el reporte como artefacto `rendimiento-app-tablero`. La evidencia y la línea
 base están en [`docs/rendimiento/`](docs/rendimiento/README.md).
 
+## Widget tests por estado (APP-07)
+
+Cada pantalla tiene un widget test por estado, con datos de ejemplo de los contratos. El nombre
+de la prueba empieza con el estado (`cargando: …`, `vacío: …`, `error: …`, `datos: …`):
+
+| Pantalla | Prueba | cargando | vacío | error | datos |
+|----------|--------|:--------:|:-----:|:-----:|:-----:|
+| Inicio de sesión | [`pantalla_inicio_sesion_test.dart`](test/src/presentation/pantallas/pantalla_inicio_sesion_test.dart) | ✅ | ✅ | ✅ | ✅ |
+| Inicio (módulos) | [`pantalla_inicio_test.dart`](test/src/presentation/pantallas/pantalla_inicio_test.dart) | — | ✅ | — | ✅ |
+| Padrón (CU-02) | [`pantalla_padron_test.dart`](test/src/presentation/pantallas/pantalla_padron_test.dart) | ✅ | ✅ | ✅ | ✅ |
+| Calidad de datos (CU-03) | [`pantalla_calidad_datos_test.dart`](test/src/presentation/pantallas/pantalla_calidad_datos_test.dart) | ✅ | ✅ | ✅ | ✅ |
+| Indicadores (CU-05) | [`pantalla_indicadores_test.dart`](test/src/presentation/pantallas/pantalla_indicadores_test.dart) | ✅ | ✅ | ✅ | ✅ |
+| Campañas (CU-06) | [`pantalla_campanas_test.dart`](test/src/presentation/pantallas/pantalla_campanas_test.dart) | ✅ | ✅ | ✅ | ✅ |
+
+- La pantalla de inicio no llama al gateway, así que no tiene `cargando` ni `error`; su estado
+  `vacío` es sin sesión.
+- En Campañas, `error` cubre la creación rechazada (no se reintenta) y una consulta del avance
+  que falla: el error se muestra y el seguimiento continúa.
+- [`test/arquitectura/estados_pantallas_test.dart`](test/arquitectura/estados_pantallas_test.dart)
+  falla si una pantalla de `lib/src/presentation/pantallas/` no declara sus estados o si le
+  falta la prueba de alguno. Una pantalla nueva tiene que agregarse ahí.
+- Todas las pantallas prueban además las guías de accesibilidad de Flutter (tamaño de los
+  objetivos táctiles con etiqueta y contraste del texto).
+
 Creado desde `service-template`. El código, el `pubspec.yaml` y el `Dockerfile` los agrega G5.
