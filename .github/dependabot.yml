@@ -42,6 +42,18 @@ updates:
       prefix: "build(eventos)"
     labels: ["tipo:ci"]
 
+  # Bases de la imagen del motor (MOT-11), fijadas por tag y digest: con el mismo
+  # tag (13-slim, nonroot), Dependabot propone el digest nuevo.
+  - package-ecosystem: docker
+    directory: "/services/motor-coincidencias"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(motor)"
+    labels: ["tipo:ci"]
+
   - package-ecosystem: pip
     directory: "/deploy/gateway/emisor-tokens"
     schedule:
