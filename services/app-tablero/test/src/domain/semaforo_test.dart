@@ -49,4 +49,33 @@ void main() {
       expect(slo.evaluar(1), EstadoSemaforo.rojo);
     });
   });
+
+  group('validación', () {
+    const sentido = Sentido.mayorEsMejor;
+
+    test('rechaza un margen negativo', () {
+      expect(
+        () => Slo(umbral: 99, margen: -1, sentido: sentido),
+        throwsArgumentError,
+      );
+    });
+
+    test('rechaza un umbral o un margen que no son finitos', () {
+      expect(
+        () => Slo(umbral: double.nan, margen: 0, sentido: sentido),
+        throwsArgumentError,
+      );
+      expect(
+        () => Slo(umbral: 99, margen: double.infinity, sentido: sentido),
+        throwsArgumentError,
+      );
+    });
+
+    test('rechaza un valor medido que no es finito', () {
+      final slo = Slo(umbral: 99, margen: 0.5, sentido: sentido);
+
+      expect(() => slo.evaluar(double.nan), throwsArgumentError);
+      expect(() => slo.evaluar(double.infinity), throwsArgumentError);
+    });
+  });
 }
