@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:app_tablero/src/api/lector_json.dart';
 import 'package:app_tablero/src/api/repositorio_plataforma_http.dart';
 import 'package:app_tablero/src/domain/semaforo.dart';
+import 'package:app_tablero/src/domain/slos.dart';
 import 'package:ated_chasis/ated_chasis.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -184,6 +185,97 @@ void main() {
     when(() => cliente.get(rutaObjetivos)).thenThrow(caida);
 
     await expectLater(repositorio.obtener(), throwsA(same(caida)));
+  });
+
+  group('panelSlos', () {
+    final detalle = _vector([
+      _serie({'__name__': 'ated:gateway_disponibilidad:ratio_rate1h'}, '0.995'),
+      _serie({'__name__': 'ated:gateway_burn_rate:5m'}, '0'),
+      _serie({'__name__': 'ated:gateway_burn_rate:1h'}, '0.5'),
+      _serie({'__name__': 'ated:api_lentas:ratio_rate1h'}, '0.02'),
+      _serie({'__name__': 'ated:api_burn_rate:6h'}, 'NaN'),
+      _serie(
+        {
+          '__name__': 'ALERTS',
+          'alertname': 'NodoBDCaido',
+          'alertstate': 'firing',
+          'severity': 'critica',
+          'nodo': 'nodo-centro',
+        },
+        '1',
+      ),
+      _serie(
+        {
+          '__name__': 'ALERTS',
+          'alertname': 'SLOLatenciaQuemaLenta',
+          'alertstate': 'pending',
+          'severity': 'aviso',
+          'slo': 'latencia-api',
+        },
+        '1',
+      ),
+      _serie({'job': 'sin-nombre'}, '1'),
+    ]);
+
+    setUp(() {
+      when(() => cliente.get(rutaObjetivos))
+          .thenAnswer((_) async => _respuesta(_objetivos));
+      when(() => cliente.get(rutaDetalleSlos))
+          .thenAnswer((_) async => _respuesta(detalle));
+    });
+
+    test('consulta los objetivos y la ruta fija del detalle', () async {
+      await repositorio.panelSlos();
+
+      verify(() => cliente.get('/plataforma/objetivos')).called(1);
+      verify(() => cliente.get('/plataforma/slos/detalle')).called(1);
+    });
+
+    test('lee cumplimiento y burn rates de cada SLO', () async {
+      final slos = (await repositorio.panelSlos()).slos;
+
+      expect(slos[0].id, IdSlo.disponibilidad);
+      expect(slos[0].cumplimiento, 0.995);
+      expect(slos[0].burnRates['5m'], 0);
+      expect(slos[0].burnRates['1h'], 0.5);
+      expect(slos[0].burnRates['30m'], isNull);
+      expect(slos[1].cumplimiento, closeTo(0.98, 1e-9));
+      expect(slos[1].burnRates['6h'], isNull, reason: 'NaN');
+    });
+
+    test('lee las alertas con su estado, severidad y nodo', () async {
+      final panel = await repositorio.panelSlos();
+
+      expect(panel.alertas.map((a) => a.nombre), [
+        'NodoBDCaido',
+        'SLOLatenciaQuemaLenta',
+      ]);
+      final nodo = panel.alertas.first;
+      expect(nodo.disparada, isTrue);
+      expect(nodo.severidad, 'critica');
+      expect(nodo.sobre, 'nodo-centro');
+      expect(nodo.slo, isNull);
+      expect(panel.slos[1].alertas.single.disparada, isFalse);
+    });
+
+    test('cuenta los nodos caídos de la base de datos', () async {
+      final panel = await repositorio.panelSlos();
+
+      expect(panel.nodos, 3);
+      expect(panel.nodosCaidos, 1);
+    });
+
+    test('una alerta sin nombre se muestra igual', () {
+      final panel = panelDesdeMuestras(const [], [
+        const Muestra(
+          etiquetas: {'__name__': 'ALERTS', 'alertstate': 'firing'},
+          valor: 1,
+        ),
+      ]);
+
+      expect(panel.alertas.single.nombre, 'Alerta sin nombre');
+      expect(panel.nodos, 0);
+    });
   });
 
   group('muestrasDesdeJson', () {
