@@ -259,6 +259,27 @@ Umbrales comprometidos para este servicio (MOT-01):
 | Rendimiento de comparación | >= 50 000 comparaciones/s |
 | `POST /agrupar` con 10 000 registros | < 2 s |
 
+### Complejidad ciclomática (MOT-14)
+
+Las 3 funciones más complejas del motor se refactorizaron sin cambiar el comportamiento
+(medido con [lizard](https://pypi.org/project/lizard/); SonarCloud contrastará cuando PLT-23
+esté en línea):
+
+| Función | CCN antes | CCN después | Cómo |
+|---------|----------:|------------:|------|
+| `dominio::agrupar` | 19 | 6 | fases extraídas: normalizar el lote, separar por año, evaluar candidatos por plantilla (sin `std::function` en el camino caliente), armar grupos |
+| `api::revisar_fecha` | 18 | 6 | parseo `AAAA-MM-DD` y `dias_del_mes` como helpers propios |
+| `api::es_espacio_ecma` | 16 | 3 | la cadena de `\|\|` como tabla de puntos + rango U+2000..200A |
+
+La equivalencia se verificó con la suite completa (150 pruebas), un differential del binario
+pre y post refactor (233 casos: 200 lotes aleatorios y 33 bordes de fechas, espacios e ids,
+0 discrepancias) y los benchmarks de `agrupar` (sin regresión: 219 ms / 1377 ms en 10 000 con
+5 % / 50 % sin fecha). Para medir en local:
+
+```
+pip install lizard && lizard src/ -l cpp
+```
+
 ### SLIs del motor (MOT-19)
 
 `GET /metrics` expone, además de las métricas del chasis, el SLI propio del motor:
