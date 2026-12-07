@@ -5,3 +5,6 @@ String fechaCorta(DateTime fecha) {
   final anio = fecha.year.toString().padLeft(4, '0');
   return '$dia/$mes/$anio';
 }
+
+/// [valor], de 0 a 100, con un decimal: `87.5 %`.
+String porcentaje(num valor) => '${valor.toStringAsFixed(1)} %';
