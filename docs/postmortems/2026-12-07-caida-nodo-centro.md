@@ -78,7 +78,7 @@ por una conexión vieja en el pool de `notificaciones`.
 | 4 | Enviar los correos del worker a Mailpit en lugar de la simulación en memoria (`SmtpEnMemoria`) | G4 | #NN | Por acordar | Pendiente |
 | 5 | Ajustar `Errores5xxConNodoCaido` para que no quede activa por 5xx antiguos | G1 | #NN | Por acordar | Pendiente |
 | 6 | Repetir la simulación con padrón y tablero cuando tengan imagen; el perfil del padrón debe incluir una importación que llame a `/agrupar`, para que el motor (interno) también quede bajo carga durante la caída | G1, con G2, G3 y G5 | #59, #126 | — | Hecho para padrón y motor ([corrida 4](../runbooks/simulaciones/2026-12-07-caida-nodo-centro-con-padron.md): 0 de 4 392 respuestas 5xx, 1 170 llamadas a `/agrupar`). Tablero pendiente en APP-20 (#126) |
-| 7 | Bajar el p95 de `POST /api/v1/importaciones` a 300 ms (en la corrida 4: 687 ms; el motor no es la causa) | G2 | #NN | Por acordar | Pendiente |
+| 7 | Bajar el p95 de `POST /api/v1/importaciones` a 300 ms (en la corrida 4: 687 ms; el motor no es la causa) | G2 | #288 | Por acordar | Pendiente |
 | 8 | Pasar `e2e/datos/minagri-muestra.csv` al formato del generador: el padrón le responde 422 y fallan CU-01, 02, 03 y 06 | G1, con G2 | #NN | Por acordar | Pendiente |
 
 Las acciones quedan a cargo del grupo indicado en cada fila (ver PAD-24 #59, MOT-20, EVT-19 #106 y APP-20 #126).
