@@ -42,8 +42,11 @@ ATED_K6_ENDPOINTS=ping,indicadores,ciudadano,productores deploy/carga/correr-k6.
 ```
 
 Endpoints disponibles: `ping`, `indicadores`, `registrar-evento` (eventos), `ciudadano`,
-`productores`, `calidad-datos` (padrón). Por defecto solo se prueban los que ya existen; agrega
-los de padrón cuando G2 lo sume al compose.
+`productores`, `calidad-datos` e `importar` (padrón). `importar` sube un CSV de 4 filas del
+MINAGRI a `POST /api/v1/importaciones` con una persona repetida y mal escrita, así que el padrón
+llama al motor (`POST /api/v1/agrupar`): es la forma de poner al motor, que es interno, bajo
+carga. Acepta `201` y también `202` (motor caído: la importación queda pendiente, según el
+contrato).
 
 ## Cómo funciona
 
