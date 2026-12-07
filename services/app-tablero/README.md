@@ -74,6 +74,28 @@ nginx ignora la consulta y el cuerpo que mande el navegador, acepta solo `GET`, 
 ni las cookies y resuelve `prometheus` en cada petición: si la app corre sin el compose, nginx
 arranca igual y esas rutas responden 502 (la pantalla muestra el error y permite reintentar).
 
+## Panel de SLOs (APP-19)
+
+Desde *Estado de la plataforma*, el botón **Ver el detalle de los SLOs** abre el panel de los 4
+SLOs del módulo 7, que también se actualiza solo cada 15 s. Cada SLO muestra su semáforo (el mismo
+de APP-09), su objetivo, lo que mide Prometheus y sus alertas:
+
+| SLO | Medición | Burn rate |
+|-----|----------|-----------|
+| Disponibilidad del gateway ≥ 99 % | Respuestas sin error 5xx en la última hora | 5 min, 30 min, 1 h y 6 h |
+| p95 de `/api/v1/*` ≤ 300 ms | Peticiones en ≤ 300 ms en la última hora (meta 95 %) | 5 min, 30 min, 1 h y 6 h |
+| 0 errores 5xx con un nodo caído | Nodos de la base de datos caídos; rojo si se dispara `Errores5xxConNodoCaido` | — |
+| 99 % de mensajes de campaña en < 60 s | *Sin datos* hasta que el worker de notificaciones (G4) publique sus métricas | — |
+
+Las ventanas son las de las alertas de `deploy/observability/prometheus/reglas/slo.yml`: la rápida
+mira 1 h y 5 min (> 14,4) y la lenta, 6 h y 30 min (> 6). Al final, el panel lista todas las
+alertas de Prometheus, primero las disparadas y después las pendientes, con su severidad y el
+nodo o componente afectado.
+
+El panel lee `GET /plataforma/objetivos` (para los nodos) y `GET /plataforma/slos/detalle`, otra
+consulta fija del nginx de la app:
+`{__name__=~"ated:(gateway_disponibilidad:ratio_rate1h|gateway_burn_rate:(5m|30m|1h|6h)|api_lentas:ratio_rate1h|api_burn_rate:(5m|30m|1h|6h))|ALERTS"}`.
+
 ## Pruebas E2E con Gherkin (APP-11)
 
 Los casos de uso del tablero se describen en Gherkin, en español, en
@@ -208,6 +230,7 @@ de la prueba empieza con el estado (`cargando: …`, `vacío: …`, `error: …`
 | Indicadores (CU-05) | [`pantalla_indicadores_test.dart`](test/src/presentation/pantallas/pantalla_indicadores_test.dart) | ✅ | ✅ | ✅ | ✅ |
 | Campañas (CU-06) | [`pantalla_campanas_test.dart`](test/src/presentation/pantallas/pantalla_campanas_test.dart) | ✅ | ✅ | ✅ | ✅ |
 | Estado de la plataforma (CU-07) | [`pantalla_plataforma_test.dart`](test/src/presentation/pantallas/pantalla_plataforma_test.dart) | ✅ | ✅ | ✅ | ✅ |
+| Panel de SLOs (CU-07) | [`pantalla_slos_test.dart`](test/src/presentation/pantallas/pantalla_slos_test.dart) | ✅ | ✅ | ✅ | ✅ |
 
 - La pantalla de inicio no llama al gateway, así que no tiene `cargando` ni `error`; su estado
   `vacío` es sin sesión.
