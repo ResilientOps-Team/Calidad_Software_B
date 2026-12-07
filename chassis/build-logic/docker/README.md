@@ -17,7 +17,12 @@ GHCR** con tags por versión.
 | Python / FastAPI | [`python.Dockerfile`](python.Dockerfile) | `python:3.12-slim-trixie` + `pip install .` | `python:3.12.7-slim` | `pyproject.toml` instalable y app ASGI en `main:app` (o `ATED_APP`) |
 | Java / Spring Boot | [`java.Dockerfile`](java.Dockerfile) | `maven:3.9.9-eclipse-temurin-21` | `eclipse-temurin:21-jre-alpine` | `mvn package` genera un jar ejecutable; escucha en `ATED_PORT` |
 | C++ / CMake | [`cpp.Dockerfile`](cpp.Dockerfile) | `debian:13-slim` + g++ y CMake | `debian:12.8-slim` | Target ejecutable `BINARY`; escucha en `ATED_PORT` |
-| Flutter web | [`flutter.Dockerfile`](flutter.Dockerfile) | `ghcr.io/cirruslabs/flutter:3.24.5` | `nginxinc/nginx-unprivileged:1.27-alpine` | `flutter build web`; nginx responde `/health` |
+| Flutter web | [`flutter.Dockerfile`](flutter.Dockerfile) | `ghcr.io/cirruslabs/flutter:3.24.5` | `nginxinc/nginx-unprivileged:stable-alpine` | `flutter build web`; nginx responde `/health` |
+
+Las etapas finales de las cuatro plantillas aplican las actualizaciones de seguridad del sistema
+(`apt-get upgrade` o `apk upgrade`) al construir, para que el escaneo de Trivy no dependa de cuándo
+se reconstruya la imagen oficial. El costo: dos builds del mismo commit pueden traer versiones
+distintas de los paquetes del sistema.
 
 ## Cómo usarlo en tu servicio
 
