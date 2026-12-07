@@ -135,6 +135,7 @@ cada componente en todos los PR a `main`:
 |------|------------|-----------|
 | Build, pruebas, cobertura y lint | `padron-ciudadano` (cuando tenga `pom.xml`) | `mvn verify` y JaCoCo ≥ 70 % |
 | | Librería del chasis Python y herramienta de conformidad | Lo mismo con cobertura ≥ 80 % |
+| | Librería del chasis C++ (`chassis/libs/cpp`) | GCC y Clang, pruebas con la conformidad contra su servidor de ejemplo, cobertura ≥ 80 %, ASan+UBSan y ThreadSanitizer |
 | Conformidad del chasis | Servicios de [`conformidad-servicios.json`](conformidad-servicios.json) | Construye su `Dockerfile`, levanta la imagen y corre `python -m conformidad` con los logs del contenedor |
 
 Cuatro componentes tienen sus propios gates, que van más allá del mínimo:

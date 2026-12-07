@@ -3,8 +3,8 @@
 #
 # El motor, eventos, notificaciones y la app tablero tienen sus propios workflows; aquí solo entran
 # en la conformidad. Un gate corre si su componente cambió y ya tiene proyecto (pom.xml,
-# pyproject.toml o Dockerfile). Si cambian el propio workflow o este script, o no hay base
-# con la que comparar, corren todos los gates de los componentes que ya tienen proyecto.
+# pyproject.toml, CMakeLists.txt o Dockerfile). Si cambian el propio workflow o este script, o no
+# hay base con la que comparar, corren todos los gates de los componentes que ya tienen proyecto.
 #
 # Entrada (variables de entorno):
 #   EVENTO       pull_request | push | otro
@@ -65,6 +65,9 @@ gate padron '^(services/padron-ciudadano/|\.github/workflows/reutilizable-java\.
 # Las pruebas de la librería Python corren la prueba de conformidad contra su ejemplo.
 gate chasis-python '^(chassis/libs/python/|chassis/tests/|\.github/workflows/reutilizable-python\.yml$)' \
   chassis/libs/python/pyproject.toml
+# La librería C++ también corre la conformidad contra su servidor de ejemplo.
+gate chasis-cpp '^(chassis/libs/cpp/|chassis/tests/|\.github/workflows/reutilizable-cpp\.yml$)' \
+  chassis/libs/cpp/CMakeLists.txt
 gate herramienta-conformidad '^(chassis/tests/|\.github/workflows/reutilizable-python\.yml$)' \
   chassis/tests/pyproject.toml
 

@@ -33,6 +33,7 @@ jobs:
     outputs:
       padron: ${{ steps.filtro.outputs.padron }}
       chasis-python: ${{ steps.filtro.outputs.chasis-python }}
+      chasis-cpp: ${{ steps.filtro.outputs.chasis-cpp }}
       herramienta-conformidad: ${{ steps.filtro.outputs.herramienta-conformidad }}
       conformidad: ${{ steps.filtro.outputs.conformidad }}
     steps:
@@ -66,6 +67,41 @@ jobs:
       coverage-min: 80
       source-dir: ated_chasis
       artifact-name: reportes-chasis-python
+
+  # La librería C++ la usa el motor, pero ci-motor.yml no corre sus pruebas: solo se registran
+  # cuando la librería es el proyecto principal.
+  chasis-cpp:
+    name: Librería del chasis C++
+    needs: cambios
+    if: ${{ needs.cambios.outputs.chasis-cpp == 'true' }}
+    uses: ./.github/workflows/reutilizable-cpp.yml
+    with:
+      working-directory: chassis/libs/cpp
+      coverage-min: 80
+      sanitizers-option: CHASIS_SANITIZERS
+
+  # El adaptador HTTP, las métricas y el logger se usan desde varios hilos. El TSan de GCC aborta
+  # con la aleatorización de direcciones de 32 bits de los kernels recientes ("unexpected memory
+  # mapping"); setarch -R la desactiva solo para ctest.
+  chasis-cpp-tsan:
+    name: Librería del chasis C++ · ThreadSanitizer
+    needs: cambios
+    if: ${{ needs.cambios.outputs.chasis-cpp == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: chassis/libs/cpp
+    env:
+      TSAN_OPTIONS: halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar con TSan
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCHASIS_TSAN=ON
+          cmake --build build --parallel
+      - name: Pruebas con TSan
+        run: setarch "$(uname -m)" -R ctest --test-dir build --output-on-failure
 
   herramienta-conformidad:
     name: Herramienta de conformidad
@@ -152,6 +188,8 @@ jobs:
       - cambios
       - padron
       - chasis-python
+      - chasis-cpp
+      - chasis-cpp-tsan
       - herramienta-conformidad
       - conformidad
     if: ${{ always() }}
