@@ -3,6 +3,7 @@
 // errores RFC 9457).
 //
 //   ./build/motor > logs.jsonl     (puerto 8082; ATED_PORT lo cambia)
+//   ./build/motor --salud          (HEALTHCHECK de la imagen: 0 si /health da 200)
 
 #include <pthread.h>
 #include <signal.h>
@@ -12,6 +13,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <thread>
 
 #include "api/config_motor.hpp"
@@ -36,8 +38,14 @@ int main(int argc, char* argv[]) {
     std::cerr << error.what() << '\n';  // todavia no hay identidad para el log
     return 1;
   }
-  if (argc > 1 && argv[1] != nullptr) {
-    return 1;  // stub de --salud: la implementacion llega en el commit siguiente
+  // HEALTHCHECK de la imagen (MOT-11), que no tiene shell ni curl: el mismo
+  // binario pregunta a /health del motor que corre en el contenedor.
+  if (argc > 1) {
+    if (argc == 2 && std::string_view(argv[1]) == "--salud") {
+      return comprobar_salud(config.puerto) ? 0 : 1;
+    }
+    std::cerr << "uso: motor [--salud]\n";
+    return 2;
   }
 
   Logger logger(config.identidad, std::cout);
