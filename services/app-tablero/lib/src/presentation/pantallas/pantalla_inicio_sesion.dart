@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:app_tablero/src/application/estado_sesion.dart';
 import 'package:app_tablero/src/domain/sesion.dart';
+import 'package:app_tablero/src/presentation/comunes/aviso_error.dart';
 import 'package:app_tablero/src/presentation/comunes/roles.dart';
-import 'package:app_tablero/src/presentation/comunes/tarjeta_error.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Inicio de sesión con el JWT de desarrollo del gateway (APP-08).
@@ -86,11 +86,7 @@ class _PantallaInicioSesionState extends State<PantallaInicioSesion> {
                 ],
               ),
               const SizedBox(height: 24),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: TarjetaError(problema: error),
-                ),
+              if (error != null) AvisoError(problema: error),
               FilledButton(
                 onPressed: cargando ? null : _ingresar,
                 child: cargando
