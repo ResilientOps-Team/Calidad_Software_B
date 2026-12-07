@@ -25,9 +25,9 @@ flutter build web --release      # build en build/web
 ```
 
 La CI ([`ci-app-tablero.yml`](../../.github/workflows/ci-app-tablero.yml)) corre en cada PR que toca la
-app: formato, análisis estático, pruebas con cobertura ≥ 70 % y build web. Además exige el análisis
-estricto: `flutter analyze --fatal-infos` falla también con los avisos `info`. Su check es
-`App tablero · Resultado`.
+app: formato, análisis estático, pruebas con cobertura ≥ 70 %, build web y escenarios E2E en Chrome
+headless. Además exige el análisis estricto: `flutter analyze --fatal-infos` falla también con los
+avisos `info`. Su check es `App tablero · Resultado`.
 
 ## Modelos y repositorios
 
@@ -45,6 +45,42 @@ RFC 9457).
 - Las pruebas de contrato (APP-10, `test/contratos/`) validan contra los `openapi.yaml` de los
   proveedores lo que la app envía y espera; ver
   [api/README.md](api/README.md#pruebas-de-contrato-app-10).
+
+## Pruebas E2E con Gherkin (APP-11)
+
+Los casos de uso del tablero se describen en Gherkin, en español, en
+[`integration_test/features/`](integration_test/features/), y se ejecutan con `integration_test` en
+Chrome headless:
+
+| Característica | Prueba | Escenarios |
+|----------------|--------|------------|
+| [CU-02 · Padrón](integration_test/features/cu02_padron.feature) | [`cu02_padron_test.dart`](integration_test/cu02_padron_test.dart) | Persona encontrada con su linaje, sin resultados, DNI inválido, padrón caído (el resto sigue operativo) y sesión vencida |
+
+- Cada escenario del `.feature` es un `escenario('…')` con el mismo título y sus pasos como
+  comentarios. [`test/bdd/escenarios_test.dart`](test/bdd/escenarios_test.dart) corre con
+  `flutter test` y falla si un escenario no tiene prueba o una prueba no tiene escenario.
+- La app corre completa (pantallas, estado, repositorios HTTP y el cliente del chasis con JWT,
+  `traceparent` y reintentos) contra un gateway simulado
+  ([`integration_test/soporte/`](integration_test/soporte/)) que responde como el emisor de tokens
+  y el padrón, según sus contratos. Solo la red es falsa; la suite contra el compose completo es la
+  de G1 en [`e2e/`](../../e2e/).
+- El escenario de la búsqueda mide el indicador de carga y el tiempo hasta ver los datos
+  (RNF-APP-06: ≤ 1 s); los tiempos quedan en el resumen del job y en el artefacto `e2e-web-tablero`.
+- CU-06 (campañas) se agrega cuando su pantalla llegue a `main`.
+
+Para correrlas en local hace falta Chrome y un [ChromeDriver](https://googlechromelabs.github.io/chrome-for-testing/)
+de la misma versión:
+
+```bash
+chromedriver --port=4444 &
+flutter drive --driver=test_driver/integration_test.dart \
+  --target=integration_test/cu02_padron_test.dart -d web-server --browser-name=chrome
+# Con --no-headless se ve el navegador.
+```
+
+La CI las corre en el job `E2E web (integration_test, Chrome headless)` de
+[`ci-app-tablero.yml`](../../.github/workflows/ci-app-tablero.yml), que forma parte de
+`App tablero · Resultado`.
 
 ## Imagen Docker
 
@@ -78,7 +114,9 @@ app-tablero/
 │       ├── application/     # Estado y casos de uso; no conoce api ni presentation
 │       ├── api/             # Clientes HTTP del gateway; no conoce presentation
 │       └── presentation/    # Widgets y pantallas
-├── test/                    # Pruebas (espejo de lib/) y reglas entre capas
+├── test/                    # Pruebas (espejo de lib/), reglas entre capas y trazabilidad BDD
+├── integration_test/        # E2E en Chrome: features/*.feature (Gherkin) y sus pruebas (APP-11)
+├── test_driver/             # Lado de flutter drive de las pruebas E2E
 ├── web/                     # index.html y manifest.json de Flutter web
 ├── nginx/default.conf       # nginx de la imagen: /health, logs JSON, gzip y caché
 ├── rendimiento/             # Medición de carga, descarga y Lighthouse (APP-18, Node)
