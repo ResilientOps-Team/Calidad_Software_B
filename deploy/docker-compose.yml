@@ -323,8 +323,10 @@ services:
 
   app-tablero:
     <<: *componente
-    profiles: [tablero]  # quitar cuando exista services/app-tablero/Dockerfile (G5)
-    build: ../services/app-tablero
+    build:
+      # Desde la raíz del repo: la app usa chassis/libs/dart (APP-06).
+      context: ..
+      dockerfile: services/app-tablero/Dockerfile
     image: ated/app-tablero:dev
     depends_on: [gateway]
     environment:
