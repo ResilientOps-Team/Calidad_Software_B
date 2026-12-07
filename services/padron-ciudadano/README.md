@@ -83,6 +83,36 @@ Como la fecha debe coincidir, al motor solo se le envían grupos con la misma fe
 llamadas de a lo sumo 10 000 registros (su límite). El motor es un puerto (`MotorCoincidencias`):
 las pruebas lo reemplazan con Mockito.
 
+## API
+
+El contrato es `api/openapi.yaml`. Todas las rutas de `/api/v1` exigen un JWT (HS256, el mismo
+secreto que el emisor de tokens: `ATED_JWT_SECRET`); `/health`, `/ready` y `/metrics` no.
+
+| Ruta | Rol | Respuesta |
+|---|---|---|
+| `POST /api/v1/importaciones` (multipart: `archivo`, `fuente` opcional) | `operador` | 201 consolidada · 202 pendiente · 422 archivo inválido |
+| `GET /api/v1/importaciones/{id}` | cualquiera | estado y contadores |
+| `GET /api/v1/ciudadanos/{id}` · `GET /api/v1/ciudadanos?dni=` | cualquiera | la persona con su linaje (`fuentes`) |
+| `GET /api/v1/productores?cultivo=&region=&pagina=&tamano=` | cualquiera | productores **con correo**, paginados |
+| `GET /productores?…` | sin token | lo mismo, para `notificaciones` dentro de la red de Docker Compose |
+| `GET /api/v1/calidad-datos` | cualquiera | duplicados, inconsistencias y completitud |
+
+El cultivo y la región se comparan sin distinguir mayúsculas ni tildes, y `region` admite varias
+separadas por comas (`PUNO,CUSCO`).
+
+## Si el motor no responde
+
+Una importación primero **guarda** todos sus registros y recién después los consolida. El cliente del
+motor (`MotorHttp`) tiene timeout de 2 s, un solo reintento con espera (solo ante un fallo de
+conexión o un 502, 503 o 504) y un cortacircuitos (Resilience4j). Si aun así no responde, la
+importación queda `pendiente` (HTTP 202, nunca 500) y una tarea la consolida cada 30 s
+(`ated.reintento.cada`) cuando el motor vuelve. El motor solo se consulta si hay registros sin DNI que
+comparar (con DNI, la identidad es el DNI): una importación donde todo trae DNI se consolida aunque
+el motor esté caído.
+
+Se consolida una importación a la vez por instancia. Entre instancias, lo que impide crear dos veces
+a la misma persona con DNI es la restricción única de la base: la transacción que pierde se repite.
+
 ## Estructura
 
 ```
