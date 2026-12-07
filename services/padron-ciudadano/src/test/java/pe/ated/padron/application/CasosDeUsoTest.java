@@ -71,7 +71,8 @@ class CasosDeUsoTest {
         registros,
         unidad,
         consolidar,
-        RELOJ);
+        RELOJ,
+        (nanos, resultado) -> {});
   }
 
   private static byte[] csv(String... filas) {

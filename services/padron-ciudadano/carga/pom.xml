@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Prueba de carga Gatling del padrón (PAD-22 / RNF-PAD-04). Módulo aparte para no
+     contaminar el classpath de producción con el DSL de Gatling. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>pe.ated</groupId>
+  <artifactId>padron-ciudadano-carga</artifactId>
+  <version>0.1.0</version>
+  <name>padron-ciudadano-carga</name>
+  <description>Gatling: /ciudadanos y /productores con 50 usuarios concurrentes</description>
+
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <gatling.version>3.13.5</gatling.version>
+    <gatling-maven-plugin.version>4.13.0</gatling-maven-plugin.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.gatling.highcharts</groupId>
+      <artifactId>gatling-charts-highcharts</artifactId>
+      <version>${gatling.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>io.gatling</groupId>
+        <artifactId>gatling-maven-plugin</artifactId>
+        <version>${gatling-maven-plugin.version}</version>
+        <configuration>
+          <simulationClass>pe.ated.padron.carga.ConsultaPadronSimulation</simulationClass>
+          <resultsFolder>${project.basedir}/reportes</resultsFolder>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

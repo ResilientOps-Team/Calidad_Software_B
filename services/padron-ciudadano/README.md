@@ -163,7 +163,7 @@ los verifica, está en
 | Requisito | Umbral | Cómo se mide |
 |-----------|--------|--------------|
 | Cobertura de pruebas del servicio | **≥ 70 %** (≥ 80 % en `chassis/libs/java`) | JaCoCo en `mvn verify` |
-| Latencia de las APIs | **p95 ≤ 300 ms** con 50 usuarios concurrentes | Gatling y el histograma `http_request_duration_seconds` |
+| Latencia de las APIs | **p95 ≤ 300 ms** con 50 usuarios concurrentes | [Gatling](carga/README.md) y el histograma `http_request_duration_seconds` |
 | Duplicados con el mismo DNI | **0** | Regla de fusión del dominio, restricción única en la BD y `GET /api/v1/calidad-datos` |
 | Motor de coincidencias caído | importación "pendiente", **0** respuestas 5xx | Timeout ≤ 2 s, un reintento y circuit breaker |
 | Calidad del dominio | mutation score **≥ 60 %** | PIT sobre `domain` |

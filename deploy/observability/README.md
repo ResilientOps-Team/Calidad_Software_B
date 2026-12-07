@@ -20,9 +20,11 @@ observability/
 └── grafana/
     ├── provisioning/        # fuente de datos y carga automática de tableros
     └── dashboards/          # tableros versionados (JSON)
-        ├── slos.json        # ATED · SLOs y burn rate (página de inicio)
-        ├── servicios.json   # ATED · Servicios
-        └── logs.json        # ATED · Logs y trazas
+        ├── slos.json                      # ATED · SLOs y burn rate (página de inicio)
+        ├── servicios.json                 # ATED · Servicios
+        ├── g2-padron-ciudadano.json       # ATED · G2 · Padrón (PAD-23)
+        ├── g4-eventos-notificaciones.json # ATED · G4 · Eventos/notif. (EVT-18)
+        └── logs.json                      # ATED · Logs y trazas
 ```
 
 Los tableros se cargan desde el repositorio y Grafana no guarda cambios hechos en la interfaz.
