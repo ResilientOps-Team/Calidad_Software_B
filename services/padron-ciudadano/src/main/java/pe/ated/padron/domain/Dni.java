@@ -7,6 +7,7 @@ public final class Dni {
 
   private static final int CIFRAS = 8;
   private static final int MINIMO_CIFRAS = 6;
+  private static final String INVALIDO = "00000000";
 
   private Dni() {}
 
@@ -32,22 +33,34 @@ public final class Dni {
     if (crudo == null || crudo.isBlank()) {
       return Optional.empty();
     }
-    String texto = crudo.strip();
-    if (texto.length() == CIFRAS + 2 && texto.charAt(CIFRAS) == '-') {
-      if (!VerificadorDni.esValido(texto)) {
-        throw new IllegalArgumentException("el dígito verificador del DNI no coincide");
-      }
-      texto = texto.substring(0, CIFRAS);
+    String digitos = quitarVerificadorSiCorresponde(crudo.strip());
+    exigirSoloDigitosEnRango(digitos);
+    String valor = rellenarCeros(digitos);
+    if (INVALIDO.equals(valor)) {
+      throw new IllegalArgumentException("el DNI 00000000 no es válido");
     }
+    return Optional.of(new Normalizado(valor, digitos.length() < CIFRAS));
+  }
+
+  /** Quita el sufijo {@code -V} tras comprobar el dígito verificador. */
+  private static String quitarVerificadorSiCorresponde(String texto) {
+    if (texto.length() != CIFRAS + 2 || texto.charAt(CIFRAS) != '-') {
+      return texto;
+    }
+    if (!VerificadorDni.esValido(texto)) {
+      throw new IllegalArgumentException("el dígito verificador del DNI no coincide");
+    }
+    return texto.substring(0, CIFRAS);
+  }
+
+  private static void exigirSoloDigitosEnRango(String texto) {
     if (!soloDigitosAscii(texto) || texto.length() < MINIMO_CIFRAS || texto.length() > CIFRAS) {
       throw new IllegalArgumentException("el DNI debe tener 8 dígitos");
     }
-    boolean rellenado = texto.length() < CIFRAS;
-    String valor = "0".repeat(CIFRAS - texto.length()) + texto;
-    if (valor.equals("00000000")) {
-      throw new IllegalArgumentException("el DNI 00000000 no es válido");
-    }
-    return Optional.of(new Normalizado(valor, rellenado));
+  }
+
+  private static String rellenarCeros(String digitos) {
+    return "0".repeat(CIFRAS - digitos.length()) + digitos;
   }
 
   private static boolean soloDigitosAscii(String texto) {

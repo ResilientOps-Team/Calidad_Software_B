@@ -44,9 +44,14 @@ public final class PoliticaFusion {
     this(motor, TAMANO_MAXIMO_LOTE);
   }
 
-  PoliticaFusion(MotorCoincidencias motor, int tamanoLote) {
-    if (tamanoLote < 2) {
-      throw new IllegalArgumentException("un lote necesita al menos dos registros para comparar");
+  /**
+   * @param tamanoLote cuántos registros caben en una llamada al motor (2 a {@value
+   *     #TAMANO_MAXIMO_LOTE}); un lote más chico responde más rápido
+   */
+  public PoliticaFusion(MotorCoincidencias motor, int tamanoLote) {
+    if (tamanoLote < 2 || tamanoLote > TAMANO_MAXIMO_LOTE) {
+      throw new IllegalArgumentException(
+          "el lote debe tener entre 2 y " + TAMANO_MAXIMO_LOTE + " registros");
     }
     this.motor = motor;
     this.tamanoLote = tamanoLote;
@@ -102,18 +107,34 @@ public final class PoliticaFusion {
    * persona, fechas donde todos ya son la misma persona y fechas donde todos tienen DNI.
    */
   private List<List<Nodo>> bloquesParaElMotor(List<Nodo> nodos, Componentes componentes) {
+    return empaquetarEnLotes(gruposComparablesPorFecha(nodos, componentes));
+  }
+
+  private static Map<LocalDate, List<Nodo>> porFechaDeNacimiento(List<Nodo> nodos) {
     Map<LocalDate, List<Nodo>> porFecha = new TreeMap<>();
     for (Nodo nodo : nodos) {
       if (nodo.fecha != null) {
         porFecha.computeIfAbsent(nodo.fecha, f -> new ArrayList<>()).add(nodo);
       }
     }
+    return porFecha;
+  }
+
+  private static List<List<Nodo>> gruposComparablesPorFecha(
+      List<Nodo> nodos, Componentes componentes) {
+    List<List<Nodo>> comparables = new ArrayList<>();
+    for (List<Nodo> grupo : porFechaDeNacimiento(nodos).values()) {
+      if (hayQueComparar(grupo, componentes)) {
+        comparables.add(grupo);
+      }
+    }
+    return comparables;
+  }
+
+  private List<List<Nodo>> empaquetarEnLotes(List<List<Nodo>> grupos) {
     List<List<Nodo>> bloques = new ArrayList<>();
     List<Nodo> actual = new ArrayList<>();
-    for (List<Nodo> grupo : porFecha.values()) {
-      if (!hayQueComparar(grupo, componentes)) {
-        continue;
-      }
+    for (List<Nodo> grupo : grupos) {
       if (!actual.isEmpty() && actual.size() + grupo.size() > tamanoLote) {
         bloques.add(actual);
         actual = new ArrayList<>();
@@ -265,7 +286,8 @@ public final class PoliticaFusion {
       }
     }
 
-    int raiz(int i) {
+    int raiz(int indice) {
+      int i = indice;
       while (padre[i] != i) {
         padre[i] = padre[padre[i]];
         i = padre[i];

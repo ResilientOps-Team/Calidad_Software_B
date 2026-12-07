@@ -112,7 +112,9 @@ services:
     volumes:
       - ./database/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     ports:
-      - "26257:26257"   # SQL (PostgreSQL)
+      # SQL (PostgreSQL) desde tu máquina. En Windows, Hyper-V puede reservar el 26257:
+      # cambia el puerto local con ATED_SQL_PORT en deploy/.env (ver README).
+      - "${ATED_SQL_PORT:-26257}:26257"
       - "8088:8088"     # consola web de CockroachDB
       - "8404:8404"     # estado del balanceador
     healthcheck:
@@ -148,7 +150,7 @@ services:
 
   # Servidor SMTP de pruebas: ningún correo sale a internet.
   mailpit:
-    image: axllent/mailpit:v1.21.0
+    image: axllent/mailpit:v1.34.1
     container_name: mailpit
     restart: unless-stopped
     networks: [ated]
@@ -166,7 +168,7 @@ services:
   # Gateway Traefik: único punto de entrada HTTP. Las rutas /api/v1/* y la validación de JWT
   # se agregan en deploy/gateway/dynamic/ (PLT-15).
   gateway:
-    image: traefik:v3.2
+    image: traefik:v3.8
     container_name: gateway
     restart: unless-stopped
     networks: [ated]
@@ -222,8 +224,10 @@ services:
   # ---------------------------------------------------------------------------
   padron-ciudadano:
     <<: *componente
-    profiles: [padron]   # quitar cuando exista services/padron-ciudadano/Dockerfile (G2)
-    build: ../services/padron-ciudadano
+    # Contexto en la raiz: el servicio compila chassis/libs/java y empaqueta data/ubigeo.
+    build:
+      context: ..
+      dockerfile: services/padron-ciudadano/Dockerfile
     image: ated/padron-ciudadano:dev
     depends_on: *depende-de-bd
     environment:
@@ -235,6 +239,8 @@ services:
       ATED_DB_NAME: padron
       ATED_DB_USER: padron
       ATED_MOTOR_URL: http://motor-coincidencias:8082
+      # El mismo secreto que firma el emisor de tokens: el servicio vuelve a validar el JWT.
+      ATED_JWT_SECRET: ${ATED_JWT_SECRET:-solo-desarrollo-cambiar}
     ports:
       - "8081:8081"
 
@@ -388,7 +394,7 @@ services:
   # Logs (PLT-27): Promtail lee la salida de cada contenedor del proyecto y la envía a Loki.
   # En Grafana, el tablero "ATED · Logs y trazas" busca por trace_id.
   loki:
-    image: grafana/loki:3.3.2
+    image: grafana/loki:3.7.11
     container_name: loki
     restart: unless-stopped
     networks: [ated]
@@ -400,7 +406,7 @@ services:
       - "3100:3100"
 
   promtail:
-    image: grafana/promtail:3.3.2
+    image: grafana/promtail:3.6.8
     container_name: promtail
     restart: unless-stopped
     networks: [ated]

@@ -62,14 +62,17 @@ CREATE INDEX ix_registros_ciudadano ON registros_fuente (ciudadano_id);
 CREATE INDEX ix_registros_pendientes ON registros_fuente (importacion_id) WHERE ciudadano_id IS NULL;
 
 -- Los productores agrarios (de MINAGRI), uno por persona. Los consume notificaciones por
--- cultivo y región, así que el índice sigue ese filtro.
+-- cultivo y región, así que el índice sigue ese filtro. cultivo_clave es el cultivo sin tildes ni
+-- mayúsculas ("maíz" → "maiz"): se filtra por ella para no distinguirlas. La región ya se guarda
+-- en mayúsculas y sin tildes.
 CREATE TABLE productores (
-    ciudadano_id UUID           PRIMARY KEY REFERENCES ciudadanos (id),
-    cultivo      TEXT           NOT NULL,
-    region       TEXT           NOT NULL,
-    correo       TEXT,
-    hectareas    NUMERIC(12, 2),
-    celular      TEXT
+    ciudadano_id  UUID           PRIMARY KEY REFERENCES ciudadanos (id),
+    cultivo       TEXT           NOT NULL,
+    cultivo_clave TEXT           NOT NULL,
+    region        TEXT           NOT NULL,
+    correo        TEXT,
+    hectareas     NUMERIC(12, 2),
+    celular       TEXT
 );
 
-CREATE INDEX ix_productores_cultivo_region ON productores (cultivo, region);
+CREATE INDEX ix_productores_cultivo_region ON productores (cultivo_clave, region);

@@ -227,6 +227,7 @@ El workflow [`ci-motor.yml`](../../.github/workflows/ci-motor.yml) se ejecuta en
 - corre clang-tidy y cppcheck (ver [Análisis estático](#análisis-estático-mot-13));
 - comprueba que el motor reproduce los ejemplos del contrato (`contrato_ejemplos`, con PyYAML y
   jsonschema instalados: aquí no se puede omitir);
+- verifica los pacts de `pacts/` contra el motor real (ver [Pact como proveedor](#pact-como-proveedor-mot-09));
 - si cambia `api/`, revisa el contrato con Spectral.
 
 El check obligatorio es **Motor · Resultado**: falla si algún job falla y pasa si los jobs no aplican al
@@ -399,6 +400,24 @@ curl -X POST localhost:4010/api/v1/agrupar -H 'Content-Type: application/json' \
 - Agregar un campo a una respuesta o un campo opcional a una petición es compatible.
 - Si cambia la fórmula del score, cambia `algoritmo` y se avisa al padrón, que calibra su umbral
   con ella.
+
+## Pact como proveedor (MOT-09)
+
+El padrón (consumidor) graba en [`pacts/`](pacts/) lo que espera del motor; el job
+**Pacts del motor como proveedor** de la CI (workflow reutilizable de PLT-17,
+`chassis/build-logic/ci/pacts.md`) verifica cada pact contra el motor en ejecución con
+`pact_verifier_cli`. Si un cambio del motor rompe lo que el padrón espera, el PR falla
+antes del merge. Mientras la carpeta no exista o esté vacía, el job lo dice y pasa.
+
+En local, con el motor corriendo:
+
+```
+curl -fsSL https://github.com/pact-foundation/pact-reference/releases/download/pact_verifier_cli-v1.4.0/pact-verifier-linux-x86_64.gz | gunzip > pact-verifier && chmod +x pact-verifier
+./pact-verifier --dir pacts --provider-name motor-coincidencias --hostname localhost --port 8082
+```
+
+Los pacts no tienen `providerStates`: las interacciones de `/agrupar` son autosuficientes
+(el motor no guarda estado), así que no hace falta `--state-change-url`.
 
 ## Fuzzing (MOT-18)
 

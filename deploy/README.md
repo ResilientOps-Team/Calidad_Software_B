@@ -26,6 +26,11 @@ docker compose down -v        # apaga y borra los datos
 Para cambiar valores locales (usuario de RabbitMQ, número de workers), copia `.env.example` a
 `.env`. `.env` nunca se versiona.
 
+**Windows: `Ports are not available ... 26257`.** Hyper-V reserva rangos de puertos al
+arrancar (`netsh int ipv4 show excludedportrange protocol=tcp`) y a veces incluye el 26257.
+Pon otro puerto en `deploy/.env`, por ejemplo `ATED_SQL_PORT=36257`. Solo cambia el puerto de
+tu máquina: dentro de Docker los servicios siguen usando `haproxy:26257`.
+
 ## Qué levanta
 
 | Servicio | Puerto en tu máquina | Para qué |
@@ -33,7 +38,7 @@ Para cambiar valores locales (usuario de RabbitMQ, número de workers), copia `.
 | `gateway` (Traefik) | 8080 | Único punto de entrada HTTP. `/ping` responde si está vivo |
 | `emisor-tokens` | — (interno) | Emite JWT de desarrollo y los valida para el gateway |
 | `nodo-norte`, `nodo-centro`, `nodo-sur` | — | CockroachDB, 3 réplicas de cada dato |
-| `haproxy` | 26257 (SQL), 8088 (consola), 8404 (estado) | Balancea entre los nodos vivos |
+| `haproxy` | 26257 (SQL, `ATED_SQL_PORT`), 8088 (consola), 8404 (estado) | Balancea entre los nodos vivos |
 | `rabbitmq` | 5672 (AMQP), 15672 (consola, usuario `ated` / `ated-dev`) | Broker de mensajes |
 | `mailpit` | 1025 (SMTP), 8025 (bandeja web) | Correo de pruebas |
 | `padron-ciudadano` | 8081 | G2 |
@@ -56,7 +61,7 @@ no exista, el servicio queda detrás de un **perfil** para que `docker compose u
 
 | Componente | Perfil | Probarlo antes de quitar el perfil |
 |------------|--------|-------------------------------------|
-| `padron-ciudadano` | `padron` | `docker compose --profile padron up -d --build` |
+| `padron-ciudadano` | — (tiene Dockerfile) | `docker compose up -d --build padron-ciudadano` |
 | `motor-coincidencias` | — (tiene Dockerfile desde MOT-11) | `docker compose up -d --build motor-coincidencias` |
 | `eventos-trazabilidad` | `eventos` | `docker compose --profile eventos up -d --build` |
 | `notificaciones` + worker | `notificaciones` | `docker compose --profile notificaciones up -d --build` |
@@ -121,6 +126,7 @@ así que se pueden volver a correr sin problema:
 | `01-bases-y-usuarios.sql` | Bases `padron`, `eventos`, `notificaciones` y un usuario con el mismo nombre, dueño de su base |
 | `02-replicacion.sql` | Factor de replicación 3 (cada dato en los 3 nodos) |
 | `03-plataforma.sql` | Base `plataforma` con la tabla `latidos`, usada para probar lecturas y escrituras |
+| `04-apagado-ordenado.sql` | Un nodo que se apaga avisa "no listo" 8 s antes de rechazar conexiones (PLT-28) |
 
 Cada servicio recibe `ATED_DB_HOST=haproxy`, `ATED_DB_PORT=26257`, `ATED_DB_NAME` y
 `ATED_DB_USER`. Por ejemplo, la URL JDBC de padrón es
@@ -156,6 +162,17 @@ transacciones ante esos códigos, como recomienda CockroachDB. Además, los nodo
 
 En http://localhost:8404 se ve qué nodos están arriba y en http://localhost:8088 la consola de
 CockroachDB.
+
+### Simulación del incidente completo (PLT-28)
+
+```bash
+docker compose --profile eventos --profile notificaciones up -d
+./scripts/simular-incidente.sh
+```
+
+Con carga de k6, apaga `nodo-centro` y un worker de notificaciones, y mide los SLOs, las
+alertas y la recuperación (≈ 5 minutos). Deja el registro en `simulacion/reportes/`. Qué hacer
+en un incidente real: [runbook de caída de un nodo](../docs/runbooks/caida-nodo-bd.md).
 
 ## Pendiente en otras tareas
 

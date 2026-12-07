@@ -17,11 +17,12 @@ RUN mvn -q -B -DskipTests package \
  && cp "$jar" /build/app.jar
 
 # --- Etapa 2: solo el JRE y el jar ---------------------------------------------------------
-FROM eclipse-temurin:21.0.5_11-jre-alpine
+FROM eclipse-temurin:21-jre-alpine
 ARG PORT=8080
 ENV ATED_PORT=${PORT} \
     JAVA_OPTS="-XX:MaxRAMPercentage=75"
-RUN addgroup -S -g 10001 ated && adduser -S -D -u 10001 -G ated ated
+RUN apk upgrade --no-cache \
+ && addgroup -S -g 10001 ated && adduser -S -D -u 10001 -G ated ated
 WORKDIR /app
 COPY --from=build /build/app.jar app.jar
 USER 10001
