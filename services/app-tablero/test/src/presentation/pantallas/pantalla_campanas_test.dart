@@ -30,6 +30,15 @@ const _rechazo = ErrorApi(
   ),
 );
 
+const _caida = ErrorApi(
+  Problema(
+    status: 503,
+    title: 'Servicio no disponible',
+    detail: 'Notificaciones no responde.',
+    traceId: '0af7651916cd43dd8448eb211c80319c',
+  ),
+);
+
 void main() {
   late _RepositorioFalso repositorio;
 
@@ -73,6 +82,17 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('vacío: sin campaña muestra el formulario', (tester) async {
+    await mostrar(tester);
+
+    for (final etiqueta in ['Nombre', 'Mensaje', 'Cultivo', 'Regiones']) {
+      expect(find.widgetWithText(TextFormField, etiqueta), findsOneWidget);
+    }
+    expect(find.widgetWithText(FilledButton, 'Crear campaña'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    verifyZeroInteractions(repositorio);
+  });
+
   testWidgets('sin datos no crea la campaña', (tester) async {
     await mostrar(tester);
 
@@ -98,7 +118,7 @@ void main() {
     expect(nueva.criterios.regiones, ['LA LIBERTAD', 'AREQUIPA']);
   });
 
-  testWidgets('muestra el progreso mientras crea', (tester) async {
+  testWidgets('cargando: muestra el progreso mientras crea', (tester) async {
     final respuesta = Completer<Campana>();
     when(() => repositorio.crear(any())).thenAnswer((_) => respuesta.future);
     await mostrar(tester);
@@ -114,7 +134,7 @@ void main() {
     expect(find.text('La campaña terminó.'), findsOneWidget);
   });
 
-  testWidgets('sigue el avance cada 2 s hasta que termina', (tester) async {
+  testWidgets('datos: sigue el avance hasta que termina', (tester) async {
     when(() => repositorio.crear(any()))
         .thenAnswer((_) async => _campana(EstadoCampana.enCola));
     final avances = [
@@ -146,7 +166,7 @@ void main() {
     verify(() => repositorio.obtener('c-1')).called(2);
   });
 
-  testWidgets('si el POST falla no reintenta', (tester) async {
+  testWidgets('error: si el POST falla no reintenta', (tester) async {
     when(() => repositorio.crear(any()))
         .thenAnswer((_) => Future<Campana>.error(_rechazo));
     await mostrar(tester);
@@ -160,6 +180,32 @@ void main() {
     );
     expect(find.widgetWithText(FilledButton, 'Crear campaña'), findsOneWidget);
     verify(() => repositorio.crear(any())).called(1);
+  });
+
+  testWidgets('error: una consulta fallida se muestra y sigue', (tester) async {
+    when(() => repositorio.crear(any()))
+        .thenAnswer((_) async => _campana(EstadoCampana.enviando));
+    final respuestas = <Future<Campana> Function()>[
+      () => Future<Campana>.error(_caida),
+      () async => _campana(EstadoCampana.completada, enviados: 200),
+    ];
+    when(() => repositorio.obtener('c-1'))
+        .thenAnswer((_) => respuestas.removeAt(0)());
+    await mostrar(tester);
+    await llenarYCrear(tester);
+
+    await esperarConsulta(tester);
+    expect(find.text('Servicio no disponible'), findsOneWidget);
+    expect(find.text('Estado: Enviando'), findsOneWidget);
+    expect(
+      find.text('El avance se actualiza cada 2 segundos.'),
+      findsOneWidget,
+    );
+
+    await esperarConsulta(tester);
+    expect(find.text('Servicio no disponible'), findsNothing);
+    expect(find.text('Estado: Completada'), findsOneWidget);
+    verify(() => repositorio.obtener('c-1')).called(2);
   });
 
   testWidgets('al terminar permite crear otra campaña', (tester) async {

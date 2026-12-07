@@ -31,6 +31,9 @@ add_executable(motor_tests
   test_sli.cpp
 )
 target_link_libraries(motor_tests PRIVATE motor_dominio motor_api motor_avisos GTest::gtest_main)
+# La versión esperada sale de project(VERSION) igual que la del servicio, para que la prueba no se
+# rompa cuando release-please sube la versión en CMakeLists.txt.
+target_compile_definitions(motor_tests PRIVATE MOTOR_VERSION_ESPERADA="${PROJECT_VERSION}")
 
 include(GoogleTest)
 # PRE_TEST: las pruebas se listan al correr ctest, no al compilar. Con
