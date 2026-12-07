@@ -112,7 +112,9 @@ services:
     volumes:
       - ./database/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     ports:
-      - "26257:26257"   # SQL (PostgreSQL)
+      # SQL (PostgreSQL) desde tu máquina. En Windows, Hyper-V puede reservar el 26257:
+      # cambia el puerto local con ATED_SQL_PORT en deploy/.env (ver README).
+      - "${ATED_SQL_PORT:-26257}:26257"
       - "8088:8088"     # consola web de CockroachDB
       - "8404:8404"     # estado del balanceador
     healthcheck:
