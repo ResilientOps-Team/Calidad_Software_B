@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/ResilientOps-Team/Calidad_Software_B/compare/app-tablero-v0.2.0...app-tablero-v0.3.0) (2026-12-07)
+
+
+### Funcionalidades
+
+* **tablero:** panel de los SLOs del módulo 7 leyendo Prometheus ([e2d201c](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/e2d201cc8205875694c6b530fe5ad7a79d4918f8))
+
 ## [0.2.0](https://github.com/ResilientOps-Team/Calidad_Software_B/compare/app-tablero-v0.1.0...app-tablero-v0.2.0) (2026-12-07)
 
 

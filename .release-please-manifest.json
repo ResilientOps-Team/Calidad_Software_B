@@ -3,5 +3,5 @@
   "services/motor-coincidencias": "0.2.0",
   "services/eventos-trazabilidad": "0.2.0",
   "services/notificaciones": "0.2.0",
-  "services/app-tablero": "0.2.0"
+  "services/app-tablero": "0.3.0"
 }
