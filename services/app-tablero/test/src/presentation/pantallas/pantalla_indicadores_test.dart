@@ -38,12 +38,22 @@ const _caida = ErrorApi(
 void main() {
   late _RepositorioFalso repositorio;
 
+  setUpAll(() => registerFallbackValue(NivelGeografico.region));
+
+  /// Responde [regiones] al pedir el nivel región y `_provincias` al pedir
+  /// el nivel provincia.
+  void responder(Future<Indicadores> Function() regiones) {
+    when(() => repositorio.obtener(nivel: any(named: 'nivel'))).thenAnswer(
+      (invocacion) =>
+          NivelGeografico.provincia == invocacion.namedArguments[#nivel]
+              ? Future<Indicadores>.value(_provincias)
+              : regiones(),
+    );
+  }
+
   setUp(() {
     repositorio = _RepositorioFalso();
-    when(() => repositorio.obtener(nivel: NivelGeografico.region))
-        .thenAnswer((_) async => _regiones);
-    when(() => repositorio.obtener(nivel: NivelGeografico.provincia))
-        .thenAnswer((_) async => _provincias);
+    responder(() async => _regiones);
   });
 
   /// Pantalla alta para que la lista completa quepa sin desplazarse.
@@ -65,8 +75,7 @@ void main() {
 
   testWidgets('cargando: muestra el progreso al abrir', (tester) async {
     final respuesta = Completer<Indicadores>();
-    when(() => repositorio.obtener(nivel: NivelGeografico.region))
-        .thenAnswer((_) => respuesta.future);
+    responder(() => respuesta.future);
 
     await mostrar(tester);
 
@@ -123,8 +132,8 @@ void main() {
   });
 
   testWidgets('vacío: un nivel sin eventos lo explica', (tester) async {
-    when(() => repositorio.obtener(nivel: NivelGeografico.region)).thenAnswer(
-      (_) async => const Indicadores(
+    responder(
+      () async => const Indicadores(
         nivel: NivelGeografico.region,
         indicadores: [],
       ),
@@ -139,14 +148,12 @@ void main() {
   });
 
   testWidgets('error: muestra el problema y reintenta', (tester) async {
-    when(() => repositorio.obtener(nivel: NivelGeografico.region))
-        .thenAnswer((_) => Future<Indicadores>.error(_caida));
+    responder(() => Future<Indicadores>.error(_caida));
     await mostrar(tester);
 
     expect(find.text('Servicio no disponible'), findsOneWidget);
 
-    when(() => repositorio.obtener(nivel: NivelGeografico.region))
-        .thenAnswer((_) async => _regiones);
+    responder(() async => _regiones);
     await tester.tap(find.widgetWithText(FilledButton, 'Reintentar'));
     await tester.pump();
     await tester.pump();

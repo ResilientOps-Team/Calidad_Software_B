@@ -129,24 +129,46 @@ class _PantallaIndicadoresState extends State<PantallaIndicadores> {
         style: Theme.of(context).textTheme.titleMedium,
       ),
       for (final indicador in ordenados)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(indicador.nombre),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Ubigeo ${indicador.codigo}'),
-              const SizedBox(height: 4),
-              LinearProgressIndicator(
-                value: maximo <= 0 ? 0 : indicador.totalEventos / maximo,
-                semanticsLabel: indicador.nombre,
-                semanticsValue: '${indicador.totalEventos} eventos',
-              ),
-            ],
-          ),
-          trailing: Text('${indicador.totalEventos}'),
+        _FilaIndicador(
+          indicador: indicador,
+          proporcion: maximo <= 0 ? 0 : indicador.totalEventos / maximo,
         ),
     ];
+  }
+}
+
+/// Un ubigeo con su total de eventos y una barra relativa al mayor.
+class _FilaIndicador extends StatelessWidget {
+  const _FilaIndicador({required this.indicador, required this.proporcion});
+
+  final Indicador indicador;
+
+  /// Total del ubigeo dividido entre el mayor total de la lista, de 0 a 1.
+  final double proporcion;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(indicador.nombre)),
+              Text('${indicador.totalEventos}'),
+            ],
+          ),
+          Text('Ubigeo ${indicador.codigo}'),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(
+            value: proporcion,
+            semanticsLabel: indicador.nombre,
+            semanticsValue: '${indicador.totalEventos} eventos',
+          ),
+        ],
+      ),
+    );
   }
 }
 
