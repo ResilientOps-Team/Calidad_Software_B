@@ -240,8 +240,10 @@ services:
 
   motor-coincidencias:
     <<: *componente
-    profiles: [motor]    # quitar cuando exista services/motor-coincidencias/Dockerfile (G3)
-    build: ../services/motor-coincidencias
+    # Contexto en la raiz: el motor compila chassis/libs/cpp (MOT-11).
+    build:
+      context: ..
+      dockerfile: services/motor-coincidencias/Dockerfile
     image: ated/motor-coincidencias:dev
     environment:
       ATED_SERVICE_NAME: motor-coincidencias
