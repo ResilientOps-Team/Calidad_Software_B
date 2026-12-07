@@ -8,9 +8,9 @@ name: Quality gates
 # los componentes que cambiaron y que ya tienen proyecto); un job saltado por `if` cuenta como
 # éxito. El check obligatorio en `main` es `Quality gates · Resultado`.
 #
-# El motor, eventos y notificaciones tienen su propio workflow (ci-motor.yml, ci-eventos.yml,
-# ci-notificaciones.yml) con su check obligatorio `<Componente> · Resultado`. Aquí solo se les
-# aplica la conformidad del chasis contra su imagen.
+# El motor, eventos, notificaciones y la app tablero tienen su propio workflow (ci-motor.yml,
+# ci-eventos.yml, ci-notificaciones.yml, ci-app-tablero.yml) con su check `<Componente> · Resultado`.
+# Aquí solo se les aplica la conformidad del chasis contra su imagen.
 on:
   pull_request:
     branches: [main]
@@ -32,7 +32,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       padron: ${{ steps.filtro.outputs.padron }}
-      tablero: ${{ steps.filtro.outputs.tablero }}
       chasis-python: ${{ steps.filtro.outputs.chasis-python }}
       herramienta-conformidad: ${{ steps.filtro.outputs.herramienta-conformidad }}
       conformidad: ${{ steps.filtro.outputs.conformidad }}
@@ -55,15 +54,6 @@ jobs:
     uses: ./.github/workflows/reutilizable-java.yml
     with:
       working-directory: services/padron-ciudadano
-      coverage-min: 70
-
-  tablero:
-    name: App tablero
-    needs: cambios
-    if: ${{ needs.cambios.outputs.tablero == 'true' }}
-    uses: ./.github/workflows/reutilizable-flutter.yml
-    with:
-      working-directory: services/app-tablero
       coverage-min: 70
 
   chasis-python:
@@ -161,7 +151,6 @@ jobs:
     needs:
       - cambios
       - padron
-      - tablero
       - chasis-python
       - herramienta-conformidad
       - conformidad
