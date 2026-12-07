@@ -142,6 +142,40 @@ jobs:
             --error-exitcode=99 --track-origins=yes \
             ./build/tests/motor_tests
 
+  analisis-estatico:
+    name: Análisis estático (clang-tidy, cppcheck)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.motor == 'true' }}
+    # MOT-13: 0 avisos de bugprone-* y cert-* (reglas en .clang-tidy) y 0 de
+    # cppcheck en el codigo de produccion del motor y de chassis/libs/cpp.
+    # Imagen fija: clang-tidy 18 y cppcheck 2.13 de apt. Con ubuntu-latest, un
+    # cambio de imagen traeria checks nuevos sin que cambie el codigo.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/motor-coincidencias
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar clang-tidy y cppcheck
+        working-directory: /
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-tidy cppcheck
+          clang-tidy --version
+          cppcheck --version
+      - name: Configurar (solo compile_commands.json)
+        run: cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - name: clang-tidy
+        run: |
+          run-clang-tidy -p build -config-file "$PWD/.clang-tidy" -quiet \
+            '/(services/motor-coincidencias|chassis/libs/cpp)/src/'
+      - name: cppcheck
+        run: |
+          cppcheck --error-exitcode=1 --inline-suppr --quiet --std=c++20 \
+            --enable=warning,performance,portability \
+            -I src -I ../../chassis/libs/cpp/include src ../../chassis/libs/cpp/src
+
   ejemplos-contrato:
     name: Ejemplos del contrato contra el motor
     needs: cambios
@@ -194,7 +228,7 @@ jobs:
 
   resultado:
     name: Motor · Resultado
-    needs: [cambios, cpp, version-minima, valgrind, ejemplos-contrato, contrato]
+    needs: [cambios, cpp, version-minima, valgrind, analisis-estatico, ejemplos-contrato, contrato]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

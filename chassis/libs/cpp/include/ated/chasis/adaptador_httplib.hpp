@@ -17,7 +17,7 @@ namespace ated::chasis {
 
 // Limite del cuerpo de una peticion: 16 MiB, el del contrato del motor. Uno
 // mayor recibe 413.
-inline constexpr std::size_t kLimiteCuerpo = 16 * 1024 * 1024;
+inline constexpr std::size_t kLimiteCuerpo = std::size_t{16} * 1024 * 1024;
 
 // Etiqueta `route` de las peticiones que no coinciden con ninguna ruta: una
 // sola serie en lugar de una por URL.

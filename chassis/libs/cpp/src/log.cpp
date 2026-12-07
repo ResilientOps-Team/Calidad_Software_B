@@ -30,9 +30,11 @@ std::string timestamp_utc(std::chrono::system_clock::time_point instante) {
   std::tm fecha{};
   gmtime_r(&segundos, &fecha);
   char sin_ms[24];
-  std::strftime(sin_ms, sizeof sin_ms, "%Y-%m-%dT%H:%M:%S", &fecha);
+  // No pueden truncar: "AAAA-MM-DDTHH:MM:SS" son 19 caracteres y, con ".mmmZ",
+  // 24; los buffers son de 24 y 32.
+  static_cast<void>(std::strftime(sin_ms, sizeof sin_ms, "%Y-%m-%dT%H:%M:%S", &fecha));
   char completo[32];
-  std::snprintf(completo, sizeof completo, "%s.%03dZ", sin_ms, ms);
+  static_cast<void>(std::snprintf(completo, sizeof completo, "%s.%03dZ", sin_ms, ms));
   return completo;
 }
 

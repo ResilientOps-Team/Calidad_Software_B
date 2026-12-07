@@ -18,7 +18,7 @@ std::string mapear_acentuada(unsigned char sufijo) {
     case 0x89: case 0xA9: return "E";             // É é
     case 0x8D: case 0xAD: return "I";             // Í í
     case 0x93: case 0xB3: return "O";             // Ó ó
-    case 0x9A: case 0xBA: return "U";             // Ú ú
+    case 0x9A: case 0xBA:                         // Ú ú
     case 0x9C: case 0xBC: return "U";             // Ü ü
     case 0x91: case 0xB1: return "\xC3\x91";      // Ñ ñ se conserva como Ñ
     default:

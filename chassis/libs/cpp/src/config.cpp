@@ -10,8 +10,10 @@ namespace ated::chasis {
 namespace {
 
 // Valor de la variable, o el de por defecto si falta o esta vacia.
+// `por_defecto` va por valor a proposito: llega como temporal o con std::move y
+// se devuelve movido; con const& habria una copia al devolverlo.
 std::string leer_o(const LectorEntorno& entorno, const std::string& nombre,
-                   std::string por_defecto) {
+                   std::string por_defecto) {  // cppcheck-suppress passedByValue
   auto valor = entorno(nombre);
   if (!valor || valor->empty()) {
     return por_defecto;
