@@ -44,9 +44,14 @@ public final class PoliticaFusion {
     this(motor, TAMANO_MAXIMO_LOTE);
   }
 
-  PoliticaFusion(MotorCoincidencias motor, int tamanoLote) {
-    if (tamanoLote < 2) {
-      throw new IllegalArgumentException("un lote necesita al menos dos registros para comparar");
+  /**
+   * @param tamanoLote cuántos registros caben en una llamada al motor (2 a {@value
+   *     #TAMANO_MAXIMO_LOTE}); un lote más chico responde más rápido
+   */
+  public PoliticaFusion(MotorCoincidencias motor, int tamanoLote) {
+    if (tamanoLote < 2 || tamanoLote > TAMANO_MAXIMO_LOTE) {
+      throw new IllegalArgumentException(
+          "el lote debe tener entre 2 y " + TAMANO_MAXIMO_LOTE + " registros");
     }
     this.motor = motor;
     this.tamanoLote = tamanoLote;
