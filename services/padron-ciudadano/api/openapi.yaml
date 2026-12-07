@@ -1,0 +1,847 @@
+openapi: 3.1.0
+info:
+  title: Padrón Ciudadano
+  version: 1.0.0
+  summary: Importa fuentes heterogéneas y consolida un ID único por persona, con su linaje.
+  description: |
+    Contrato v1 de `padron-ciudadano` (ATED-Perú), diseñado antes de implementar (ADR 0006).
+    Consumidores: `app-tablero` (G5, por el gateway) y `notificaciones` (G4, `GET /productores`).
+
+    **Consolidación.** Cada importación lee un CSV de una fuente (MINAGRI, MINSA o PRODUCE), guarda
+    cada fila como un `RegistroFuente` (el linaje) y la asocia a un `Ciudadano` con ID único. Dos
+    registros son la misma persona si tienen el mismo DNI o, sin DNI, si `motor-coincidencias`
+    los agrupa con similitud ≥ 0,92 y la misma fecha de nacimiento.
+
+    **Importación pendiente.** Si el motor no responde, la importación no falla con 500: los
+    registros se guardan, la importación queda en estado `pendiente` (respuesta 202) y se
+    consolida cuando el motor vuelve.
+
+    **Autenticación.** Todas las rutas de `/api/v1` exigen `Authorization: Bearer <JWT>` con uno
+    de los roles `operador`, `funcionario` o `autoridad`. Importar exige el rol `operador`. El
+    gateway valida el JWT y el servicio lo vuelve a validar. `/health`, `/ready` y `/metrics` no
+    exigen token.
+
+    **Ruta interna para notificaciones.** `GET /productores` (sin `/api/v1`) es la misma operación
+    que `GET /api/v1/productores`, pero sin token: solo se llama desde la red interna de Docker
+    Compose y el gateway no la publica (como el motor, es un servicio interno para este consumidor).
+
+    **Errores.** Todos usan `application/problem+json`
+    ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html)) con `trace_id`.
+
+    **Compatibilidad.** Los clientes deben ignorar los campos de respuesta que no conozcan: se
+    pueden agregar campos sin cambiar de versión.
+  contact:
+    name: G2 · Padrón Ciudadano
+    url: https://github.com/ResilientOps-Team/Calidad_Software_B/tree/main/services/padron-ciudadano
+servers:
+  - url: http://localhost:8080
+    description: Gateway (desarrollo local); valida el JWT
+  - url: http://localhost:8081
+    description: Servicio directo (desarrollo local)
+  - url: http://padron-ciudadano:8081
+    description: Red interna de Docker Compose
+security:
+  - bearerAuth: []
+tags:
+  - name: importaciones
+    description: Carga de CSV de las fuentes y su consolidación.
+  - name: ciudadanos
+    description: Consulta de ciudadanos con el linaje de sus datos.
+  - name: productores
+    description: Segmentación de productores, consumida por `notificaciones`.
+  - name: calidad
+    description: Reporte de calidad de datos.
+  - name: chasis
+    description: Salud y métricas comunes a todos los servicios (estándar del chasis, §2.3).
+paths:
+  /api/v1/importaciones:
+    post:
+      tags: [importaciones]
+      operationId: crearImportacion
+      summary: Importa un CSV de una fuente
+      description: |
+        Lee el CSV, guarda un `RegistroFuente` por cada fila válida y consolida las personas.
+        Cada fuente tiene su propio formato (columnas, separador, apellidos juntos o separados).
+        Si no se indica `fuente`, se detecta por las columnas de la primera línea.
+
+        Una fila inválida (sin nombres o apellido, con DNI de formato incorrecto) no detiene la
+        importación: se cuenta en `registros_invalidos` y se detalla en `errores`.
+
+        Requiere el rol `operador`.
+      x-roles: [operador]
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [archivo]
+              properties:
+                archivo:
+                  type: string
+                  format: binary
+                  description: CSV en UTF-8 (se acepta BOM). Máximo 20 MiB.
+                fuente:
+                  $ref: '#/components/schemas/Fuente'
+            encoding:
+              archivo:
+                contentType: text/csv
+      responses:
+        '201':
+          description: Importación completada y consolidada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Importacion'
+              examples:
+                completada:
+                  value:
+                    id: 6f1c2a52-4f0e-4a37-9d7e-0b1e7a3f9c11
+                    fuente: MINAGRI
+                    estado: completada
+                    registros_leidos: 4
+                    registros_invalidos: 0
+                    ciudadanos_nuevos: 3
+                    duplicados_fusionados: 1
+                    errores: []
+                    creada_en: '2026-12-07T15:04:05Z'
+                    completada_en: '2026-12-07T15:04:06Z'
+        '202':
+          description: |
+            Registros guardados, pero `motor-coincidencias` no respondió: la importación queda
+            `pendiente` y se consolida cuando el motor vuelva. No es un error.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Importacion'
+              examples:
+                pendiente:
+                  value:
+                    id: 0d9b0b5a-33de-4d83-8a51-3b6f2c1f5e22
+                    fuente: MINSA
+                    estado: pendiente
+                    registros_leidos: 100
+                    registros_invalidos: 0
+                    ciudadanos_nuevos: 0
+                    duplicados_fusionados: 0
+                    errores: []
+                    creada_en: '2026-12-07T15:10:00Z'
+                    completada_en: null
+        '400':
+          $ref: '#/components/responses/PeticionInvalida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SinPermiso'
+        '413':
+          $ref: '#/components/responses/ArchivoDemasiadoGrande'
+        '415':
+          $ref: '#/components/responses/TipoNoSoportado'
+        '422':
+          $ref: '#/components/responses/ValidacionFallida'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /api/v1/importaciones/{id}:
+    get:
+      tags: [importaciones]
+      operationId: obtenerImportacion
+      summary: Consulta el estado de una importación
+      description: Sirve para saber si una importación `pendiente` ya se consolidó.
+      x-roles: [operador, funcionario, autoridad]
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+        - $ref: '#/components/parameters/IdUuid'
+      responses:
+        '200':
+          description: La importación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Importacion'
+        '400':
+          $ref: '#/components/responses/PeticionInvalida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /api/v1/ciudadanos/{id}:
+    get:
+      tags: [ciudadanos]
+      operationId: obtenerCiudadano
+      summary: Consulta un ciudadano por su ID único
+      description: Incluye el linaje, o sea la lista de `RegistroFuente` de los que salió cada dato.
+      x-roles: [operador, funcionario, autoridad]
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+        - $ref: '#/components/parameters/IdUuid'
+      responses:
+        '200':
+          description: El ciudadano con sus fuentes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ciudadano'
+        '400':
+          $ref: '#/components/responses/PeticionInvalida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /api/v1/ciudadanos:
+    get:
+      tags: [ciudadanos]
+      operationId: buscarCiudadanoPorDni
+      summary: Busca un ciudadano por DNI
+      description: Devuelve el mismo documento que `GET /ciudadanos/{id}`, con el linaje de fuentes.
+      x-roles: [operador, funcionario, autoridad]
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+        - name: dni
+          in: query
+          required: true
+          description: DNI de 8 dígitos.
+          schema:
+            type: string
+            pattern: '^[0-9]{8}$'
+          example: '00000001'
+      responses:
+        '200':
+          description: El ciudadano con ese DNI.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ciudadano'
+        '400':
+          $ref: '#/components/responses/PeticionInvalida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          $ref: '#/components/responses/NoEncontrado'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /api/v1/productores:
+    get:
+      tags: [productores]
+      operationId: listarProductores
+      summary: Lista productores por cultivo y región
+      description: |
+        Productores con correo (los que se pueden notificar), filtrados por cultivo y región y
+        paginados. Orden estable por `id`. Sin resultados responde 200 con `items: []` y `total: 0`.
+      x-roles: [operador, funcionario, autoridad]
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+        - $ref: '#/components/parameters/Cultivo'
+        - $ref: '#/components/parameters/Region'
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          $ref: '#/components/responses/PaginaProductores'
+        '400':
+          $ref: '#/components/responses/PeticionInvalida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /productores:
+    get:
+      tags: [productores]
+      operationId: listarProductoresInterno
+      summary: Lista productores (ruta interna para notificaciones)
+      description: |
+        Misma operación que `GET /api/v1/productores`, sin token. Solo para llamadas entre
+        servicios dentro de la red de Docker Compose; el gateway no la publica.
+        Es la ruta que usa el pact `notificaciones` → `padron-ciudadano`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+        - $ref: '#/components/parameters/Cultivo'
+        - $ref: '#/components/parameters/Region'
+        - $ref: '#/components/parameters/Pagina'
+        - $ref: '#/components/parameters/Tamano'
+      responses:
+        '200':
+          $ref: '#/components/responses/PaginaProductores'
+        '400':
+          $ref: '#/components/responses/PeticionInvalida'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /api/v1/calidad-datos:
+    get:
+      tags: [calidad]
+      operationId: obtenerCalidadDatos
+      summary: Reporte de calidad de datos
+      description: |
+        Duplicados detectados, inconsistencias y completitud de todo lo importado. Lo muestra el
+        tablero (CU-03).
+      x-roles: [operador, funcionario, autoridad]
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: El reporte actual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReporteCalidadDatos'
+              examples:
+                reporte:
+                  value:
+                    generado_en: '2026-12-07T15:20:00Z'
+                    registros_importados: 237
+                    ciudadanos_unicos: 200
+                    duplicados: 37
+                    inconsistencias:
+                      total: 14
+                      por_tipo:
+                        dni_ausente: 12
+                        dni_formato_invalido: 1
+                        fecha_nacimiento_ausente: 1
+                        conflicto_fecha_nacimiento: 0
+                    completitud: 96.4
+                    completitud_por_campo:
+                      dni: 94.9
+                      nombres: 100
+                      apellido_paterno: 100
+                      apellido_materno: 96.2
+                      fecha_nacimiento: 99.6
+                    por_fuente:
+                      - { fuente: MINAGRI, registros: 92, completitud: 95.1 }
+                      - { fuente: MINSA, registros: 101, completitud: 99.2 }
+                      - { fuente: PRODUCE, registros: 44, completitud: 92.8 }
+                    importaciones_pendientes: 0
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '500':
+          $ref: '#/components/responses/ErrorInterno'
+        default:
+          $ref: '#/components/responses/OtroError'
+  /health:
+    get:
+      tags: [chasis]
+      operationId: salud
+      summary: Indica si el proceso está vivo
+      description: Responde en menos de 200 ms. No comprueba dependencias.
+      security: []
+      responses:
+        '200':
+          description: El proceso está vivo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+              examples:
+                vivo:
+                  value: { status: UP, service: padron-ciudadano, version: 0.1.0, node: centro }
+  /ready:
+    get:
+      tags: [chasis]
+      operationId: preparado
+      summary: Indica si el servicio puede atender peticiones
+      description: Comprueba la base de datos. 200 si responde; 503 si no.
+      security: []
+      responses:
+        '200':
+          description: Todas las dependencias responden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+        '503':
+          description: Alguna dependencia no responde.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EstadoServicio'
+  /metrics:
+    get:
+      tags: [chasis]
+      operationId: metricas
+      summary: Métricas en formato Prometheus
+      description: |
+        Incluye `http_requests_total` y `http_request_duration_seconds`, con las etiquetas
+        `service`, `route` y `status`.
+      security: []
+      responses:
+        '200':
+          description: Texto de Prometheus.
+          content:
+            text/plain:
+              schema:
+                type: string
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT HS256 emitido por `emisor-tokens` (`POST /auth/token` en el gateway). Claims: `sub`,
+        `rol` (`operador`, `funcionario` o `autoridad`) y `exp`.
+  parameters:
+    Traceparent:
+      name: traceparent
+      in: header
+      required: false
+      description: |
+        Cabecera W3C Trace Context. Si no llega o es inválida, el servicio genera una traza nueva.
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
+      example: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+    IdUuid:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Cultivo:
+      name: cultivo
+      in: query
+      required: false
+      description: Cultivo exacto, sin distinguir mayúsculas ni tildes.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 60
+      example: fresa
+    Region:
+      name: region
+      in: query
+      required: false
+      description: |
+        Una región o varias separadas por comas, sin distinguir mayúsculas ni tildes.
+        Sin este filtro se incluyen todas.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+      example: PUNO
+    Pagina:
+      name: pagina
+      in: query
+      required: false
+      description: Número de página, desde 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Tamano:
+      name: tamano
+      in: query
+      required: false
+      description: Elementos por página.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+  schemas:
+    EstadoServicio:
+      type: object
+      required: [status, service, version, node]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        service:
+          type: string
+          description: Nombre del servicio (`ATED_SERVICE_NAME`).
+        version:
+          type: string
+          description: Versión del servicio.
+        node:
+          type: string
+          description: Nodo o réplica que responde (`ATED_NODO`).
+    Fuente:
+      type: string
+      enum: [MINAGRI, MINSA, PRODUCE]
+      description: Ministerio simulado del que viene el CSV.
+    Dni:
+      type: string
+      pattern: '^[0-9]{8}$'
+      description: DNI de 8 dígitos.
+    Importacion:
+      type: object
+      required: [id, fuente, estado, registros_leidos, registros_invalidos, ciudadanos_nuevos, duplicados_fusionados, errores, creada_en]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fuente:
+          $ref: '#/components/schemas/Fuente'
+        estado:
+          type: string
+          enum: [completada, pendiente]
+          description: |
+            `pendiente`: los registros se guardaron pero `motor-coincidencias` no respondió, así
+            que aún no se consolidaron.
+        registros_leidos:
+          type: integer
+          minimum: 0
+          description: Filas de datos del CSV (sin la cabecera).
+        registros_invalidos:
+          type: integer
+          minimum: 0
+          description: Filas rechazadas; el detalle está en `errores`.
+        ciudadanos_nuevos:
+          type: integer
+          minimum: 0
+          description: Ciudadanos que no existían antes de esta importación.
+        duplicados_fusionados:
+          type: integer
+          minimum: 0
+          description: Registros que se asociaron a un ciudadano ya existente o repetido en el lote.
+        errores:
+          type: array
+          maxItems: 100
+          description: Hasta 100 filas rechazadas.
+          items:
+            $ref: '#/components/schemas/ErrorFila'
+        creada_en:
+          type: string
+          format: date-time
+        completada_en:
+          type: [string, 'null']
+          format: date-time
+    ErrorFila:
+      type: object
+      required: [fila, detalle]
+      properties:
+        fila:
+          type: integer
+          minimum: 2
+          description: Número de línea del CSV (la cabecera es la 1).
+        detalle:
+          type: string
+    Ciudadano:
+      type: object
+      required: [id, nombres, apellido_paterno, fuentes, creado_en]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: ID único de la persona en el padrón.
+        dni:
+          oneOf:
+            - $ref: '#/components/schemas/Dni'
+            - type: 'null'
+        nombres:
+          type: string
+        apellido_paterno:
+          type: string
+        apellido_materno:
+          type: [string, 'null']
+        fecha_nacimiento:
+          type: [string, 'null']
+          format: date
+        ubigeo:
+          type: [string, 'null']
+          pattern: '^[0-9]{6}$'
+          description: Código INEI del domicilio, si alguna fuente lo trae.
+        fuentes:
+          type: array
+          minItems: 1
+          description: Linaje. Un elemento por cada registro de fuente que se asoció a la persona.
+          items:
+            $ref: '#/components/schemas/RegistroFuente'
+        creado_en:
+          type: string
+          format: date-time
+    RegistroFuente:
+      type: object
+      required: [id, fuente, codigo_origen, importacion_id, fecha_importacion, datos]
+      properties:
+        id:
+          type: string
+          format: uuid
+        fuente:
+          $ref: '#/components/schemas/Fuente'
+        codigo_origen:
+          type: string
+          description: Identificador del registro en la fuente (por ejemplo `MINAGRI-0000001`).
+        importacion_id:
+          type: string
+          format: uuid
+        fecha_importacion:
+          type: string
+          format: date-time
+        datos:
+          type: object
+          description: Datos crudos de la fila, tal como vinieron en el CSV (nombre de columna → valor).
+          additionalProperties:
+            type: string
+    Productor:
+      type: object
+      required: [id, cultivo, region, correo]
+      properties:
+        id:
+          type: string
+          description: Identificador del productor.
+        ciudadano_id:
+          type: string
+          format: uuid
+        cultivo:
+          type: string
+        region:
+          type: string
+          description: Departamento, en mayúsculas.
+        correo:
+          type: string
+          pattern: '^[^@\s]+@[^@\s]+$'
+        hectareas:
+          type: [number, 'null']
+          minimum: 0
+    PaginaProductores:
+      type: object
+      required: [items, total, pagina, tamano]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Productor'
+        total:
+          type: integer
+          minimum: 0
+          description: Productores que cumplen el filtro, en todas las páginas.
+        pagina:
+          type: integer
+          minimum: 1
+        tamano:
+          type: integer
+          minimum: 1
+    ReporteCalidadDatos:
+      type: object
+      required: [generado_en, registros_importados, ciudadanos_unicos, duplicados, inconsistencias, completitud, completitud_por_campo, por_fuente, importaciones_pendientes]
+      properties:
+        generado_en:
+          type: string
+          format: date-time
+        registros_importados:
+          type: integer
+          minimum: 0
+          description: Registros de fuente guardados, de todas las importaciones.
+        ciudadanos_unicos:
+          type: integer
+          minimum: 0
+          description: Personas distintas después de consolidar.
+        duplicados:
+          type: integer
+          minimum: 0
+          description: Registros fusionados en una persona que ya existía (`registros_importados` − `ciudadanos_unicos`).
+        inconsistencias:
+          type: object
+          required: [total, por_tipo]
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            por_tipo:
+              type: object
+              description: Cantidad de registros por tipo de inconsistencia.
+              additionalProperties:
+                type: integer
+                minimum: 0
+        completitud:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Porcentaje de campos de identidad con valor, promedio de todos los registros.
+        completitud_por_campo:
+          type: object
+          description: Porcentaje de registros con valor, por campo.
+          additionalProperties:
+            type: number
+            minimum: 0
+            maximum: 100
+        por_fuente:
+          type: array
+          items:
+            type: object
+            required: [fuente, registros, completitud]
+            properties:
+              fuente:
+                $ref: '#/components/schemas/Fuente'
+              registros:
+                type: integer
+                minimum: 0
+              completitud:
+                type: number
+                minimum: 0
+                maximum: 100
+        importaciones_pendientes:
+          type: integer
+          minimum: 0
+          description: Importaciones a la espera de que el motor responda.
+    Problema:
+      type: object
+      description: Problem Details (RFC 9457). El cliente debe ignorar los miembros que no conozca.
+      required: [type, title, status, trace_id]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        trace_id:
+          type: string
+          description: trace-id W3C de la petición (32 caracteres hexadecimales en minúscula).
+          pattern: '^[0-9a-f]{32}$'
+        errors:
+          type: array
+          description: Solo en el 422.
+          maxItems: 100
+          items:
+            type: object
+            required: [pointer, detail]
+            properties:
+              pointer:
+                type: string
+                description: Parte de la petición que falla (parámetro o campo).
+              detail:
+                type: string
+  responses:
+    PaginaProductores:
+      description: Una página de productores.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PaginaProductores'
+          examples:
+            fresa-puno:
+              value:
+                items:
+                  - id: 5b2d9a0e-8f64-4d0e-9a0c-2f4c7d1a3b10
+                    ciudadano_id: 9a3b8e7c-1d2f-4c55-8d3a-6b7e0f1a2c34
+                    cultivo: fresa
+                    region: PUNO
+                    correo: productor1@ejemplo.pe
+                    hectareas: 1.5
+                total: 1
+                pagina: 1
+                tamano: 50
+    PeticionInvalida:
+      description: Parámetro, identificador o cuerpo mal formado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            dni-mal-formado:
+              value:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: "El parámetro 'dni' debe tener 8 dígitos."
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    NoAutenticado:
+      description: Falta el token, está vencido o su firma no es válida.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            sin-token:
+              value:
+                type: about:blank
+                title: Unauthorized
+                status: 401
+                detail: Falta la cabecera Authorization con un JWT.
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    SinPermiso:
+      description: El rol del token no puede hacer esta operación.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            rol-insuficiente:
+              value:
+                type: about:blank
+                title: Forbidden
+                status: 403
+                detail: Importar exige el rol operador.
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    NoEncontrado:
+      description: No existe el recurso.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            ciudadano:
+              value:
+                type: about:blank
+                title: Not Found
+                status: 404
+                detail: No existe un ciudadano con ese identificador.
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    ArchivoDemasiadoGrande:
+      description: El archivo supera los 20 MiB.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    TipoNoSoportado:
+      description: La petición no es `multipart/form-data`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    ValidacionFallida:
+      description: |
+        El archivo no se puede importar: está vacío, no tiene las columnas esperadas de la
+        fuente o la fuente indicada no existe.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            sin-columnas:
+              value:
+                type: about:blank
+                title: Unprocessable Content
+                status: 422
+                detail: 1 error en la petición
+                trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+                errors:
+                  - pointer: '#/archivo'
+                    detail: faltan las columnas obligatorias de MINSA
+    ErrorInterno:
+      description: Error inesperado del servicio.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+    OtroError:
+      description: Otro error, también en formato Problem Details.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
