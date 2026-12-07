@@ -46,6 +46,34 @@ RFC 9457).
   proveedores lo que la app envía y espera; ver
   [api/README.md](api/README.md#pruebas-de-contrato-app-10).
 
+## Estado de la plataforma (APP-09)
+
+La pantalla *Estado de la plataforma* (CU-07) muestra con un semáforo los servicios, los 3 nodos
+de la base de datos y los 4 SLOs del módulo 7, según Prometheus. Se actualiza sola cada 15 s,
+el intervalo con que Prometheus consulta a cada servicio.
+
+| Sección | Verde | Ámbar | Rojo |
+|---------|-------|-------|------|
+| Servicio o nodo | `up == 1` | — | `up == 0` (no responde) |
+| Base de datos (réplicas) | 3 de 3 nodos | Cae uno: sigue con quórum (2 de 3) | Sin quórum |
+| SLO con presupuesto de error | Burn rate de 1 h ≤ 1 | Burn rate > 1 | Burn rate > 14,4 o alerta del SLO disparada |
+
+Al apagar `nodo-centro` (la simulación de incidente de G1), la base de datos pasa a ámbar, el
+nodo a rojo y los servicios siguen en verde. Un SLO sin tráfico o sin métricas (el de mensajes de
+campaña, que espera las métricas de G4) se muestra como *Sin datos*.
+
+La app no consulta Prometheus con PromQL libre. Su nginx ([`nginx/default.conf`](nginx/default.conf))
+expone dos rutas de solo lectura, a las que se llega por el gateway como al resto de la app:
+
+| Ruta | Consulta fija a Prometheus |
+|------|----------------------------|
+| `GET /plataforma/objetivos` | `up` |
+| `GET /plataforma/slos` | `{__name__=~"ated:gateway_burn_rate:1h\|ated:api_burn_rate:1h\|ALERTS"}` |
+
+nginx ignora la consulta y el cuerpo que mande el navegador, acepta solo `GET`, no reenvía el JWT
+ni las cookies y resuelve `prometheus` en cada petición: si la app corre sin el compose, nginx
+arranca igual y esas rutas responden 502 (la pantalla muestra el error y permite reintentar).
+
 ## Pruebas E2E con Gherkin (APP-11)
 
 Los casos de uso del tablero se describen en Gherkin, en español, en
