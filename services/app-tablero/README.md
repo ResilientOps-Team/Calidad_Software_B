@@ -24,6 +24,10 @@ dart format .                    # formato (la CI usa --set-exit-if-changed)
 flutter build web --release      # build en build/web
 ```
 
+La CI ([`ci-app-tablero.yml`](../../.github/workflows/ci-app-tablero.yml)) corre en cada PR que toca la
+app: formato, análisis estático, pruebas con cobertura ≥ 70 % y build web. Su check es
+`App tablero · Resultado`.
+
 ## Estructura
 
 ```
