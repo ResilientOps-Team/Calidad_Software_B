@@ -18,8 +18,33 @@ Requiere JDK 21+ y Maven 3.9 (compila con `--release 21`):
 
 ```bash
 cd services/padron-ciudadano
-mvn verify        # pruebas + cobertura JaCoCo (mínimo 70 % de líneas)
+mvn test          # pruebas unitarias: rápidas y sin Docker
+mvn verify        # además las de integración (*IT) + cobertura JaCoCo (mínimo 70 % de líneas)
 ```
+
+Las pruebas `*IT` levantan un CockroachDB real con Testcontainers (la misma versión que
+`deploy/docker-compose.yml`), así que `mvn verify` necesita Docker. Con `-DskipITs` se omiten, pero
+entonces la cobertura baja del umbral y `verify` falla: para iterar usa `mvn test`.
+
+## Base de datos
+
+El esquema (`src/main/resources/db/migration`) lo crea Flyway al arrancar. La conexión se configura
+con variables de entorno:
+
+| Variable | Por defecto | |
+|---|---|---|
+| `ATED_DB_HOST` / `ATED_DB_PORT` | `localhost` / `26257` | dentro de compose: `haproxy` / `26257` |
+| `ATED_DB_NAME` | `padron` | |
+| `ATED_DB_USER` | `padron` | el entorno de desarrollo no usa contraseña |
+| `ATED_DB_PASSWORD` | vacía | |
+
+Tablas: `importaciones` (cada CSV y su estado), `ciudadanos` (una fila por persona; el **DNI es
+único**, así que dos importaciones simultáneas no pueden crear dos personas con el mismo DNI),
+`registros_fuente` (el linaje: cada fila válida de cada CSV, con la fila original) y `productores`
+(índice por cultivo y región, que es como los consulta notificaciones).
+
+CockroachDB resuelve los choques entre transacciones abortando una (SQLSTATE `40001`); la
+`UnidadDeTrabajo` repite esa transacción hasta 3 veces.
 
 ## Fuentes CSV
 
@@ -65,16 +90,22 @@ padron-ciudadano/
 ├── pom.xml
 ├── src/main/java/pe/ated/padron/
 │   ├── domain/        # Reglas de negocio, sin dependencias de HTTP ni de BD
-│   ├── application/   # Casos de uso que orquestan el dominio
+│   ├── application/   # Casos de uso, y los puertos (interfaces) que necesitan del exterior
+│   ├── infra/         # Implementaciones JDBC de los puertos de persistencia
 │   └── api/           # Controladores REST y serialización
 ├── src/main/resources/
-├── src/test/java/     # Pruebas del servicio (unitarias y de arquitectura)
+│   └── db/migration/  # Migraciones de Flyway
+├── src/test/java/     # Pruebas unitarias, de arquitectura y de integración (*IT)
 ├── api/               # openapi.yaml (contrato)
 └── config/            # Configuración externalizada
 ```
 
-`ArquitecturaTest` falla si `domain` usa HTTP, Spring o JDBC, o si una capa depende de otra que no
-le corresponde (`api` → `application` → `domain`).
+`ArquitecturaTest` falla si `domain` usa HTTP, Spring o JDBC, si `application` usa JDBC, o si una
+capa depende de otra que no le corresponde (`api` → `application` → `domain`); `infra` no la usa
+nadie salvo el arranque de Spring.
+
+El servicio compila junto con él las fuentes de `chassis/libs/java` (logs JSON, `/health`, `/ready`,
+`/metrics`, errores RFC 9457 y JWT), así que el contexto de build es la raíz del repositorio.
 
 El código, el `pom.xml`, el `Dockerfile` y el `openapi.yaml` los agrega G2.
 

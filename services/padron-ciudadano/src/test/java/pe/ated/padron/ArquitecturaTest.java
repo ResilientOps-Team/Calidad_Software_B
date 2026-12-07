@@ -7,7 +7,10 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-/** Las capas del servicio: {@code api} → {@code application} → {@code domain}. */
+/**
+ * Las capas del servicio: {@code api} → {@code application} → {@code domain}; {@code infra}
+ * implementa los puertos de persistencia y nadie más la conoce.
+ */
 @AnalyzeClasses(packages = "pe.ated.padron", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArquitecturaTest {
 
@@ -18,7 +21,7 @@ class ArquitecturaTest {
           .resideInAPackage("..padron.domain..")
           .should()
           .dependOnClassesThat()
-          .resideInAnyPackage("..padron.application..", "..padron.api..")
+          .resideInAnyPackage("..padron.application..", "..padron.api..", "..padron.infra..")
           .allowEmptyShould(true);
 
   @ArchTest
@@ -41,5 +44,25 @@ class ArquitecturaTest {
           .should()
           .dependOnClassesThat()
           .resideInAPackage("..padron.api..")
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule laAplicacionNoUsaJdbc =
+      noClasses()
+          .that()
+          .resideInAPackage("..padron.application..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage("java.sql..", "javax.sql..", "org.springframework.jdbc..")
+          .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule soloElArranqueConoceInfra =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..padron.domain..", "..padron.application..", "..padron.api..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..padron.infra..")
           .allowEmptyShould(true);
 }
