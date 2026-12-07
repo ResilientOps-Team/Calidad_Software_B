@@ -13,6 +13,9 @@
 #   ATED_SIM_RPS=20       peticiones por segundo de k6 contra el gateway
 #   ATED_SIM_ENDPOINTS=ping,registrar-evento   endpoints de k6 (catálogo en carga/gateway.js)
 #
+# Con el padrón (y el motor, que el padrón llama al importar) bajo carga (PAD-24):
+#   ATED_SIM_ENDPOINTS=ping,registrar-evento,ciudadano,productores,importar ./scripts/simular-incidente.sh
+#
 # Deja el registro en deploy/simulacion/reportes/simulacion-<fecha>.md.
 # Sale con código 1 si algún criterio no se cumple. Runbook: docs/runbooks/caida-nodo-bd.md
 
@@ -23,6 +26,9 @@ BASE="${ATED_SIM_BASE:-60}"
 CAIDA="${ATED_SIM_CAIDA:-120}"
 RPS="${ATED_SIM_RPS:-20}"
 ENDPOINTS="${ATED_SIM_ENDPOINTS:-ping,registrar-evento}"
+# El padrón entra en la simulación si algún endpoint de k6 es suyo.
+CON_PADRON=0
+case ",$ENDPOINTS," in *,ciudadano,*|*,productores,*|*,calidad-datos,*|*,importar,*) CON_PADRON=1 ;; esac
 NODO=nodo-centro
 WORKER=ated-notificaciones-worker-1
 GATEWAY=http://localhost:8080
@@ -60,16 +66,21 @@ a=[x['labels']['alertname']+('('+x['labels'].get('nodo','')+')' if x['labels'].g
 print(', '.join(sorted(set(a))) or 'ninguna')"
 }
 
-muestra_api() {  # p95 y códigos de respuesta de eventos-trazabilidad en el último minuto, vistos por el gateway
-  local p95 codigos
-  p95=$(consulta 'histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service="eventos-trazabilidad@file"}[1m])))')
-  codigos=$(curl -s --get "$PROMETHEUS/api/v1/query"     --data-urlencode 'query=sum by (code) (increase(traefik_service_requests_total{service="eventos-trazabilidad@file"}[1m]))' |
+muestra_api() {  # muestra_api [servicio]: p95 y códigos del último minuto, vistos por el gateway
+  local servicio="${1:-eventos-trazabilidad}" p95 codigos
+  p95=$(consulta "histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=\"$servicio@file\"}[1m])))")
+  codigos=$(curl -s --get "$PROMETHEUS/api/v1/query" --data-urlencode "query=sum by (code) (increase(traefik_service_requests_total{service=\"$servicio@file\"}[1m]))" |
     "$PY" -c "
 import sys,json
 r=json.load(sys.stdin)['data']['result']
 print(', '.join(f\"{x['metric']['code']}: {float(x['value'][1]):.0f}\" for x in sorted(r, key=lambda x: x['metric']['code'])) or 'sin datos')")
   if [ -n "$p95" ] && [ "$p95" != "NaN" ]; then p95="$("$PY" -c "print(f'{float(\"$p95\")*1000:.0f} ms')")"; else p95="sin datos"; fi
-  echo "eventos-trazabilidad en el último minuto: p95 $p95 · códigos $codigos"
+  echo "$servicio en el último minuto: p95 $p95 · códigos $codigos"
+}
+
+muestra_padron() {  # registrar <prefijo> la muestra del padrón, si está bajo carga
+  [ "$CON_PADRON" -eq 1 ] && registrar "$1$(muestra_api padron-ciudadano)"
+  return 0
 }
 
 backends_haproxy() {  # nodos que HAProxy marca UP para SQL
@@ -124,6 +135,10 @@ done
 [ "$(docker inspect -f '{{.State.Running}}' "$WORKER" 2>/dev/null)" = "true" ] ||
   { echo "  $WORKER no está corriendo (¿perfil notificaciones?)"; fallo_previo=1; }
 curl -sf http://localhost:8083/health > /dev/null || { echo "  eventos-trazabilidad no responde (¿perfil eventos?)"; fallo_previo=1; }
+if [ "$CON_PADRON" -eq 1 ]; then
+  curl -sf http://localhost:8081/health > /dev/null || { echo "  padron-ciudadano no responde"; fallo_previo=1; }
+  curl -sf http://localhost:8082/health > /dev/null || { echo "  motor-coincidencias no responde (el padrón lo llama al importar)"; fallo_previo=1; }
+fi
 if [ "$fallo_previo" -ne 0 ]; then
   echo "Levanta el sistema con: docker compose --profile eventos --profile notificaciones up -d"
   exit 2
@@ -145,6 +160,7 @@ resultado_base=$(campana) && ok_base=1 || ok_base=0
 registrar "Línea base · campaña de 100 mensajes: $resultado_base"
 sleep $((BASE > 10 ? BASE - 10 : 0))
 registrar "Línea base · $(muestra_api)"
+muestra_padron "Línea base · "
 
 # --- 2. Incidente ---------------------------------------------------------------------------
 registrar "**Incidente:** \`docker stop $NODO\` y \`docker kill $WORKER\`"
@@ -175,6 +191,7 @@ while [ $((SECONDS - t_caida)) -lt "$CAIDA" ]; do
   fi
   if [ -z "${muestra_caida:-}" ] && [ $((SECONDS - t_caida)) -ge 60 ]; then
     registrar "Con $NODO caído · $(muestra_api)"
+    muestra_padron "Con $NODO caído · "
     muestra_caida=1
   fi
   sleep 5
@@ -209,6 +226,7 @@ done
 [ -n "$t_replicado" ] || registrar "El cluster no volvió a 3 réplicas completas en 180 s"
 
 registrar "Recuperado · $(muestra_api)"
+muestra_padron "Recuperado · "
 wait "$pid_k6"
 codigo_k6=$?
 registrar "Fin de la carga (k6 terminó con código $codigo_k6)"

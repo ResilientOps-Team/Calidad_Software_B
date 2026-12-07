@@ -31,7 +31,23 @@ const EVENTO = JSON.stringify({
   timestamp: "2026-11-30T09:15:00-05:00",
 });
 
+// CSV pequeño del MINAGRI para `importar` (PAD-24), con el formato del generador
+// (data/generador/muestra/minagri_productores.csv). La fila 3 es la fila 1 sin DNI y sin tildes:
+// con la misma fecha de nacimiento y sin DNI, el padrón no puede unirlas por DNI y tiene que
+// llamar a `POST /api/v1/agrupar` del motor (interno). Con eso el motor también queda bajo carga durante el simulacro (acción 6 del
+// postmortem del 2026-12-07).
+const CSV_IMPORTACION = [
+  "CODIGO;NRO_DOCUMENTO;APELLIDOS;NOMBRES;FEC_NACIMIENTO;DEPARTAMENTO;PROVINCIA;DISTRITO;CULTIVO;HECTAREAS;CELULAR;CORREO",
+  "MINAGRI-0000021;97700199;QUISPE IBÁÑEZ;SOFÍA INÉS;08/06/1985;LA LIBERTAD;TRUJILLO;TRUJILLO;ARROZ;3,67;962172239;sofia.quispe.187@ated.test",
+  "MINAGRI-0000049;78932180;MAMANI QUISPE;CARLOS;03/06/1965;PUNO;PUNO;PUNO;PAPA;2,60;918503171;carlos.mamani.165@ated.test",
+  "MINAGRI-0000080;;QUISPE IBANEZ;SOFIA;08/06/1985;LA LIBERTAD;TRUJILLO;TRUJILLO;ARROZ;3,67;962172239;sofia.quispe.187@ated.test",
+  "MINAGRI-0000001;01028718;CHAVEZ MEDINA;CELIA;23/09/2004;APURÍMAC;ABANCAY;ABANCAY;PALTA;3,76;922952744;celia.chavez.163@ated.test",
+  "",
+].join("\n");
+
 // Catálogo de endpoints (sección 2.2 de la arquitectura). `esperados`: códigos que no son error.
+// `multipart`: función que arma el cuerpo multipart/form-data (k6 pone el Content-Type con el boundary).
+// En `importar`, 202 (motor caído, importación pendiente) es una respuesta válida del contrato.
 const CATALOGO = {
   ping: { metodo: "GET", ruta: "/ping", esperados: [200], publico: true },
   indicadores: { metodo: "GET", ruta: "/api/v1/indicadores?nivel=region", esperados: [200] },
@@ -39,6 +55,15 @@ const CATALOGO = {
   ciudadano: { metodo: "GET", ruta: "/api/v1/ciudadanos?dni=00000001", esperados: [200, 404] },
   productores: { metodo: "GET", ruta: "/api/v1/productores?cultivo=fresa&region=AREQUIPA", esperados: [200] },
   "calidad-datos": { metodo: "GET", ruta: "/api/v1/calidad-datos", esperados: [200] },
+  importar: {
+    metodo: "POST",
+    ruta: "/api/v1/importaciones",
+    multipart: () => ({
+      archivo: http.file(CSV_IMPORTACION, "minagri-carga.csv", "text/csv"),
+      fuente: "MINAGRI",
+    }),
+    esperados: [201, 202],
+  },
 };
 
 const ELEGIDOS = (__ENV.ATED_K6_ENDPOINTS || "ping,indicadores,registrar-evento")
@@ -94,11 +119,15 @@ function traceparent() {
 export default function (datos) {
   const nombre = ELEGIDOS[__ITER % ELEGIDOS.length];
   const endpoint = CATALOGO[nombre];
-  const cabeceras = { traceparent: traceparent(), "Content-Type": "application/json" };
+  const cabeceras = { traceparent: traceparent() };
+  if (!endpoint.multipart) {
+    cabeceras["Content-Type"] = "application/json";
+  }
   if (datos.token && !endpoint.publico) {
     cabeceras.Authorization = `Bearer ${datos.token}`;
   }
-  const respuesta = http.request(endpoint.metodo, `${GATEWAY}${endpoint.ruta}`, endpoint.cuerpo || null, {
+  const cuerpo = endpoint.multipart ? endpoint.multipart() : endpoint.cuerpo || null;
+  const respuesta = http.request(endpoint.metodo, `${GATEWAY}${endpoint.ruta}`, cuerpo, {
     headers: cabeceras,
     tags: { endpoint: nombre },
     responseCallback: http.expectedStatuses(...endpoint.esperados),
