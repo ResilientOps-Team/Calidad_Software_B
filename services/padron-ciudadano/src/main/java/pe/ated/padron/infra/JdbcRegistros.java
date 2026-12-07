@@ -114,14 +114,25 @@ public final class JdbcRegistros implements RegistrosRepositorio {
   @Override
   public void asociar(Map<UUID, UUID> ciudadanoPorRegistro) {
     List<Map.Entry<UUID, UUID>> pares = List.copyOf(ciudadanoPorRegistro.entrySet());
-    jdbc.batchUpdate(
-        "UPDATE registros_fuente SET ciudadano_id = ? WHERE id = ?",
-        pares,
-        TAMANO_LOTE,
-        (ps, par) -> {
-          ps.setObject(1, par.getValue());
-          ps.setObject(2, par.getKey());
-        });
+    // Un solo UPDATE por lote, no uno por fila: el driver no agrupa los UPDATE y cada uno costaba un
+    // viaje a la base.
+    for (int desde = 0; desde < pares.size(); desde += TAMANO_LOTE) {
+      List<Map.Entry<UUID, UUID>> lote =
+          pares.subList(desde, Math.min(desde + TAMANO_LOTE, pares.size()));
+      UUID[] registros = lote.stream().map(Map.Entry::getKey).toArray(UUID[]::new);
+      UUID[] ciudadanos = lote.stream().map(Map.Entry::getValue).toArray(UUID[]::new);
+      jdbc.update(
+          con -> {
+            PreparedStatement ps =
+                con.prepareStatement(
+                    "UPDATE registros_fuente r SET ciudadano_id = m.ciudadano_id "
+                        + "FROM unnest(?::uuid[], ?::uuid[]) AS m(id, ciudadano_id) "
+                        + "WHERE r.id = m.id");
+            ps.setArray(1, con.createArrayOf("uuid", registros));
+            ps.setArray(2, con.createArrayOf("uuid", ciudadanos));
+            return ps;
+          });
+    }
   }
 
   @Override
