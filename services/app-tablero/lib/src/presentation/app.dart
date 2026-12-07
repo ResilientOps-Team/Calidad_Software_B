@@ -1,6 +1,7 @@
 import 'package:app_tablero/src/api/repositorio_campanas_http.dart';
 import 'package:app_tablero/src/api/repositorio_indicadores_http.dart';
 import 'package:app_tablero/src/api/repositorio_padron_http.dart';
+import 'package:app_tablero/src/api/repositorio_plataforma_http.dart';
 import 'package:app_tablero/src/api/repositorio_sesion_http.dart';
 import 'package:app_tablero/src/application/estado_sesion.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
@@ -10,6 +11,7 @@ import 'package:app_tablero/src/presentation/pantallas/pantalla_indicadores.dart
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio_sesion.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_padron.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_plataforma.dart';
 import 'package:ated_chasis/ated_chasis.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +29,7 @@ class AppTablero extends StatefulWidget {
     this.padron,
     this.indicadores,
     this.campanas,
+    this.plataforma,
   });
 
   static const titulo = 'ATED-Perú · Tablero de control';
@@ -35,6 +38,7 @@ class AppTablero extends StatefulWidget {
   final RepositorioPadron? padron;
   final RepositorioIndicadores? indicadores;
   final RepositorioCampanas? campanas;
+  final RepositorioPlataforma? plataforma;
 
   @override
   State<AppTablero> createState() => _AppTableroState();
@@ -65,6 +69,9 @@ class _AppTableroState extends State<AppTablero> {
 
   late final RepositorioCampanas _campanas =
       widget.campanas ?? RepositorioCampanasHttp(_cliente);
+
+  late final RepositorioPlataforma _plataforma =
+      widget.plataforma ?? RepositorioPlataformaHttp(_cliente);
 
   @override
   void initState() {
@@ -112,6 +119,8 @@ class _AppTableroState extends State<AppTablero> {
               'CU-05': (context) =>
                   PantallaIndicadores(repositorio: _indicadores),
               'CU-06': (context) => PantallaCampanas(repositorio: _campanas),
+              'CU-07': (context) =>
+                  PantallaPlataforma(repositorio: _plataforma),
             },
           );
         },

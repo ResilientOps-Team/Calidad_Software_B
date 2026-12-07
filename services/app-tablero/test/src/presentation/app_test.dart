@@ -2,6 +2,7 @@ import 'package:app_tablero/src/application/estado_sesion.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
 import 'package:app_tablero/src/domain/calidad_datos.dart';
 import 'package:app_tablero/src/domain/indicadores.dart';
+import 'package:app_tablero/src/domain/plataforma.dart';
 import 'package:app_tablero/src/domain/sesion.dart';
 import 'package:app_tablero/src/presentation/app.dart';
 import 'package:app_tablero/src/presentation/navegacion/modulos.dart';
@@ -11,6 +12,7 @@ import 'package:app_tablero/src/presentation/pantallas/pantalla_indicadores.dart
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio_sesion.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_padron.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_plataforma.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -22,6 +24,8 @@ class _PadronFalso extends Mock implements RepositorioPadron {}
 class _IndicadoresFalso extends Mock implements RepositorioIndicadores {}
 
 class _CampanasFalso extends Mock implements RepositorioCampanas {}
+
+class _PlataformaFalsa extends Mock implements RepositorioPlataforma {}
 
 void main() {
   late EstadoSesion estado;
@@ -69,6 +73,10 @@ void main() {
         indicadores: [],
       ),
     );
+    final plataforma = _PlataformaFalsa();
+    when(plataforma.obtener).thenAnswer(
+      (_) async => const EstadoPlataforma(servicios: [], nodos: [], slos: []),
+    );
     await estado.iniciar(usuario: 'ana', rol: Rol.autoridad);
     await tester.pumpWidget(
       AppTablero(
@@ -76,6 +84,7 @@ void main() {
         padron: padron,
         indicadores: indicadores,
         campanas: _CampanasFalso(),
+        plataforma: plataforma,
       ),
     );
   }
@@ -146,13 +155,15 @@ void main() {
     expect(find.byType(PantallaPadron), findsOneWidget);
   });
 
-  testWidgets('un módulo sin pantalla todavía no se abre', (tester) async {
+  testWidgets('el módulo Estado de la plataforma abre su pantalla', (
+    tester,
+  ) async {
     await conSesion(tester);
 
     await tester.tap(find.text('Estado de la plataforma'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(PantallaInicio), findsOneWidget);
+    expect(find.byType(PantallaPlataforma), findsOneWidget);
   });
 
   testWidgets('un 401 dentro del padrón vuelve al inicio', (tester) async {

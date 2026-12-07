@@ -49,6 +49,10 @@ class LectorJson {
     ];
   }
 
+  /// Lista JSON con elementos de cualquier tipo, como el par
+  /// `[marca de tiempo, "valor"]` de una muestra de Prometheus.
+  List<Object?> lista(String campo) => _exigir<List<Object?>>(campo);
+
   List<String> textos(String campo) {
     final lista = _exigir<List<Object?>>(campo);
     return [

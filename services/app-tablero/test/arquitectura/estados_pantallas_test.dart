@@ -20,6 +20,7 @@ const estadosPorPantalla = <String, Set<String>>{
   'pantalla_inicio': {'vacío', 'datos'},
   'pantalla_inicio_sesion': {'cargando', 'vacío', 'error', 'datos'},
   'pantalla_padron': {'cargando', 'vacío', 'error', 'datos'},
+  'pantalla_plataforma': {'cargando', 'vacío', 'error', 'datos'},
 };
 
 final _pruebaDeEstado = RegExp(

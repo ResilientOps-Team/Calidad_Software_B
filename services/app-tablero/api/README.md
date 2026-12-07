@@ -22,7 +22,7 @@ desactualizados. La revisión como consumidor está en [revision-contratos.md](r
 | Indicadores | CU-05 | `GET /api/v1/indicadores?nivel={region\|provincia\|distrito}&desde={AAAA-MM-DD}` | `IndicadoresRespuesta` |
 | Campañas | CU-06 | `POST /api/v1/campanas` | `CampanaRespuesta` (201) |
 | Campañas (avance) | CU-06 | `GET /api/v1/campanas/{campana_id}` | `CampanaRespuesta` |
-| Estado de la plataforma | CU-07 | Pendiente: ruta a Prometheus en el gateway (APP-09) | — |
+| Estado de la plataforma | CU-07 | `GET /plataforma/objetivos` y `GET /plataforma/slos`: consultas fijas a Prometheus en el nginx de la app (ver [README](../README.md#estado-de-la-plataforma-app-09)) | Vector de `/api/v1/query` de Prometheus |
 
 ## Reglas para el cliente
 
