@@ -1,0 +1,8 @@
+# Análisis estático de la librería con las reglas de very_good_analysis
+# 11.1.0, las mismas de la app (APP-14). Al ser una librería compartida, se
+# mantiene public_member_api_docs: todo miembro público lleva documentación.
+include: package:very_good_analysis/analysis_options.11.1.0.yaml
+
+analyzer:
+  exclude:
+    - build/**
