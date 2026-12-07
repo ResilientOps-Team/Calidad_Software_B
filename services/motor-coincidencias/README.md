@@ -54,6 +54,11 @@ curl -s localhost:8082/health
 
 Con SIGTERM o Ctrl+C, `/ready` pasa a 503, termina las peticiones en curso y sale con 0.
 
+`./build/motor --salud` es el `HEALTHCHECK` de la imagen, que no tiene shell ni curl: pregunta a
+`/health` en el puerto de `ATED_PORT` y sale con 0 si responde 200, o con 1 si no responde, da otro
+estado o tarda más de 2 s. La prueba `motor_salud` de `ctest` (puerto 18084,
+`-DMOTOR_PUERTO_SALUD=...`) lo comprueba con el binario real.
+
 **Sobrecarga.** Solo `/agrupar` es caro (hasta segundos con 10 000 registros), así que se
 admiten a lo sumo tantos `/agrupar` simultáneos como núcleos (`hardware_concurrency()`, al menos
 1). El siguiente recibe **503** con `Retry-After: 1` (respuesta `Sobrecarga` del contrato) antes de
@@ -110,6 +115,30 @@ setarch "$(uname -m)" -R ctest --test-dir build-tsan --output-on-failure
 `setarch -R` desactiva la aleatorización de direcciones: con kernels recientes
 (`vm.mmap_rnd_bits=32`) el TSan de GCC 12 a 14 aborta con `unexpected memory mapping`. No se
 combina con `MOTOR_SANITIZERS` ni `MOTOR_COBERTURA`.
+
+## Imagen Docker (MOT-11)
+
+Multi-etapa: compila en `debian:13-slim` y corre en `gcr.io/distroless/cc-debian13:nonroot`
+(glibc y libstdc++, sin shell ni gestor de paquetes) con el usuario `nonroot` (65532). Ocupa
+**44,5 MB**; el límite es 50 MB y lo comprueba la CI.
+
+El contexto es la raíz del repo, porque el motor compila `chassis/libs/cpp`:
+
+```
+docker build -f services/motor-coincidencias/Dockerfile -t motor-coincidencias .
+docker run --rm -p 8082:8082 motor-coincidencias        # en otra terminal: curl localhost:8082/health
+docker compose -f deploy/docker-compose.yml up -d --build motor-coincidencias   # con el resto del sistema
+```
+
+- **HEALTHCHECK:** `motor --salud`, porque la imagen no tiene shell ni curl.
+- **Contexto:** solo entra lo que lista `Dockerfile.dockerignore` (lista blanca).
+- **Sin pruebas:** se compila con `-DMOTOR_PRUEBAS=OFF`, sin GoogleTest ni `tests/`.
+- **Por qué no Alpine:** pesa 18 MB, pero con musl `/agrupar` de 10 000 registros tarda
+  ≈ 35 % más (3,5 s frente a 2,6 s, medido con las dos imágenes).
+- **Bases fijadas por digest:** Dependabot propone los digests nuevos cada lunes.
+- **CI:** `imagen-motor-coincidencias.yml` usa el workflow reutilizable de G1: usuario no root,
+  HEALTHCHECK, contenedor `healthy`, máximo 50 MB, Trivy y SBOM. Publica en GHCR en `main` y con
+  los tags `motor-coincidencias-v*`.
 
 ## Cobertura
 
@@ -253,6 +282,7 @@ Umbrales comprometidos para este servicio (MOT-01):
 | Avisos de clang-tidy (`bugprone-*`, `cert-*`) y de cppcheck | 0 |
 | Rendimiento de comparación | >= 50 000 comparaciones/s |
 | `POST /agrupar` con 10 000 registros | < 2 s |
+| Tamaño de la imagen Docker | < 50 MB |
 
 ### SLIs del motor (MOT-19)
 
