@@ -60,7 +60,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('muestra el usuario, los tres roles y el botón', (tester) async {
+  testWidgets('vacío: muestra el usuario, roles y el botón', (tester) async {
     await mostrar(tester);
 
     expect(find.widgetWithText(TextFormField, 'Usuario'), findsOneWidget);
@@ -84,7 +84,7 @@ void main() {
     );
   });
 
-  testWidgets('entra con el usuario y el rol elegidos', (tester) async {
+  testWidgets('datos: entra con el usuario y el rol elegidos', (tester) async {
     responder(() async => _sesion());
     await mostrar(tester);
 
@@ -97,7 +97,7 @@ void main() {
     expect(estado.sesion?.usuario, 'ana');
   });
 
-  testWidgets('muestra el progreso y desactiva el botón', (tester) async {
+  testWidgets('cargando: progreso y botón desactivado', (tester) async {
     final respuesta = Completer<Sesion>();
     responder(() => respuesta.future);
     await mostrar(tester);
@@ -113,7 +113,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
-  testWidgets('muestra el error del gateway con su traza', (tester) async {
+  testWidgets('error: muestra el error con su traza', (tester) async {
     responder(() => Future<Sesion>.error(_rechazo));
     await mostrar(tester);
 
