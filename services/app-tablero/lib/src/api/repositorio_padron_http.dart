@@ -24,7 +24,7 @@ class RepositorioPadronHttp implements RepositorioPadron {
         '/api/v1/ciudadanos',
         consulta: {'dni': dni},
       );
-      return leerRespuesta(respuesta, ciudadanoDesdeJson);
+      return leerRespuesta<Ciudadano>(respuesta, ciudadanoDesdeJson);
     } on ErrorApi catch (error) {
       if (error.motivo == MotivoError.respuesta &&
           error.problema.status == 404) {
@@ -38,7 +38,10 @@ class RepositorioPadronHttp implements RepositorioPadron {
   @override
   Future<ReporteCalidadDatos> calidadDatos() async {
     final respuesta = await _cliente.get('/api/v1/calidad-datos');
-    return leerRespuesta(respuesta, reporteCalidadDesdeJson);
+    return leerRespuesta<ReporteCalidadDatos>(
+      respuesta,
+      reporteCalidadDesdeJson,
+    );
   }
 }
 

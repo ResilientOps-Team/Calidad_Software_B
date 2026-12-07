@@ -29,7 +29,7 @@ class RepositorioCampanasHttp implements RepositorioCampanas {
       '/api/v1/campanas',
       cuerpo: campanaAJson(campana),
     );
-    return leerRespuesta(respuesta, campanaDesdeJson);
+    return leerRespuesta<Campana>(respuesta, campanaDesdeJson);
   }
 
   /// `GET /api/v1/campanas/{campana_id}`.
@@ -37,7 +37,7 @@ class RepositorioCampanasHttp implements RepositorioCampanas {
   Future<Campana> obtener(String id) async {
     final ruta = '/api/v1/campanas/${Uri.encodeComponent(id)}';
     final respuesta = await _cliente.get(ruta);
-    return leerRespuesta(respuesta, campanaDesdeJson);
+    return leerRespuesta<Campana>(respuesta, campanaDesdeJson);
   }
 }
 

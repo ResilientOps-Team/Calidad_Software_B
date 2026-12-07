@@ -22,7 +22,7 @@ class RepositorioSesionHttp implements RepositorioSesion {
       '/auth/token',
       cuerpo: {'usuario': usuario, 'rol': rol.name},
     );
-    return leerRespuesta(
+    return leerRespuesta<Sesion>(
       respuesta,
       (json) => Sesion(
         usuario: usuario,

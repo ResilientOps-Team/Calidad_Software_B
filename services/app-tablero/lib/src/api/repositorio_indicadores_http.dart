@@ -24,7 +24,7 @@ class RepositorioIndicadoresHttp implements RepositorioIndicadores {
         if (desde != null) 'desde': fechaIso(desde),
       },
     );
-    return leerRespuesta(respuesta, indicadoresDesdeJson);
+    return leerRespuesta<Indicadores>(respuesta, indicadoresDesdeJson);
   }
 }
 
