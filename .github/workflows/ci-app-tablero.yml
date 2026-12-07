@@ -1,17 +1,21 @@
 name: CI · App tablero
 
 # Formato, análisis estático, pruebas y cobertura (≥ 70 %) de services/app-tablero con el workflow
-# reutilizable de Flutter, más el build web en modo release (APP-13) y el análisis estricto con
-# `--fatal-infos` (APP-14, RNF-APP-03).
+# reutilizable de Flutter, más el build web en modo release (APP-13), el análisis estricto con
+# `--fatal-infos` (APP-14, RNF-APP-03) y la auditoría de dependencias (APP-17, RNF-G5-01).
 #
 # Se ejecuta en todos los PR, sin filtro `paths`: un workflow saltado por `paths` deja sus checks en
 # "Pending" y bloquea los PR que los exigen. En su lugar, el job `cambios` decide si corre la app;
 # un job saltado por `if` cuenta como éxito. El check obligatorio es `App tablero · Resultado`.
+#
+# Además corre cada lunes: una vulnerabilidad nueva puede publicarse sin que cambie el código.
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+  schedule:
+    - cron: "0 13 * * 1" # lunes 08:00 en Lima
   workflow_dispatch:
 
 permissions:
@@ -120,9 +124,61 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  auditoria:
+    name: Auditoría de dependencias (osv-scanner)
+    # 0 dependencias con vulnerabilidades conocidas (APP-17, RNF-G5-01). OSV-Scanner revisa los
+    # pubspec.lock contra la base OSV, que incluye los avisos de seguridad de pub.dev.
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolver la librería del chasis
+        # chassis/libs/dart no versiona su pubspec.lock: se genera aquí para auditarlo también.
+        working-directory: chassis/libs/dart
+        run: flutter pub get
+      - name: Buscar vulnerabilidades conocidas
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
+        with:
+          scan-args: |-
+            --format=markdown
+            --output=osv-scanner.md
+            --lockfile=services/app-tablero/pubspec.lock
+            --lockfile=chassis/libs/dart/pubspec.lock
+      - name: Publicar el reporte
+        if: ${{ always() }}
+        run: |
+          {
+            echo "### Vulnerabilidades conocidas (OSV-Scanner)"
+            if [ -s osv-scanner.md ]; then cat osv-scanner.md; else echo "Sin reporte."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Dependencias desactualizadas
+        # Solo informa: Dependabot (.github/dependabot.yml) propone las actualizaciones cada semana.
+        if: ${{ always() }}
+        working-directory: services/app-tablero
+        run: |
+          {
+            echo "### flutter pub outdated · app-tablero"
+            echo '```'
+            flutter pub outdated
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar el reporte
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: osv-scanner-tablero
+          path: osv-scanner.md
+          if-no-files-found: ignore
+
   resultado:
     name: App tablero · Resultado
-    needs: [cambios, flutter, analisis-estricto, build-web]
+    needs: [cambios, flutter, analisis-estricto, build-web, auditoria]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
