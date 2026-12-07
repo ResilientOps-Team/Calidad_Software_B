@@ -16,13 +16,25 @@ Reemplaza a `service-a`. Ver la arquitectura en
 
 ```
 padron-ciudadano/
-├── src/
+├── pom.xml
+├── src/main/java/pe/ated/padron/
 │   ├── domain/        # Reglas de negocio, sin dependencias de HTTP ni de BD
 │   ├── application/   # Casos de uso que orquestan el dominio
 │   └── api/           # Controladores REST y serialización
-├── tests/             # Pruebas del servicio
+├── src/main/resources/
+├── src/test/java/     # Pruebas del servicio (unitarias y de arquitectura)
 ├── api/               # openapi.yaml (contrato)
 └── config/            # Configuración externalizada
 ```
 
-El código, el `pom.xml`, el `Dockerfile` y el `openapi.yaml` los agrega G2.
+`ArquitecturaTest` falla si `domain` usa HTTP, Spring o JDBC, o si una capa depende de otra que no
+le corresponde (`api` → `application` → `domain`).
+
+## Compilar y probar
+
+Requiere JDK 21+ y Maven 3.9 (compila con `--release 21`):
+
+```bash
+cd services/padron-ciudadano
+mvn verify        # pruebas + cobertura JaCoCo (mínimo 70 % de líneas)
+```
