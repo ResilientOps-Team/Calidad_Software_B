@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:app_tablero/src/application/estado_sesion.dart';
 import 'package:app_tablero/src/domain/sesion.dart';
-import 'package:app_tablero/src/presentation/comunes/roles.dart';
 import 'package:app_tablero/src/presentation/comunes/aviso_error.dart';
+import 'package:app_tablero/src/presentation/comunes/roles.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Inicio de sesión con el JWT de desarrollo del gateway (APP-08).
