@@ -323,7 +323,6 @@ services:
 
   app-tablero:
     <<: *componente
-    profiles: [tablero]  # quitar cuando exista services/app-tablero/Dockerfile (G5)
     build: ../services/app-tablero
     image: ated/app-tablero:dev
     depends_on: [gateway]
