@@ -83,7 +83,7 @@ paths:
                 archivo:
                   type: string
                   format: binary
-                  description: CSV en UTF-8 (se acepta BOM). Máximo 20 MiB.
+                  description: CSV en UTF-8 (se acepta BOM); si no es UTF-8 válido se lee como ISO-8859-1. Máximo 20 MiB.
                 fuente:
                   $ref: '#/components/schemas/Fuente'
             encoding:
@@ -313,10 +313,9 @@ paths:
                     inconsistencias:
                       total: 14
                       por_tipo:
-                        dni_ausente: 12
-                        dni_formato_invalido: 1
-                        fecha_nacimiento_ausente: 1
-                        conflicto_fecha_nacimiento: 0
+                        dni_faltante: 12
+                        dni_sin_ceros: 1
+                        fecha_faltante: 1
                     completitud: 96.4
                     completitud_por_campo:
                       dni: 94.9
@@ -648,7 +647,7 @@ components:
         duplicados:
           type: integer
           minimum: 0
-          description: Registros fusionados en una persona que ya existía (`registros_importados` − `ciudadanos_unicos`).
+          description: Registros ya consolidados que no crearon una persona nueva porque se fusionaron con otro de la misma persona. Las importaciones pendientes no cuentan hasta consolidarse.
         inconsistencias:
           type: object
           required: [total, por_tipo]
