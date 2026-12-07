@@ -150,7 +150,7 @@ los verifica, está en
 | Cobertura de pruebas del servicio | **≥ 70 %** (≥ 80 % en `chassis/libs/java`) | JaCoCo en `mvn verify` |
 | Latencia de las APIs | **p95 ≤ 300 ms** con 50 usuarios concurrentes | Gatling y el histograma `http_request_duration_seconds` |
 | Duplicados con el mismo DNI | **0** | Regla de fusión del dominio, restricción única en la BD y `GET /api/v1/calidad-datos` |
-| Motor de coincidencias caído | importación "pendiente", **0** respuestas 5xx | Timeout ≤ 2 s, 3 reintentos y circuit breaker |
+| Motor de coincidencias caído | importación "pendiente", **0** respuestas 5xx | Timeout ≤ 2 s, un reintento y circuit breaker |
 | Calidad del dominio | mutation score **≥ 60 %** | PIT sobre `domain` |
 | Dependencias | **0** vulnerabilidades altas (CVSS ≥ 7) | OWASP Dependency-Check |
 | Análisis estático | **0** errores bloqueantes | Checkstyle, PMD y SpotBugs |
