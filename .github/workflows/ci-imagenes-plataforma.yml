@@ -27,6 +27,7 @@ jobs:
       working-directory: chassis/build-logic/docker/ejemplos/python
       dockerfile: ../../python.Dockerfile
       image-name: ejemplo-python
+      scan-bloquea: true
       build-args: PORT=8083
 
   java:
@@ -35,6 +36,7 @@ jobs:
       working-directory: chassis/build-logic/docker/ejemplos/java
       dockerfile: ../../java.Dockerfile
       image-name: ejemplo-java
+      scan-bloquea: true
       build-args: PORT=8081
 
   cpp:
@@ -43,11 +45,14 @@ jobs:
       working-directory: chassis/build-logic/docker/ejemplos/cpp
       dockerfile: ../../cpp.Dockerfile
       image-name: ejemplo-cpp
+      scan-bloquea: true
       build-args: |
         PORT=8082
         BINARY=servicio
 
   flutter:
+    # scan-bloquea sigue en false: nginx 1.30.6 tiene 6 avisos con corrección en 1.30.7 que la
+    # imagen nginx-unprivileged aún no incluye (#178). Pasar a true cuando la reconstruyan.
     uses: ./.github/workflows/reutilizable-docker.yml
     with:
       working-directory: chassis/build-logic/docker/ejemplos/flutter
