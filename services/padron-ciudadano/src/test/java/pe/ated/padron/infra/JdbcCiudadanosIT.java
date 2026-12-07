@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import pe.ated.padron.application.puertos.CiudadanosRepositorio;
+import pe.ated.padron.application.puertos.UnidadDeTrabajo;
 import pe.ated.padron.domain.Ciudadano;
 import pe.ated.padron.domain.CiudadanoGuardado;
 import pe.ated.padron.domain.DniDuplicadoException;
@@ -18,6 +19,7 @@ import pe.ated.padron.domain.DniDuplicadoException;
 class JdbcCiudadanosIT extends BaseDeDatosIT {
 
   @Autowired private CiudadanosRepositorio ciudadanos;
+  @Autowired private UnidadDeTrabajo unidad;
 
   @Test
   void guardaYRecuperaUnaPersona() {
@@ -28,6 +30,38 @@ class JdbcCiudadanosIT extends BaseDeDatosIT {
     assertThat(ciudadanos.buscar(ana.id()))
         .contains(new CiudadanoGuardado(ana, Datos.AHORA));
     assertThat(ciudadanos.buscarPorDni("42388604")).contains(new CiudadanoGuardado(ana, Datos.AHORA));
+  }
+
+  @Test
+  void guardaMuchasPersonasDeUnaVezEnVariosLotes() {
+    // Más de un lote (JdbcCiudadanos.TAMANO_LOTE) para probar también el corte entre lotes.
+    List<Ciudadano> tanda =
+        java.util.stream.IntStream.range(0, 2_500)
+            .mapToObj(i -> Datos.ciudadano("%08d".formatted(30_000_000 + i), "P" + i, "SOTO", null))
+            .toList();
+
+    ciudadanos.crearTodas(tanda, Datos.AHORA);
+
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM ciudadanos", Long.class)).isEqualTo(2_500);
+    assertThat(ciudadanos.buscar(tanda.get(2_499).id()))
+        .contains(new CiudadanoGuardado(tanda.get(2_499), Datos.AHORA));
+  }
+
+  @Test
+  void unDniRepetidoDentroDeLaTandaEsDuplicadoYNoDejaNada() {
+    List<Ciudadano> tanda =
+        List.of(
+            Datos.ciudadano("42388604", "ANA", "TORRES", null),
+            Datos.ciudadano("10000001", "LUIS", "SOTO", null),
+            Datos.ciudadano("42388604", "ANITA", "TORRES", null));
+
+    assertThatThrownBy(() -> unidad.ejecutar(() -> {
+          ciudadanos.crearTodas(tanda, Datos.AHORA);
+          return null;
+        }))
+        .isInstanceOf(DniDuplicadoException.class);
+
+    assertThat(jdbc.queryForObject("SELECT count(*) FROM ciudadanos", Long.class)).isZero();
   }
 
   @Test

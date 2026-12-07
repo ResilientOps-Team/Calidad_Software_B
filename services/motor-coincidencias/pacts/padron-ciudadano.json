@@ -1,0 +1,181 @@
+{
+  "consumer": {
+    "name": "padron-ciudadano"
+  },
+  "interactions": [
+    {
+      "comments": {
+        "testname": "pe.ated.padron.infra.MotorPactTest.elPadronEntiendeUnParDelMotor(MockServer)",
+        "text": [
+
+        ]
+      },
+      "description": "dos registros de la misma persona escritos distinto",
+      "key": "8e2ac481",
+      "pending": false,
+      "request": {
+        "body": {
+          "content": {
+            "registros": [
+              {
+                "apellido_materno": "Quispe",
+                "apellido_paterno": "N\u00FA\u00F1ez",
+                "fecha_nacimiento": "1985-03-14",
+                "id": "MINSA-000123",
+                "nombres": "Jos\u00E9"
+              },
+              {
+                "apellido_materno": "QUISPE",
+                "apellido_paterno": "NUNEZ",
+                "fecha_nacimiento": "1985-03-14",
+                "id": "MINAGRI-004571",
+                "nombres": "JOSE"
+              }
+            ],
+            "umbral": 0.92
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "method": "POST",
+        "path": "/api/v1/agrupar"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "pares": [
+              {
+                "a": "MINAGRI-004571",
+                "b": "MINSA-000123",
+                "score": 0.9644
+              }
+            ]
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.pares": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.pares[*].a": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.pares[*].b": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            },
+            "$.pares[*].score": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    },
+    {
+      "comments": {
+        "testname": "pe.ated.padron.infra.MotorPactTest.sinParesElPadronNoFusionaNada(MockServer)",
+        "text": [
+
+        ]
+      },
+      "description": "registros distintos, uno sin apellido materno ni fecha",
+      "key": "66283925",
+      "pending": false,
+      "request": {
+        "body": {
+          "content": {
+            "registros": [
+              {
+                "apellido_materno": "Vega",
+                "apellido_paterno": "Torres",
+                "fecha_nacimiento": "1975-01-30",
+                "id": "MINSA-000789",
+                "nombres": "Ana"
+              },
+              {
+                "apellido_paterno": "Mendoza",
+                "id": "PRODUCE-001122",
+                "nombres": "Luis"
+              }
+            ],
+            "umbral": 0.92
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "method": "POST",
+        "path": "/api/v1/agrupar"
+      },
+      "response": {
+        "body": {
+          "content": {
+            "pares": [
+
+            ]
+          },
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "status": 200
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-jvm": {
+      "version": "4.6.21"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "motor-coincidencias"
+  }
+}

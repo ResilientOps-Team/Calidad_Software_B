@@ -61,7 +61,7 @@ no exista, el servicio queda detrás de un **perfil** para que `docker compose u
 
 | Componente | Perfil | Probarlo antes de quitar el perfil |
 |------------|--------|-------------------------------------|
-| `padron-ciudadano` | `padron` | `docker compose --profile padron up -d --build` |
+| `padron-ciudadano` | — (tiene Dockerfile) | `docker compose up -d --build padron-ciudadano` |
 | `motor-coincidencias` | — (tiene Dockerfile desde MOT-11) | `docker compose up -d --build motor-coincidencias` |
 | `eventos-trazabilidad` | `eventos` | `docker compose --profile eventos up -d --build` |
 | `notificaciones` + worker | `notificaciones` | `docker compose --profile notificaciones up -d --build` |

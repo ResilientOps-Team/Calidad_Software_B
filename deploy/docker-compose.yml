@@ -224,8 +224,10 @@ services:
   # ---------------------------------------------------------------------------
   padron-ciudadano:
     <<: *componente
-    profiles: [padron]   # quitar cuando exista services/padron-ciudadano/Dockerfile (G2)
-    build: ../services/padron-ciudadano
+    # Contexto en la raiz: el servicio compila chassis/libs/java y empaqueta data/ubigeo.
+    build:
+      context: ..
+      dockerfile: services/padron-ciudadano/Dockerfile
     image: ated/padron-ciudadano:dev
     depends_on: *depende-de-bd
     environment:
@@ -237,6 +239,8 @@ services:
       ATED_DB_NAME: padron
       ATED_DB_USER: padron
       ATED_MOTOR_URL: http://motor-coincidencias:8082
+      # El mismo secreto que firma el emisor de tokens: el servicio vuelve a validar el JWT.
+      ATED_JWT_SECRET: ${ATED_JWT_SECRET:-solo-desarrollo-cambiar}
     ports:
       - "8081:8081"
 
