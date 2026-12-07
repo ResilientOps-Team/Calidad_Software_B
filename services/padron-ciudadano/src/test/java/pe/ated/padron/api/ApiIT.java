@@ -100,6 +100,11 @@ class ApiIT extends BaseDeDatosIT {
     assertThat(i.path("errores")).hasSize(1);
     assertThat(i.path("errores").get(0).path("fila").asInt()).isEqualTo(5);
     assertThat(i.path("errores").get(0).path("detalle").asText()).doesNotContain("Ana");
+
+    ResponseEntity<String> metrics = http.getForEntity("/metrics", String.class);
+    assertThat(metrics.getBody())
+        .contains("# TYPE padron_importacion_duration_seconds histogram")
+        .contains("resultado=\"completada\"");
   }
 
   @Test
