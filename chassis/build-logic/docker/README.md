@@ -105,10 +105,12 @@ Con `scan: true` (el valor por defecto) el workflow, además:
 3. **Adjunta el SBOM al GitHub Release** cuando el workflow corre por un tag
    (`<servicio>-vX.Y.Z`). El workflow que llama debe conceder `contents: write`.
 
-`scan-bloquea` sigue en `false` mientras las imágenes base estén desactualizadas: el primer
-escaneo encontró 22 vulnerabilidades críticas y 231 altas en las 4 imágenes de ejemplo
-([#178](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/178)). Cuando ese issue
-se cierre, pasa a `true`.
+`scan-bloquea` queda en `false` por defecto: cada servicio decide cuándo activarlo. En la autoprueba
+de las plantillas ya está en `true` para Python, Java y C++, que tras actualizar las bases quedaron
+con 0 vulnerabilidades críticas y altas con corrección. Flutter sigue en informe: `nginx 1.30.6`
+tiene 6 avisos corregidos en `1.30.7` que la imagen `nginx-unprivileged` aún no incluye
+([#178](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/178)). Cuando la
+reconstruyan, también pasa a `true`.
 
 Las acciones `aquasecurity/trivy-action` y `anchore/sbom-action` van fijadas por commit y no
 por tag, porque en marzo de 2026 se comprometieron tags de `trivy-action`
