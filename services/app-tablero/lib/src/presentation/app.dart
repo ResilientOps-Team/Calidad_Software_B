@@ -1,7 +1,12 @@
+import 'package:app_tablero/src/api/repositorio_campanas_http.dart';
+import 'package:app_tablero/src/api/repositorio_indicadores_http.dart';
 import 'package:app_tablero/src/api/repositorio_padron_http.dart';
 import 'package:app_tablero/src/api/repositorio_sesion_http.dart';
 import 'package:app_tablero/src/application/estado_sesion.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_calidad_datos.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_campanas.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_indicadores.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio_sesion.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_padron.dart';
@@ -14,14 +19,22 @@ import 'package:material_ui/material_ui.dart';
 /// Un 401 del gateway cierra la sesión, cierra la pantalla abierta y vuelve
 /// al inicio (RNF-APP-19).
 class AppTablero extends StatefulWidget {
-  /// Sin [sesion] ni [padron], la app crea los suyos contra el gateway; las
-  /// pruebas pasan un [EstadoSesion] y un [RepositorioPadron] falsos.
-  const AppTablero({super.key, this.sesion, this.padron});
+  /// Sin [sesion] ni repositorios, la app crea los suyos contra el gateway;
+  /// las pruebas pasan un [EstadoSesion] y repositorios falsos.
+  const AppTablero({
+    super.key,
+    this.sesion,
+    this.padron,
+    this.indicadores,
+    this.campanas,
+  });
 
   static const titulo = 'ATED-Perú · Tablero de control';
 
   final EstadoSesion? sesion;
   final RepositorioPadron? padron;
+  final RepositorioIndicadores? indicadores;
+  final RepositorioCampanas? campanas;
 
   @override
   State<AppTablero> createState() => _AppTableroState();
@@ -46,6 +59,12 @@ class _AppTableroState extends State<AppTablero> {
 
   late final RepositorioPadron _padron =
       widget.padron ?? RepositorioPadronHttp(_cliente);
+
+  late final RepositorioIndicadores _indicadores =
+      widget.indicadores ?? RepositorioIndicadoresHttp(_cliente);
+
+  late final RepositorioCampanas _campanas =
+      widget.campanas ?? RepositorioCampanasHttp(_cliente);
 
   @override
   void initState() {
@@ -89,6 +108,10 @@ class _AppTableroState extends State<AppTablero> {
             alCerrarSesion: _sesion.cerrar,
             pantallas: {
               'CU-02': (context) => PantallaPadron(repositorio: _padron),
+              'CU-03': (context) => PantallaCalidadDatos(repositorio: _padron),
+              'CU-05': (context) =>
+                  PantallaIndicadores(repositorio: _indicadores),
+              'CU-06': (context) => PantallaCampanas(repositorio: _campanas),
             },
           );
         },
