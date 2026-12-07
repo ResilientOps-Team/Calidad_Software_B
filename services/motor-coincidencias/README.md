@@ -116,6 +116,30 @@ setarch "$(uname -m)" -R ctest --test-dir build-tsan --output-on-failure
 (`vm.mmap_rnd_bits=32`) el TSan de GCC 12 a 14 aborta con `unexpected memory mapping`. No se
 combina con `MOTOR_SANITIZERS` ni `MOTOR_COBERTURA`.
 
+## Imagen Docker (MOT-11)
+
+Multi-etapa: compila en `debian:13-slim` y corre en `gcr.io/distroless/cc-debian13:nonroot`
+(glibc y libstdc++, sin shell ni gestor de paquetes) con el usuario `nonroot` (65532). Ocupa
+**44,5 MB**; el límite es 50 MB y lo comprueba la CI.
+
+El contexto es la raíz del repo, porque el motor compila `chassis/libs/cpp`:
+
+```
+docker build -f services/motor-coincidencias/Dockerfile -t motor-coincidencias .
+docker run --rm -p 8082:8082 motor-coincidencias        # en otra terminal: curl localhost:8082/health
+docker compose -f deploy/docker-compose.yml up -d --build motor-coincidencias   # con el resto del sistema
+```
+
+- **HEALTHCHECK:** `motor --salud`, porque la imagen no tiene shell ni curl.
+- **Contexto:** solo entra lo que lista `Dockerfile.dockerignore` (lista blanca).
+- **Sin pruebas:** se compila con `-DMOTOR_PRUEBAS=OFF`, sin GoogleTest ni `tests/`.
+- **Por qué no Alpine:** pesa 18 MB, pero con musl `/agrupar` de 10 000 registros tarda
+  ≈ 35 % más (3,5 s frente a 2,6 s, medido con las dos imágenes).
+- **Bases fijadas por digest:** Dependabot propone los digests nuevos cada lunes.
+- **CI:** `imagen-motor-coincidencias.yml` usa el workflow reutilizable de G1: usuario no root,
+  HEALTHCHECK, contenedor `healthy`, máximo 50 MB, Trivy y SBOM. Publica en GHCR en `main` y con
+  los tags `motor-coincidencias-v*`.
+
 ## Cobertura
 
 Requiere [gcovr](https://gcovr.com) (`pipx install gcovr`). Un solo comando compila con
@@ -258,6 +282,28 @@ Umbrales comprometidos para este servicio (MOT-01):
 | Avisos de clang-tidy (`bugprone-*`, `cert-*`) y de cppcheck | 0 |
 | Rendimiento de comparación | >= 50 000 comparaciones/s |
 | `POST /agrupar` con 10 000 registros | < 2 s |
+| Tamaño de la imagen Docker | < 50 MB |
+
+### Complejidad ciclomática (MOT-14)
+
+Las 3 funciones más complejas del motor se refactorizaron sin cambiar el comportamiento
+(medido con [lizard](https://pypi.org/project/lizard/); SonarCloud contrastará cuando PLT-23
+esté en línea):
+
+| Función | CCN antes | CCN después | Cómo |
+|---------|----------:|------------:|------|
+| `dominio::agrupar` | 19 | 6 | fases extraídas: normalizar el lote, separar por año, evaluar candidatos por plantilla (sin `std::function` en el camino caliente), armar grupos |
+| `api::revisar_fecha` | 18 | 6 | parseo `AAAA-MM-DD` y `dias_del_mes` como helpers propios |
+| `api::es_espacio_ecma` | 16 | 3 | la cadena de `\|\|` como tabla de puntos + rango U+2000..200A |
+
+La equivalencia se verificó con la suite completa (150 pruebas), un differential del binario
+pre y post refactor (233 casos: 200 lotes aleatorios y 33 bordes de fechas, espacios e ids,
+0 discrepancias) y los benchmarks de `agrupar` (sin regresión: 219 ms / 1377 ms en 10 000 con
+5 % / 50 % sin fecha). Para medir en local:
+
+```
+pip install lizard && lizard src/ -l cpp
+```
 
 ### SLIs del motor (MOT-19)
 

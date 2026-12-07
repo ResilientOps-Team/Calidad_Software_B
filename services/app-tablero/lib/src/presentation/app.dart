@@ -14,7 +14,6 @@ class AppTablero extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8C1D18)),
-        useMaterial3: true,
       ),
       home: const PantallaInicio(),
     );

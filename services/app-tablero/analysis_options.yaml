@@ -1,15 +1,17 @@
-# Análisis estático base de APP-02. APP-14 (#120) lo reemplaza por very_good_analysis.
-include: package:flutter_lints/flutter.yaml
+# Análisis estático estricto de la app (APP-14) con las reglas de very_good_analysis 11.1.0.
+# Se incluye el archivo con versión para que actualizar el paquete no cambie las reglas sin un PR.
+include: package:very_good_analysis/analysis_options.11.1.0.yaml
 
 analyzer:
   exclude:
     - build/**
     - web/**
-  language:
-    strict-casts: true
-    strict-raw-types: true
 
 linter:
   rules:
-    - always_use_package_imports
-    - prefer_single_quotes
+    # La app no es una librería pública: documentar cada miembro público solo agrega ruido. Es la
+    # misma excepción que usa el ejemplo oficial de very_good_analysis.
+    public_member_api_docs: false
+    # Pide reemplazar package:flutter/material.dart por material_ui. Esa migración es un cambio de
+    # arquitectura aparte; mientras tanto se desactiva, como indica el CHANGELOG del paquete.
+    migrate_design_widgets: false
