@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Puerto hacia {@code motor-coincidencias} (G3): dice qué registros se parecen. Lo implementa un
- * cliente HTTP en la capa de aplicación; el dominio solo conoce esta interfaz.
+ * cliente HTTP en la capa {@code infra}; el dominio solo conoce esta interfaz.
  */
 public interface MotorCoincidencias {
 
