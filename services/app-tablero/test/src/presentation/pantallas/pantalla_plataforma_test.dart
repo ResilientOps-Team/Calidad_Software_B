@@ -193,14 +193,14 @@ void main() {
 
   testWidgets('datos: la BD sin quórum queda en rojo', (tester) async {
     responder(
-      () => EstadoPlataforma(
+      () => const EstadoPlataforma(
         servicios: _servicios,
-        nodos: const [
+        nodos: [
           Componente(nombre: 'nodo-centro', enLinea: false),
           Componente(nombre: 'nodo-norte', enLinea: false),
           Componente(nombre: 'nodo-sur', enLinea: true),
         ],
-        slos: const [],
+        slos: [],
       ),
     );
     await mostrar(tester);
