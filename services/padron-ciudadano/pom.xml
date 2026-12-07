@@ -27,6 +27,10 @@
     <build-helper.version>3.6.0</build-helper.version>
     <resilience4j.version>2.3.0</resilience4j.version>
     <pact.version>4.6.21</pact.version>
+    <cucumber.version>7.20.1</cucumber.version>
+    <checkstyle.version>3.6.0</checkstyle.version>
+    <pmd.version>3.26.0</pmd.version>
+    <spotbugs.version>4.9.3.0</spotbugs.version>
     <!-- Mínimo de cobertura de líneas del servicio (PAD-01, RNF-PAD-01). -->
     <cobertura.minima>0.70</cobertura.minima>
   </properties>
@@ -113,6 +117,24 @@
       <version>${pact.version}</version>
       <scope>test</scope>
     </dependency>
+    <!-- BDD Cucumber-JVM (PAD-16). -->
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-java</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-junit-platform-engine</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-suite</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -185,6 +207,48 @@
             </goals>
           </execution>
         </executions>
+      </plugin>
+
+      <!-- PAD-18: Checkstyle, PMD y SpotBugs (también en el job «estatico» de ci-padron.yml). -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId>
+        <version>${checkstyle.version}</version>
+        <configuration>
+          <configLocation>config/checkstyle.xml</configLocation>
+          <consoleOutput>true</consoleOutput>
+          <failsOnError>true</failsOnError>
+          <violationSeverity>warning</violationSeverity>
+          <includeTestSourceDirectory>false</includeTestSourceDirectory>
+          <excludes>**/pe/ated/chasis/**</excludes>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-pmd-plugin</artifactId>
+        <version>${pmd.version}</version>
+        <configuration>
+          <rulesets>
+            <ruleset>config/pmd-ruleset.xml</ruleset>
+          </rulesets>
+          <failOnViolation>true</failOnViolation>
+          <printFailingErrors>true</printFailingErrors>
+          <includeTests>false</includeTests>
+          <excludeRoots>
+            <excludeRoot>${project.basedir}/../../chassis/libs/java/src/main/java</excludeRoot>
+          </excludeRoots>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>com.github.spotbugs</groupId>
+        <artifactId>spotbugs-maven-plugin</artifactId>
+        <version>${spotbugs.version}</version>
+        <configuration>
+          <effort>Max</effort>
+          <threshold>Medium</threshold>
+          <failOnError>true</failOnError>
+          <excludeFilterFile>config/spotbugs-exclude.xml</excludeFilterFile>
+        </configuration>
       </plugin>
 
       <plugin>

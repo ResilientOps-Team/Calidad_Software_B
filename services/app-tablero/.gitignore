@@ -12,3 +12,7 @@ coverage/
 *.iml
 .idea/
 .vscode/
+
+# Mutation testing (APP-16)
+mutation-test-report/
+mutation-test.log
