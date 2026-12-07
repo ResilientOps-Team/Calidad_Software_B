@@ -10,6 +10,7 @@ public final class VerificadorDni {
   private VerificadorDni() {}
 
   public static int digito(String dni) {
+    validar(dni);
     int suma = 0;
     for (int i = 0; i < PESOS.length; i++) {
       suma += (dni.charAt(i) - '0') * PESOS[i];
@@ -22,6 +23,7 @@ public final class VerificadorDni {
   }
 
   public static char letra(String dni) {
+    validar(dni);
     int suma = 0;
     for (int i = 0; i < PESOS.length; i++) {
       suma += (dni.charAt(i) - '0') * PESOS[i];
@@ -34,6 +36,30 @@ public final class VerificadorDni {
   }
 
   public static boolean esValido(String dniConVerificador) {
-    throw new UnsupportedOperationException("pendiente");
+    if (dniConVerificador == null
+        || dniConVerificador.length() != 10
+        || dniConVerificador.charAt(8) != '-') {
+      return false;
+    }
+    String dni = dniConVerificador.substring(0, 8);
+    try {
+      validar(dni);
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
+    char verificador = Character.toUpperCase(dniConVerificador.charAt(9));
+    return verificador == (char) ('0' + digito(dni)) || verificador == letra(dni);
+  }
+
+  private static void validar(String dni) {
+    if (dni == null || dni.length() != 8) {
+      throw new IllegalArgumentException("el DNI debe tener 8 dígitos");
+    }
+    for (int i = 0; i < dni.length(); i++) {
+      char c = dni.charAt(i);
+      if (c < '0' || c > '9') {
+        throw new IllegalArgumentException("el DNI solo admite los dígitos 0-9");
+      }
+    }
   }
 }
