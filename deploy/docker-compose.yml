@@ -112,7 +112,9 @@ services:
     volumes:
       - ./database/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     ports:
-      - "26257:26257"   # SQL (PostgreSQL)
+      # SQL (PostgreSQL) desde tu máquina. En Windows, Hyper-V puede reservar el 26257:
+      # cambia el puerto local con ATED_SQL_PORT en deploy/.env (ver README).
+      - "${ATED_SQL_PORT:-26257}:26257"
       - "8088:8088"     # consola web de CockroachDB
       - "8404:8404"     # estado del balanceador
     healthcheck:
@@ -222,8 +224,10 @@ services:
   # ---------------------------------------------------------------------------
   padron-ciudadano:
     <<: *componente
-    profiles: [padron]   # quitar cuando exista services/padron-ciudadano/Dockerfile (G2)
-    build: ../services/padron-ciudadano
+    # Contexto en la raiz: el servicio compila chassis/libs/java y empaqueta data/ubigeo.
+    build:
+      context: ..
+      dockerfile: services/padron-ciudadano/Dockerfile
     image: ated/padron-ciudadano:dev
     depends_on: *depende-de-bd
     environment:
@@ -235,6 +239,8 @@ services:
       ATED_DB_NAME: padron
       ATED_DB_USER: padron
       ATED_MOTOR_URL: http://motor-coincidencias:8082
+      # El mismo secreto que firma el emisor de tokens: el servicio vuelve a validar el JWT.
+      ATED_JWT_SECRET: ${ATED_JWT_SECRET:-solo-desarrollo-cambiar}
     ports:
       - "8081:8081"
 
@@ -323,8 +329,10 @@ services:
 
   app-tablero:
     <<: *componente
-    profiles: [tablero]  # quitar cuando exista services/app-tablero/Dockerfile (G5)
-    build: ../services/app-tablero
+    build:
+      # Desde la raíz del repo: la app usa chassis/libs/dart (APP-06).
+      context: ..
+      dockerfile: services/app-tablero/Dockerfile
     image: ated/app-tablero:dev
     depends_on: [gateway]
     environment:

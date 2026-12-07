@@ -1,0 +1,59 @@
+name: CI · Chasis Java
+
+# Pruebas y cobertura (≥ 80 %, RNF-MAN-01) de chassis/libs/java y la prueba de conformidad del
+# chasis (chassis/tests, PLT-11) contra su servicio de ejemplo. Tarea PAD-05.
+#
+# Solo corre cuando cambia la librería o la herramienta de conformidad. No es un check obligatorio
+# de `main`, así que el filtro `paths` no deja ningún check "Pending".
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - chassis/libs/java/**
+      - chassis/tests/src/**
+      - .github/workflows/ci-chasis-java.yml
+      - .github/workflows/reutilizable-java.yml
+  push:
+    branches: [main]
+    paths:
+      - chassis/libs/java/**
+      - chassis/tests/src/**
+      - .github/workflows/ci-chasis-java.yml
+      - .github/workflows/reutilizable-java.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-chasis-java-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  java:
+    name: Build, pruebas y cobertura
+    uses: ./.github/workflows/reutilizable-java.yml
+    with:
+      working-directory: chassis/libs/java
+      coverage-min: 80
+
+  conformidad:
+    name: Prueba de conformidad
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: chassis/libs/java/pom.xml
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Servicio de ejemplo + python -m conformidad
+        run: sh chassis/libs/java/tests/conformidad.sh 8097 python
