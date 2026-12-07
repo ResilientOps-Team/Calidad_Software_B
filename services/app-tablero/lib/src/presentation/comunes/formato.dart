@@ -1,3 +1,6 @@
+/// [clave] de la API escrita para leerla: `dni_invalido` → `dni invalido`.
+String legible(String clave) => clave.replaceAll('_', ' ');
+
 /// [fecha] como `DD/MM/AAAA`, el formato de fecha que se usa en Perú.
 String fechaCorta(DateTime fecha) {
   final dia = fecha.day.toString().padLeft(2, '0');

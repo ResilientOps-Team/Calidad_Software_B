@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:app_tablero/src/application/carga.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
 import 'package:app_tablero/src/domain/calidad_datos.dart';
+import 'package:app_tablero/src/presentation/comunes/aviso_error.dart';
 import 'package:app_tablero/src/presentation/comunes/formato.dart';
-import 'package:app_tablero/src/presentation/comunes/tarjeta_error.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Calidad de datos del padrón: duplicados, inconsistencias y completitud
@@ -37,6 +37,8 @@ class _PantallaCalidadDatosState extends State<PantallaCalidadDatos> {
     super.dispose();
   }
 
+  void _recargar() => unawaited(_carga.cargar());
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -44,7 +46,7 @@ class _PantallaCalidadDatosState extends State<PantallaCalidadDatos> {
         title: const Text('Calidad de datos'),
         actions: [
           IconButton(
-            onPressed: () => unawaited(_carga.cargar()),
+            onPressed: _recargar,
             tooltip: 'Actualizar',
             icon: const Icon(Icons.refresh),
           ),
@@ -68,14 +70,7 @@ class _PantallaCalidadDatosState extends State<PantallaCalidadDatos> {
     if (error != null) {
       return ListView(
         padding: const EdgeInsets.all(16),
-        children: [
-          TarjetaError(problema: error),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => unawaited(_carga.cargar()),
-            child: const Text('Reintentar'),
-          ),
-        ],
+        children: [AvisoError(problema: error, alReintentar: _recargar)],
       );
     }
     if (reporte == null || reporte.registrosImportados <= 0) {
@@ -95,6 +90,8 @@ class _PantallaCalidadDatosState extends State<PantallaCalidadDatos> {
 }
 
 /// Reporte con datos: cifras generales, inconsistencias, campos y fuentes.
+///
+/// Cada parte es su propio widget, para que ningún `build` crezca (APP-15).
 class _Reporte extends StatelessWidget {
   const _Reporte({required this.reporte});
 
@@ -102,76 +99,129 @@ class _Reporte extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textos = Theme.of(context).textTheme;
-    final inconsistencias = reporte.inconsistenciasOrdenadas;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            _Cifra(
-              titulo: 'Registros importados',
-              valor: '${reporte.registrosImportados}',
-            ),
-            _Cifra(
-              titulo: 'Ciudadanos únicos',
-              valor: '${reporte.ciudadanosUnicos}',
-            ),
-            _Cifra(
-              titulo: 'Duplicados',
-              valor: '${reporte.duplicados} '
-                  '(${porcentaje(reporte.porcentajeDuplicados)})',
-            ),
-            _Cifra(
-              titulo: 'Inconsistencias',
-              valor: '${reporte.inconsistencias}',
-            ),
-            _Cifra(
-              titulo: 'Completitud',
-              valor: porcentaje(reporte.completitud),
-            ),
-            _Cifra(
-              titulo: 'Importaciones pendientes',
-              valor: '${reporte.importacionesPendientes}',
-            ),
+        _CifrasGenerales(reporte: reporte),
+        _Seccion(
+          titulo: 'Inconsistencias por tipo',
+          siEstaVacia: 'Sin inconsistencias.',
+          filas: [
+            for (final entrada in reporte.inconsistenciasOrdenadas)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(legible(entrada.key)),
+                trailing: Text('${entrada.value}'),
+              ),
           ],
         ),
-        const SizedBox(height: 24),
-        Text('Inconsistencias por tipo', style: textos.titleMedium),
-        if (inconsistencias.isEmpty) const Text('Sin inconsistencias.'),
-        for (final entrada in inconsistencias)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(entrada.key.replaceAll('_', ' ')),
-            trailing: Text('${entrada.value}'),
-          ),
-        const SizedBox(height: 16),
-        Text('Campos menos completos', style: textos.titleMedium),
-        for (final entrada in reporte.camposMenosCompletos)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(entrada.key.replaceAll('_', ' ')),
-            subtitle: LinearProgressIndicator(
-              value: (entrada.value / 100).clamp(0, 1).toDouble(),
-              semanticsLabel: entrada.key.replaceAll('_', ' '),
-              semanticsValue: porcentaje(entrada.value),
-            ),
-            trailing: Text(porcentaje(entrada.value)),
-          ),
-        const SizedBox(height: 16),
-        Text('Por fuente', style: textos.titleMedium),
-        for (final fuente in reporte.porFuente)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(fuente.fuente),
-            subtitle: Text('${fuente.registros} registros'),
-            trailing: Text(porcentaje(fuente.completitud)),
-          ),
+        _Seccion(
+          titulo: 'Campos menos completos',
+          filas: [
+            for (final entrada in reporte.camposMenosCompletos)
+              _FilaCampo(campo: entrada.key, completitud: entrada.value),
+          ],
+        ),
+        _Seccion(
+          titulo: 'Por fuente',
+          filas: [
+            for (final fuente in reporte.porFuente)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(fuente.fuente),
+                subtitle: Text('${fuente.registros} registros'),
+                trailing: Text(porcentaje(fuente.completitud)),
+              ),
+          ],
+        ),
         const SizedBox(height: 16),
         Text('Generado el ${fechaCorta(reporte.generadoEn)}'),
       ],
+    );
+  }
+}
+
+/// Las seis cifras generales del reporte.
+class _CifrasGenerales extends StatelessWidget {
+  const _CifrasGenerales({required this.reporte});
+
+  final ReporteCalidadDatos reporte;
+
+  @override
+  Widget build(BuildContext context) {
+    final duplicados = '${reporte.duplicados} '
+        '(${porcentaje(reporte.porcentajeDuplicados)})';
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _Cifra(
+          titulo: 'Registros importados',
+          valor: '${reporte.registrosImportados}',
+        ),
+        _Cifra(
+          titulo: 'Ciudadanos únicos',
+          valor: '${reporte.ciudadanosUnicos}',
+        ),
+        _Cifra(titulo: 'Duplicados', valor: duplicados),
+        _Cifra(titulo: 'Inconsistencias', valor: '${reporte.inconsistencias}'),
+        _Cifra(titulo: 'Completitud', valor: porcentaje(reporte.completitud)),
+        _Cifra(
+          titulo: 'Importaciones pendientes',
+          valor: '${reporte.importacionesPendientes}',
+        ),
+      ],
+    );
+  }
+}
+
+/// Una sección del reporte: título y sus filas, o un aviso si no hay.
+class _Seccion extends StatelessWidget {
+  const _Seccion({required this.titulo, required this.filas, this.siEstaVacia});
+
+  final String titulo;
+  final List<Widget> filas;
+
+  /// Texto que se muestra cuando la sección no tiene filas.
+  final String? siEstaVacia;
+
+  @override
+  Widget build(BuildContext context) {
+    final vacia = siEstaVacia;
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(titulo, style: Theme.of(context).textTheme.titleMedium),
+          if (filas.isEmpty && vacia != null) Text(vacia),
+          ...filas,
+        ],
+      ),
+    );
+  }
+}
+
+/// Un campo del padrón con su completitud en barra y en porcentaje.
+class _FilaCampo extends StatelessWidget {
+  const _FilaCampo({required this.campo, required this.completitud});
+
+  final String campo;
+
+  /// Porcentaje del campo con datos, de 0 a 100.
+  final double completitud;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(legible(campo)),
+      subtitle: LinearProgressIndicator(
+        value: (completitud / 100).clamp(0, 1).toDouble(),
+        semanticsLabel: legible(campo),
+        semanticsValue: porcentaje(completitud),
+      ),
+      trailing: Text(porcentaje(completitud)),
     );
   }
 }
