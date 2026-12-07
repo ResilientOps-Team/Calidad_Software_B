@@ -1,0 +1,2 @@
+# Reglas del linter del contrato (PAD-03). Mismas reglas que el motor.
+extends: ["spectral:oas"]
