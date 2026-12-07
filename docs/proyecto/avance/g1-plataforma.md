@@ -11,11 +11,8 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 
 | Estado | Tareas | Issues |
 |--------|--------|--------|
-| Hecho (24 de 30) | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-11, PLT-12, PLT-13, PLT-14, PLT-15, PLT-16, PLT-17, PLT-18, PLT-19, PLT-20, PLT-21, PLT-22, PLT-23, PLT-25, PLT-26, PLT-27 | #12 … #15, #17 … #20, #22 … #34, #36 … #38 |
-| En revisión | PLT-24 (Dependabot fusionado en el PR #176; Trivy y SBOM en el PR #177) | #35 |
-| En curso | PLT-05 (faltan integrantes en `g2-padron`) | #16 |
-| Listo para tomar | PLT-10, PLT-28 | #21, #39 |
-| Backlog | PLT-29, PLT-30 | #40, #41 |
+| Hecho (28 de 30) | PLT-01 … PLT-09, PLT-11 … PLT-29 | #12 … #20, #22 … #40 |
+| Listo para tomar | PLT-10, PLT-30 | #21, #41 |
 
 ### Qué ya pueden usar los demás grupos
 
@@ -141,8 +138,18 @@ repositorio:
 | `@ResilientOps-Team/g4-eventos` | G4 · Eventos y Notificaciones (Python) |
 | `@ResilientOps-Team/g5-tablero` | G5 · Tablero de Control (Flutter) |
 
-> **Pendiente:** cada grupo debe tener a sus integrantes dentro de su equipo; si no, el
-> `CODEOWNERS` no puede pedirles revisión.
+Integrantes de cada equipo (2026-12-07):
+
+| Equipo | Integrantes |
+|--------|-------------|
+| `g1-plataforma` | AndreSanchezVega, JOSE352486, LuisServa2002 |
+| `g2-padron` | McBikan, Ebertlimache |
+| `g3-motor` | akobo05, Ox-Chema-xO |
+| `g4-eventos` | Alkerg, shifu222, aclj20 |
+| `g5-tablero` | frankhz28, EdySerrano, GermainR24 |
+
+Criterio de aceptación de PLT-05 comprobado: en el PR #238, que tocó
+`services/motor-coincidencias/`, GitHub pidió revisión a `g3-motor` automáticamente.
 
 ### 2.6 Protección de `main` (PLT-01)
 
@@ -273,7 +280,7 @@ Los hallazgos son de código anterior al análisis y quedan para G3 (motor) y G4
 
 ## 3. Pendientes inmediatos de G1
 
-- [ ] Agregar integrantes a `g2-padron` (cierra PLT-05, #16).
+- [x] PLT-05 (#16): integrantes en todos los equipos; `CODEOWNERS` pide revisión al grupo dueño.
 - [x] PLT-18: revisión y merge de los workflows reutilizables (#29).
 - [x] PLT-08: `ESTANDAR.md` del chasis (#19).
 - [x] PLT-09: ADR 0001–0007 (#20).
@@ -281,10 +288,11 @@ Los hallazgos son de código anterior al análisis y quedan para G3 (motor) y G4
 - [x] PLT-20: imágenes base y publicación en GHCR (#31).
 - [x] PLT-14, PLT-15, PLT-16, PLT-25 y PLT-26 fusionados (PR #159 … #163).
 - [x] PLT-22 y PLT-27 fusionados (PR #180 y #181).
-- [ ] PLT-24 (#35): revisión y merge de Trivy + SBOM (PR #177); activar alertas de Dependabot y
-  secret scanning en los ajustes del repositorio.
+- [x] PLT-24 (#35): Dependabot, Trivy + SBOM y bases actualizadas (PR #176, #177 y #260); alertas
+  de Dependabot, secret scanning y push protection activos. Flutter sigue en informe (#178).
 - [x] PLT-19 (#30): quality gates fusionados (PR #234) y configurados como checks obligatorios.
-- [ ] PLT-28 (#39): runbook y simulación de incidente, ya desbloqueada por PLT-14.
+- [x] PLT-28 (#39): runbook y simulación de incidente (PR #256).
+- [x] PLT-29 (#40): plantilla y primer postmortem sin culpa (PR #268).
 - [x] PLT-23 (#34): SonarCloud con un proyecto por servicio (PR #238), en verde en `main`.
 
 **Hito de la semana 2 cumplido:** esqueletos de los 5 componentes creados y `main` protegida.
@@ -318,3 +326,6 @@ Los hallazgos son de código anterior al análisis y quedan para G3 (motor) y G4
 | 2026-12-06 | PLT-19: quality gates con un único check obligatorio en la rama `ci/plataforma-quality-gates` |
 | 2026-12-06 | PLT-19 fusionado (PR #234); `main` exige 5 checks: commitlint, Quality gates, Motor, Eventos y Notificaciones |
 | 2026-12-07 | PLT-23 fusionado (PR #238); rama principal renombrada a `main` en SonarCloud y los 5 servicios en verde |
+| 2026-12-07 | PLT-28 y PLT-29 fusionados (PR #256 y #268): runbook, simulación de la caída de `nodo-centro` y primer postmortem |
+| 2026-12-07 | PLT-24 cerrada: bases de imagen actualizadas (PR #260); Python, Java y C++ con el escaneo bloqueante |
+| 2026-12-07 | PLT-05 cerrada: Ebertlimache agregado a `g2-padron`; todos los equipos tienen integrantes |
