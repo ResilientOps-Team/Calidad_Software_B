@@ -1,0 +1,17 @@
+{
+  "name": "app-tablero-rendimiento",
+  "private": true,
+  "description": "APP-18: tiempo hasta el primer frame, descarga inicial y Lighthouse de app-tablero",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "medir": "node medir.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "lighthouse": "13.7.0",
+    "puppeteer-core": "26.0.0"
+  }
+}

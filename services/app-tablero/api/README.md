@@ -31,3 +31,26 @@ desactualizados. La revisión como consumidor está en [revision-contratos.md](r
 - Los errores llegan como `application/problem+json` (RFC 9457) con `trace_id`; la app muestra
   `title` y `detail` y permite copiar el `trace_id`.
 - Se ignoran los campos que el modelo no conozca, para tolerar versiones nuevas compatibles.
+
+## Pruebas de contrato (APP-10)
+
+[`test/contratos/`](../test/contratos/) verifica en la CI que lo que la app envía y espera cumple
+los `openapi.yaml` de los proveedores:
+
+- Cada interacción usa un repositorio real de la app (`lib/src/api/`) con un cliente HTTP que graba
+  la petición y devuelve la respuesta esperada. La prueba valida la petición (ruta, parámetros de
+  ruta y de consulta, cuerpo) y la respuesta (código, tipo de contenido y esquema) contra el
+  contrato, y comprueba que la app la lee.
+- Cubre todas las operaciones de la tabla de arriba que pasan por `/api/v1/*`, más los 404 de
+  padrón y de campañas. `POST /auth/token` no entra: es el emisor de desarrollo del gateway y no
+  tiene contrato.
+- `validador_openapi.dart` aplica las palabras clave de JSON Schema que usan los tres contratos; una
+  que no conozca (`allOf`, `anyOf`, ...) es un error, para que la prueba no pase en silencio.
+  Acepta el `nullable: true` de notificaciones mientras siga abierta la observación C-08.
+- Un cambio en cualquiera de los tres `openapi.yaml` también corre la CI de la app, así que un
+  cambio incompatible se ve en el PR del proveedor.
+
+Se valida contra OpenAPI y no con Pact por dos razones: `pact_dart` (0.8.0, la última versión)
+exige `http` 0.13 y la app usa `http` 1.x a través de `ated_chasis`, así que no pueden convivir; y
+un pact solo queda verificado si el proveedor lo verifica en su CI, cosa que hoy no hace ningún
+servicio. La guía [`pacts.md`](../../../chassis/build-logic/ci/pacts.md) prevé esta alternativa.

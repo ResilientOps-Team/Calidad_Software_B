@@ -108,7 +108,8 @@ El workflow reutilizable de Flutter (PLT-18 [#29]) y release-please (PLT-21 [#32
 | RNF-APP-02, RNF-APP-10 a RNF-APP-13, RNF-APP-19 | Pendiente | `chassis/libs/dart` APP-05 [#111], espera los estándares de PLT-08 [#19] (PR [#138]) |
 | RNF-APP-06, RNF-APP-14, RNF-APP-17, RNF-APP-20 | Pendiente | Gateway PLT-15 [#26] y APIs reales (P-04 a P-07) |
 | RNF-APP-15 | Pendiente | PLT-14 [#25], PLT-26 [#37] y fuente del estado de los nodos (P-02) |
-| RNF-APP-04, RNF-APP-05, RNF-APP-07, RNF-APP-24 | Pendiente | Dockerfile APP-12 [#118] (PLT-20 [#31]) y medición APP-18 [#124] |
+| RNF-APP-04, RNF-APP-05, RNF-APP-07 | En curso | Medición de APP-18 [#124] en el job `rendimiento` de `ci-app-tablero.yml` ([`services/app-tablero/rendimiento/`](../../../services/app-tablero/rendimiento/medir.mjs)); falta registrar la línea base en `services/app-tablero/docs/rendimiento/` |
+| RNF-APP-24 | Pendiente | Dockerfile APP-12 [#118] (PLT-20 [#31]) |
 | RNF-APP-23 | Pendiente | E2E APP-11 [#117] |
 | RNF-G5-01 a RNF-G5-04 | Pendiente | PLT-23 [#34], PLT-24 [#35] |
 | RNF-G5-05 | Se mide | Check de commitlint obligatorio en `main` (PR #127) |
