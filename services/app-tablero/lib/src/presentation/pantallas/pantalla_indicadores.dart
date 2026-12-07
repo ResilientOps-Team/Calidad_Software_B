@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:app_tablero/src/application/carga.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
 import 'package:app_tablero/src/domain/indicadores.dart';
-import 'package:app_tablero/src/presentation/comunes/tarjeta_error.dart';
+import 'package:app_tablero/src/presentation/comunes/aviso_error.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Indicadores de eventos por región, provincia o distrito (CU-05, APP-08).
@@ -40,9 +40,11 @@ class _PantallaIndicadoresState extends State<PantallaIndicadores> {
 
   Future<Indicadores> _obtener() => widget.repositorio.obtener(nivel: _nivel);
 
+  void _recargar() => unawaited(_carga.cargar());
+
   void _cambiarNivel(NivelGeografico nivel) {
     setState(() => _nivel = nivel);
-    unawaited(_carga.cargar());
+    _recargar();
   }
 
   @override
@@ -52,7 +54,7 @@ class _PantallaIndicadoresState extends State<PantallaIndicadores> {
         title: const Text('Indicadores'),
         actions: [
           IconButton(
-            onPressed: () => unawaited(_carga.cargar()),
+            onPressed: _recargar,
             tooltip: 'Actualizar',
             icon: const Icon(Icons.refresh),
           ),
@@ -101,14 +103,7 @@ class _PantallaIndicadoresState extends State<PantallaIndicadores> {
       ];
     }
     if (error != null) {
-      return [
-        TarjetaError(problema: error),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: () => unawaited(_carga.cargar()),
-          child: const Text('Reintentar'),
-        ),
-      ];
+      return [AvisoError(problema: error, alReintentar: _recargar)];
     }
     final padre = _filtro.text.trim();
     final filtrados = padre.isEmpty ? datos : datos?.dentroDe(padre);
