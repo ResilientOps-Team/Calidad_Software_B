@@ -42,6 +42,9 @@ RFC 9457).
   el repositorio lanza `ErrorApi` con el `trace_id` de la llamada, como cualquier otro fallo.
 - `buscarPorDni` devuelve `null` con un 404: la pantalla muestra "Sin resultados".
 - Las pruebas reemplazan el cliente HTTP con `mocktail` y usan los ejemplos de los contratos.
+- Las pruebas de contrato (APP-10, `test/contratos/`) validan contra los `openapi.yaml` de los
+  proveedores lo que la app envía y espera; ver
+  [api/README.md](api/README.md#pruebas-de-contrato-app-10).
 
 ## Imagen Docker
 
