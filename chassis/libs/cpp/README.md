@@ -157,6 +157,22 @@ Qué hace con cada petición:
 - `logger`, `metricas` y `disponibilidad` deben vivir más que el servidor.
 - cpp-httplib se compila sin TLS ni compresión: el motor es un servicio interno.
 
+### Health check del contenedor
+
+Una imagen mínima (sin shell ni curl) no puede usar `curl /health` como `HEALTHCHECK`.
+`comprobar_salud()` lo hace desde el propio binario:
+
+```cpp
+// GET http://127.0.0.1:<puerto>/health: true solo con 200 antes del timeout.
+bool sano = ated::chasis::comprobar_salud(config.puerto);                       // 2 s
+bool sano_rapido = ated::chasis::comprobar_salud(config.puerto, std::chrono::milliseconds{500});
+```
+
+- El timeout es el total de la petición (conexión, envío y lectura): un servicio colgado da
+  `false` en lugar de colgar el chequeo.
+- Usa `127.0.0.1`, no `localhost`: no resuelve nombres en cada chequeo.
+- El motor lo expone como `motor --salud` (MOT-11).
+
 ## Servidor de ejemplo y prueba de conformidad
 
 [`ejemplo/servidor_ejemplo.cpp`](ejemplo/servidor_ejemplo.cpp) es un servidor mínimo con el chasis:

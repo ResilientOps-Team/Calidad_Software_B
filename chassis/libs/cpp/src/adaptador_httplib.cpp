@@ -169,4 +169,15 @@ void responder_problema(httplib::Response& respuesta, const Problema& problema) 
   respuesta.set_content(a_json(problema), std::string(kTipoContenidoProblema));
 }
 
+bool comprobar_salud(std::uint16_t puerto, std::chrono::milliseconds timeout) {
+  // Una IP y no "localhost": sin resolver nombres (getaddrinfo) en cada chequeo.
+  httplib::Client cliente("127.0.0.1", puerto);
+  cliente.set_connection_timeout(timeout);
+  cliente.set_read_timeout(timeout);
+  cliente.set_write_timeout(timeout);
+  cliente.set_max_timeout(timeout);  // tope de toda la peticion, no por operacion
+  const auto respuesta = cliente.Get("/health");
+  return respuesta && respuesta->status == 200;
+}
+
 }  // namespace ated::chasis

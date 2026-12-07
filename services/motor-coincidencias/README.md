@@ -54,6 +54,11 @@ curl -s localhost:8082/health
 
 Con SIGTERM o Ctrl+C, `/ready` pasa a 503, termina las peticiones en curso y sale con 0.
 
+`./build/motor --salud` es el `HEALTHCHECK` de la imagen, que no tiene shell ni curl: pregunta a
+`/health` en el puerto de `ATED_PORT` y sale con 0 si responde 200, o con 1 si no responde, da otro
+estado o tarda más de 2 s. La prueba `motor_salud` de `ctest` (puerto 18084,
+`-DMOTOR_PUERTO_SALUD=...`) lo comprueba con el binario real.
+
 **Sobrecarga.** Solo `/agrupar` es caro (hasta segundos con 10 000 registros), así que se
 admiten a lo sumo tantos `/agrupar` simultáneos como núcleos (`hardware_concurrency()`, al menos
 1). El siguiente recibe **503** con `Retry-After: 1` (respuesta `Sobrecarga` del contrato) antes de
