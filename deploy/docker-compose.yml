@@ -8,7 +8,7 @@
 name: ated
 
 x-nodo-cockroach: &nodo-cockroach
-  image: cockroachdb/cockroach:v24.2.5
+  image: cockroachdb/cockroach:v26.4.2
   restart: unless-stopped
   networks: [ated]
   # Al apagar un nodo (docker stop), CockroachDB primero cede sus leases a los otros nodos.
@@ -76,7 +76,7 @@ services:
   # Inicializa el cluster y ejecuta deploy/database/init/*.sql en orden (bases lógicas,
   # usuarios, factor de replicación 3). Todo es idempotente: corre en cada `up`.
   db-init:
-    image: cockroachdb/cockroach:v24.2.5
+    image: cockroachdb/cockroach:v26.4.2
     networks: [ated]
     restart: "no"
     depends_on: [nodo-norte, nodo-centro, nodo-sur]
