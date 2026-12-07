@@ -150,7 +150,7 @@ services:
 
   # Servidor SMTP de pruebas: ningún correo sale a internet.
   mailpit:
-    image: axllent/mailpit:v1.21.0
+    image: axllent/mailpit:v1.34.1
     container_name: mailpit
     restart: unless-stopped
     networks: [ated]
@@ -168,7 +168,7 @@ services:
   # Gateway Traefik: único punto de entrada HTTP. Las rutas /api/v1/* y la validación de JWT
   # se agregan en deploy/gateway/dynamic/ (PLT-15).
   gateway:
-    image: traefik:v3.2
+    image: traefik:v3.8
     container_name: gateway
     restart: unless-stopped
     networks: [ated]
@@ -394,7 +394,7 @@ services:
   # Logs (PLT-27): Promtail lee la salida de cada contenedor del proyecto y la envía a Loki.
   # En Grafana, el tablero "ATED · Logs y trazas" busca por trace_id.
   loki:
-    image: grafana/loki:3.3.2
+    image: grafana/loki:3.7.11
     container_name: loki
     restart: unless-stopped
     networks: [ated]
@@ -406,7 +406,7 @@ services:
       - "3100:3100"
 
   promtail:
-    image: grafana/promtail:3.3.2
+    image: grafana/promtail:3.6.8
     container_name: promtail
     restart: unless-stopped
     networks: [ated]
