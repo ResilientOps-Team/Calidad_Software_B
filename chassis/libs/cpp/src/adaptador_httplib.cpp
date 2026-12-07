@@ -169,4 +169,8 @@ void responder_problema(httplib::Response& respuesta, const Problema& problema) 
   respuesta.set_content(a_json(problema), std::string(kTipoContenidoProblema));
 }
 
+bool comprobar_salud(std::uint16_t /*puerto*/, std::chrono::milliseconds /*timeout*/) {
+  return false;  // stub: la implementacion llega en el commit siguiente
+}
+
 }  // namespace ated::chasis
