@@ -79,7 +79,7 @@ por una conexión vieja en el pool de `notificaciones`.
 | 5 | Ajustar `Errores5xxConNodoCaido` para que no quede activa por 5xx antiguos | G1 | #NN | Por acordar | Pendiente |
 | 6 | Repetir la simulación con padrón y tablero cuando tengan imagen | G1, con G2 y G5 | #59, #126 | Por acordar | Pendiente |
 
-Cada grupo cierra las acciones que le tocan (PAD-24 #59, MOT-20, EVT-19 #106 y APP-20 #126).
+Las acciones quedan a cargo del grupo indicado en cada fila (ver PAD-24 #59, MOT-20, EVT-19 #106 y APP-20 #126).
 
 ## 7. Evidencia
 

@@ -1,21 +1,24 @@
 # Plantilla de postmortem sin culpa
 
-Copia este archivo a `docs/postmortems/AAAA-MM-DD-<incidente>.md` y llénalo. Se escribe **sin
-culpa**: describe qué falló en el sistema y en el proceso, no quién se equivocó. No pongas
-nombres de personas; usa roles o grupos (G1 … G5).
+Formato para registrar un incidente en `docs/postmortems/AAAA-MM-DD-<incidente>.md`. El postmortem
+es **sin culpa**: describe qué falló en el sistema y en el proceso, no quién se equivocó. Por eso
+usa roles o grupos (G1 … G5) en lugar de nombres de personas.
 
-## Cómo facilitar la reunión (30 a 45 minutos)
+## Guía para facilitar la reunión (30 a 45 minutos)
 
-1. **Abre con el incidente ya registrado.** El issue con la plantilla **Incidente** trae inicio y
-   fin, impacto, línea de tiempo y evidencia; sirve de punto de partida.
-2. **Hechos antes que juicios.** Primero se reconstruye la línea de tiempo con las fuentes
-   (alertas, `trace_id`, paneles de Grafana, registro de la simulación). Después se buscan causas.
-3. **Pregunta "cómo", no "quién".** "¿Cómo llegó una conexión vieja al pool?" y no "¿quién no
-   reintentó?".
-4. **Una causa nunca es una persona.** Si la respuesta es "alguien se equivocó", pregunta qué del
-   sistema o del proceso lo permitió.
-5. **Cierra con acciones.** Cada acción tiene un grupo responsable, un issue y una fecha. Una
-   acción sin dueño no cuenta.
+Sugerencias para conducir la conversación:
+
+1. **Punto de partida:** el issue con la plantilla **Incidente**, que ya trae inicio y fin,
+   impacto, línea de tiempo y evidencia.
+2. **Hechos antes que juicios:** primero se reconstruye la línea de tiempo con las fuentes
+   (alertas, `trace_id`, paneles de Grafana, registro de la simulación) y después se buscan las
+   causas.
+3. **Preguntas sobre el cómo, no sobre el quién:** por ejemplo, "¿cómo llegó una conexión vieja
+   al pool?" en lugar de "¿quién no reintentó?".
+4. **Las causas están en el sistema o en el proceso:** si la respuesta es "alguien se equivocó",
+   conviene preguntar qué permitió que ocurriera.
+5. **Cierre con acciones:** cada acción lleva un grupo responsable, un issue y una fecha, para que
+   tenga dueño.
 
 ---
 
@@ -68,7 +71,7 @@ Dos o tres frases: qué pasó, cuánto duró y a quién afectó.
 |---|--------|-------------------|-------|--------------|--------|
 | 1 | | | #NN | AAAA-MM-DD | Pendiente |
 
-Cada grupo cierra las acciones que le tocan (PAD-24, MOT-20, EVT-19 y APP-20).
+Las acciones quedan a cargo del grupo indicado en cada fila (ver PAD-24, MOT-20, EVT-19 y APP-20).
 
 ## 7. Evidencia
 
