@@ -29,6 +29,20 @@ app: formato, análisis estático, pruebas con cobertura ≥ 70 % y build web. A
 estricto: `flutter analyze --fatal-infos` falla también con los avisos `info`. Su check es
 `App tablero · Resultado`.
 
+## Modelos y repositorios
+
+Los modelos de `lib/src/domain/` salen de los contratos que consume la app (APP-06):
+`Ciudadano` y su linaje, `ReporteCalidadDatos`, `Indicadores` y `Campana`. Las interfaces de los
+repositorios están en `lib/src/application/repositorios.dart` y sus implementaciones HTTP en
+`lib/src/api/`, sobre el cliente de la librería del chasis
+[`chassis/libs/dart`](../../chassis/libs/dart/README.md) (`traceparent`, JWT, reintentos y errores
+RFC 9457).
+
+- Los campos que la app no conoce se ignoran; si falta un campo obligatorio o tiene otro tipo,
+  el repositorio lanza `ErrorApi` con el `trace_id` de la llamada, como cualquier otro fallo.
+- `buscarPorDni` devuelve `null` con un 404: la pantalla muestra "Sin resultados".
+- Las pruebas reemplazan el cliente HTTP con `mocktail` y usan los ejemplos de los contratos.
+
 ## Imagen Docker
 
 El [`Dockerfile`](Dockerfile) compila la app con Flutter 3.50.2 (descargado del archivo oficial y
@@ -36,16 +50,19 @@ verificado con su SHA-256) y la sirve con `nginx-unprivileged` (usuario 101) en 
 nginx responde `GET /health` con el JSON del estándar del chasis y escribe un log JSON por
 petición con el `trace_id` del `traceparent`.
 
+La imagen se construye desde la raíz del repositorio, porque la app usa `chassis/libs/dart`.
+[`Dockerfile.dockerignore`](Dockerfile.dockerignore) deja entrar solo la app y esa librería.
+
 ```bash
-docker build -t ated/app-tablero services/app-tablero
+docker build -f services/app-tablero/Dockerfile -t ated/app-tablero .
 docker run --rm -p 8090:8090 ated/app-tablero    # curl localhost:8090/health
 
 cd deploy && docker compose up -d --build app-tablero   # con el resto: http://localhost:8080/
 ```
 
 La CI ([`imagen-app-tablero.yml`](../../.github/workflows/imagen-app-tablero.yml)) construye la
-imagen en cada PR que toca la app y verifica usuario no root, `HEALTHCHECK`, estado `healthy` y
-tamaño máximo de 120 MB; en `main` la publica en GHCR.
+imagen en cada PR que toca la app o la librería del chasis y verifica usuario no root,
+`HEALTHCHECK`, estado `healthy` y tamaño máximo de 120 MB; en `main` la publica en GHCR.
 
 ## Estructura
 
@@ -62,6 +79,7 @@ app-tablero/
 ├── web/                     # index.html y manifest.json de Flutter web
 ├── nginx/default.conf       # nginx de la imagen: /health, logs JSON, gzip y caché
 ├── Dockerfile               # Flutter 3.50.2 → nginx sin root en :8090 (APP-12)
+├── Dockerfile.dockerignore  # Contexto: la raíz del repo, solo la app y chassis/libs/dart
 ├── api/                     # Contratos que consume (referencia)
 ├── config/                  # Configuración externalizada (URL del gateway, etc.)
 ├── pubspec.yaml             # name: app_tablero (lo usa release-please)
