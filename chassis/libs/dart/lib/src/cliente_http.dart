@@ -270,7 +270,7 @@ class ClienteAted {
 
   Future<http.Response> _enviarYLeer(http.Request peticion) async {
     final enviada = await _cliente.send(peticion);
-    return http.Response.fromStream(enviada);
+    return await http.Response.fromStream(enviada);
   }
 
   Duration _espera(String? retryAfter, int intento) {

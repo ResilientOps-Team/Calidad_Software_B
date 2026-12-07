@@ -37,8 +37,7 @@ class Traza {
   final bool muestreada;
 
   /// Cabecera `traceparent` de esta traza, en la versión `00`.
-  String get traceparent =>
-      '00-$traceId-$spanId-${muestreada ? '01' : '00'}';
+  String get traceparent => '00-$traceId-$spanId-${muestreada ? '01' : '00'}';
 
   /// Tramo nuevo de la misma traza: mismo [traceId] y otro [spanId].
   ///

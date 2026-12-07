@@ -67,19 +67,19 @@ class _Prueba {
 
 TypeMatcher<ErrorApi> _errorApi(MotivoError motivo, int status) =>
     isA<ErrorApi>()
-    .having((e) => e.motivo, 'motivo', motivo)
-    .having((e) => e.problema.status, 'status', status);
+        .having((e) => e.motivo, 'motivo', motivo)
+        .having((e) => e.problema.status, 'status', status);
 
 void main() {
   setUpAll(() {
-    registerFallbackValue<http.BaseRequest>(
-      http.Request('GET', Uri.parse('http://x.test')),
-    );
+    registerFallbackValue(http.Request('GET', Uri.parse('http://x.test')));
   });
 
   group('cabeceras', () {
     test('envía traceparent W3C y el JWT como Bearer', () async {
-      final prueba = _Prueba([_json({'ok': true})]);
+      final prueba = _Prueba([
+        _json({'ok': true}),
+      ]);
 
       final respuesta = await prueba.cliente.get('/api/v1/indicadores');
 
@@ -200,7 +200,9 @@ void main() {
     });
 
     test('envía el cuerpo como JSON', () async {
-      final prueba = _Prueba([_json({'id': 7}, status: 201)]);
+      final prueba = _Prueba([
+        _json({'id': 7}, status: 201),
+      ]);
 
       final respuesta = await prueba.cliente.post(
         '/api/v1/campanas',
@@ -327,7 +329,9 @@ void main() {
     });
 
     test('un JSON que no es objeto usa el problema genérico', () async {
-      final prueba = _Prueba([_json([1], status: 409)]);
+      final prueba = _Prueba([
+        _json([1], status: 409),
+      ]);
 
       final error = await _capturar(prueba.cliente.get('/api/v1/x'));
 
@@ -346,7 +350,9 @@ void main() {
     });
 
     test('un 403 no cierra la sesión', () async {
-      final prueba = _Prueba([_problema(403, {'title': 'Forbidden'})]);
+      final prueba = _Prueba([
+        _problema(403, {'title': 'Forbidden'}),
+      ]);
 
       await _capturar(prueba.cliente.get('/api/v1/x'));
 
