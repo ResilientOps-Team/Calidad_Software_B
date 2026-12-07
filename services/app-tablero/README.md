@@ -207,6 +207,7 @@ de la prueba empieza con el estado (`cargando: …`, `vacío: …`, `error: …`
 | Calidad de datos (CU-03) | [`pantalla_calidad_datos_test.dart`](test/src/presentation/pantallas/pantalla_calidad_datos_test.dart) | ✅ | ✅ | ✅ | ✅ |
 | Indicadores (CU-05) | [`pantalla_indicadores_test.dart`](test/src/presentation/pantallas/pantalla_indicadores_test.dart) | ✅ | ✅ | ✅ | ✅ |
 | Campañas (CU-06) | [`pantalla_campanas_test.dart`](test/src/presentation/pantallas/pantalla_campanas_test.dart) | ✅ | ✅ | ✅ | ✅ |
+| Estado de la plataforma (CU-07) | [`pantalla_plataforma_test.dart`](test/src/presentation/pantallas/pantalla_plataforma_test.dart) | ✅ | ✅ | ✅ | ✅ |
 
 - La pantalla de inicio no llama al gateway, así que no tiene `cargando` ni `error`; su estado
   `vacío` es sin sesión.
