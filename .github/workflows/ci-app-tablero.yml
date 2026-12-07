@@ -114,7 +114,8 @@ jobs:
       - name: Build web
         run: flutter build web --release
       - name: Tamaño del build
-        # Línea base del tamaño de la descarga (RNF-APP-05); el umbral se fija en APP-18.
+        # Tamaño en disco, sin comprimir. Lo que se transfiere al navegador (RNF-APP-05) lo mide
+        # el job `rendimiento` sobre la imagen Nginx.
         run: |
           {
             echo "### Build web de app-tablero"
@@ -176,9 +177,72 @@ jobs:
           path: osv-scanner.md
           if-no-files-found: ignore
 
+  rendimiento:
+    name: Rendimiento (Lighthouse)
+    # APP-18: tiempo hasta el primer frame (RNF-APP-04), descarga inicial (RNF-APP-05) y
+    # Lighthouse Accessibility (RNF-APP-07) sobre la imagen Nginx de APP-12, como pide
+    # "Cómo se mide el tiempo de carga" en los requisitos de G5. Falla si no cumple un umbral.
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: services/app-tablero/rendimiento
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Construir la imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/app-tablero/Dockerfile
+          tags: ated/app-tablero:rendimiento
+          load: true
+          # Reutiliza la caché que llena imagen-app-tablero.yml.
+          cache-from: type=gha,scope=app-tablero
+      - name: Levantar la app y esperar a que quede healthy
+        run: |
+          docker run -d --name app-tablero -p 8090:8090 ated/app-tablero:rendimiento
+          for _ in $(seq 1 30); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' app-tablero)" = healthy ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs app-tablero
+          echo "::error::app-tablero no llegó a healthy en 60 s"
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/app-tablero/rendimiento/package-lock.json
+      - name: Dependencias
+        run: npm ci --ignore-scripts
+      - name: Pruebas de la evaluación
+        run: npm test
+      - name: Medir (5 corridas + Lighthouse)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          ATED_RENDIMIENTO_URL: http://localhost:8090/
+          ATED_RENDIMIENTO_SALIDA: ${{ runner.temp }}/rendimiento
+        run: npm run medir
+      - name: Guardar el reporte
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendimiento-app-tablero
+          path: ${{ runner.temp }}/rendimiento
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Logs de la app
+        if: ${{ failure() }}
+        run: docker logs app-tablero
+
   resultado:
     name: App tablero · Resultado
-    needs: [cambios, flutter, analisis-estricto, build-web, auditoria]
+    needs: [cambios, flutter, analisis-estricto, build-web, auditoria, rendimiento]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
