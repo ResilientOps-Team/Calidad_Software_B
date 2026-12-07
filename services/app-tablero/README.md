@@ -81,6 +81,8 @@ app-tablero/
 ├── test/                    # Pruebas (espejo de lib/) y reglas entre capas
 ├── web/                     # index.html y manifest.json de Flutter web
 ├── nginx/default.conf       # nginx de la imagen: /health, logs JSON, gzip y caché
+├── rendimiento/             # Medición de carga, descarga y Lighthouse (APP-18, Node)
+├── docs/rendimiento/        # Evidencia de APP-18: último reporte de Lighthouse y resultados
 ├── Dockerfile               # Flutter 3.50.2 → nginx sin root en :8090 (APP-12)
 ├── Dockerfile.dockerignore  # Contexto: la raíz del repo, solo la app y chassis/libs/dart
 ├── api/                     # Contratos que consume (referencia)
@@ -97,12 +99,33 @@ Requisitos de calidad de la app (APP-01): [g5-app-tablero.md](../../docs/criteri
 |--------|-------|
 | Cobertura de pruebas | ≥ 70 % (≥ 80 % en `chassis/libs/dart`) |
 | Análisis estático | 0 issues de `flutter analyze --fatal-infos` con `very_good_analysis` 11.1.0 |
-| Tiempo de carga inicial | < 3 s hasta el primer frame |
+| Tiempo de carga inicial | < 3 s hasta el primer frame (mediana de 5 corridas) |
+| Descarga inicial | ≤ 5 MB transferidos con la caché vacía |
+| Accesibilidad | Lighthouse *Accessibility* ≥ 90 |
 | Dependencias | 0 vulnerabilidades conocidas en los `pubspec.lock` (OSV-Scanner) |
 
 La auditoría de dependencias (APP-17) corre en la CI de la app y cada lunes: OSV-Scanner revisa el
 `pubspec.lock` de la app y el de `chassis/libs/dart`, y el resumen del job muestra
 `flutter pub outdated`. Dependabot propone cada semana las actualizaciones de `pub` y de las
 imágenes base del `Dockerfile`.
+
+## Rendimiento (APP-18)
+
+[`rendimiento/medir.mjs`](rendimiento/medir.mjs) abre la app 5 veces en Chrome headless con la
+caché vacía y la red del perfil *desktop* de Lighthouse. En cada corrida mide el tiempo hasta el
+evento `flutter-first-frame` y los bytes transferidos. Después pasa Lighthouse (*Performance* y
+*Accessibility*). Sale con error si una mediana o la accesibilidad no cumplen su umbral.
+
+```bash
+cd deploy && docker compose up -d --build app-tablero   # o docker run … -p 8090:8090
+cd ../services/app-tablero/rendimiento
+npm ci --ignore-scripts      # usa el Chrome instalado (CHROME_PATH si no lo encuentra)
+npm test                     # pruebas de la evaluación
+npm run medir                # escribe los reportes en ../docs/rendimiento/
+```
+
+En la CI lo ejecuta el job `rendimiento` de `ci-app-tablero.yml` sobre la imagen recién
+construida y guarda el reporte como artefacto `rendimiento-app-tablero`. La evidencia y la línea
+base están en [`docs/rendimiento/`](docs/rendimiento/README.md).
 
 Creado desde `service-template`. El código, el `pubspec.yaml` y el `Dockerfile` los agrega G5.
