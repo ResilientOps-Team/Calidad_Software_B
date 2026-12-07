@@ -23,7 +23,10 @@ RUN cmake -S . -B out -DCMAKE_BUILD_TYPE=Release \
 FROM debian:13-slim
 ARG PORT=8080
 ENV ATED_PORT=${PORT}
-RUN useradd --create-home --uid 10001 ated
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home --uid 10001 ated
 COPY --from=build /build/servicio /app/servicio
 USER 10001
 EXPOSE ${PORT}

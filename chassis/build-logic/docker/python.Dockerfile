@@ -20,7 +20,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     ATED_PORT=${PORT} \
     ATED_APP=main:app
-RUN useradd --create-home --uid 10001 ated
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home --uid 10001 ated
 COPY --from=build /install /usr/local
 USER 10001
 EXPOSE ${PORT}
