@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.2.0](https://github.com/ResilientOps-Team/Calidad_Software_B/compare/motor-coincidencias-v0.1.0...motor-coincidencias-v0.2.0) (2026-12-07)
+
+
+### Funcionalidades
+
+* **motor:** /agrupar alimenta el histograma del tamano de lote ([fdd3ce8](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/fdd3ce8f92f54005600fa104ce7ff0a2f8c6b3e1)), closes [#77](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/77)
+* **motor:** 503 con retry-after cuando /agrupar no tiene cupo ([e597d09](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/e597d09787c7302bb75f1403f98b56b93eea6e16)), closes [#8](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/8)
+* **motor:** 503 con Retry-After cuando /agrupar no tiene cupo (MOT-08, parte 5a) ([8cb9036](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/8cb9036af84871cb2ff1320b9ce329d74ae70375))
+* **motor:** casos de uso y conversion json de los tres endpoints ([648f927](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/648f927106b4b916e7f2123fe5faba84648001bc)), closes [#8](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/8)
+* **motor:** casos de uso y conversión JSON de los tres endpoints (MOT-08, parte 4a) ([cfd3efd](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/cfd3efd1614265ba8a33dd0499c40257f6fe3da3))
+* **motor:** expone el SLI del lote en /metrics y lo documenta ([1679f29](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/1679f2952db969a5dea2502e0bcdd6378b0d89dc)), closes [#77](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/77)
+* **motor:** histograma del tamaño de lote de /agrupar ([11c15f3](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/11c15f36a1c041a0cff51668d04886d32bfdfa12)), closes [#77](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/77)
+* **motor:** motor --salud para el HEALTHCHECK de la imagen ([b9da24d](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/b9da24db62475a6fb371ed4c85802af4c50a3ee6))
+* **motor:** motor --salud, el HEALTHCHECK de una imagen sin shell (MOT-11, parte A) ([599d306](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/599d30627967578daead8ca424c191172d38d7d6))
+* **motor:** rutas HTTP de /normalizar, /comparar y /agrupar (MOT-08, parte 4b) ([1f11a2c](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/1f11a2cb25e82ddc61d8443f4e16a97e4eede443))
+* **motor:** rutas http de normalizar, comparar y agrupar ([4ec960b](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/4ec960be9e4839bcab0af3581a6e6ca6cb3df4e3)), closes [#8](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/8)
+* **motor:** SLI del tamaño de lote de /agrupar en /metrics (MOT-19) ([6bb3ef5](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/6bb3ef5fe04dc8cb578593df37a9775f7d2b980f))
+* **motor:** valida las peticiones de /normalizar ([0373a20](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/0373a200e031607041bfa76d57730d12a705e9bf)), closes [#8](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/8)
+* **motor:** valida los registros de /comparar y /agrupar ([5e77270](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/5e772705c5582ab52765f685cd195979ec7368d2)), closes [#8](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/8)
+* **motor:** validación 422 de /normalizar (MOT-08, parte 3a) ([7496f4a](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/7496f4a5806bf61183ce8a104abaf013e9124e6d))
+
+
+### Correcciones
+
+* **plataforma:** pasa la ruta absoluta de compile_commands.json al análisis del motor ([bce1ff4](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/bce1ff48aa31cd168ae3098c35025b0dacc7b621))
+
+
+### Refactorización
+
+* **motor:** agrupar en fases con helpers puros (CCN 19 a 6) ([70b42e8](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/70b42e81c1ee994619676168718ca785270a9bc9)), closes [#72](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/72)
+* **motor:** fechas y espacios de la validacion sin ramas de mas ([cc60672](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/cc606727cf4e7a969aeb897278141b65ff1520fd)), closes [#72](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/72)
+* **motor:** los 3 peores por complejidad ciclomática, sin cambio de comportamiento (MOT-14) ([608a0f8](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/608a0f881f9f345fd3b842336dff0245c47c4505))
+* **motor:** sin avisos de clang-tidy en el dominio ([42d2aec](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/42d2aec7e9035009d7f8fddec4b11ed4281fbdfc))
+
+
+### Documentación
+
+* **motor:** como funciona y como correr el analisis estatico ([8e620ba](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/8e620ba0c245ac03e23041ce9e524781e18ca932))
+* **motor:** como leer y correr los escenarios BDD ([d7765ee](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/d7765ee26e3be528ec76f1c8884bc54f5aed641a))
+* **motor:** complejidad ciclomatica de MOT-14 en el README ([f0738f9](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/f0738f9654f31d35dd666b96e9119a35116dc31e)), closes [#72](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/72)
+* **motor:** documenta el orden de los errores 422 ([0ec4eef](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/0ec4eefd69b2ab0f27d30397dc1f4a0d2b1dc0fd)), closes [#8](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/8)
+* **motor:** documenta la admision de /agrupar y las rutas del contrato ([21800d3](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/21800d3061084930fc83333783737d5c405529b1)), closes [#8](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/8)
+* **motor:** ejemplos con curl contra el motor y la prueba del contrato ([55f8624](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/55f8624e2aa482ac785cb2ee2daadf001c553838)), closes [#8](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/8)
+* **motor:** ejemplos del contrato iguales a las respuestas del motor ([33db8aa](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/33db8aa4904551955a0741f487306ddc8a690646)), closes [#8](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/8)
+* **motor:** motor --salud en el README ([4fb2400](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/4fb24006704ab41d5f94309f4e50899105154662))
+* **motor:** seccion de la imagen Docker en el README ([a7b0042](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/a7b0042b46453df7de48838a2504df5eae39ce00))
+
 ## 0.1.0 (2026-12-06)
 
 

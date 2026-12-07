@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "notificaciones"
-version = "0.1.0"
+version = "0.2.0"
 description = "ATED-Perú · Notificaciones masivas: campañas segmentadas, cola y workers escalables."
 requires-python = ">=3.12"
 dependencies = [

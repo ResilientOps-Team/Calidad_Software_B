@@ -2,7 +2,7 @@ name: app_tablero
 description: Tablero de control de ATED-Perú (Flutter web). Consume las APIs del gateway.
 publish_to: none
 # La versión la actualiza release-please en cada release (no editar a mano).
-version: 0.1.0
+version: 0.2.0
 
 environment:
   # El límite inferior de `sdk` fija la versión del lenguaje (3.5) y, con ella, el estilo de
