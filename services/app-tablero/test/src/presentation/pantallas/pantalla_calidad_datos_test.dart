@@ -55,7 +55,12 @@ void main() {
     when(() => repositorio.calidadDatos()).thenAnswer((_) => respuesta());
   }
 
+  /// Pantalla alta para que el reporte completo quepa sin desplazarse: un
+  /// `ListView` no construye lo que queda fuera de la vista.
   Future<void> mostrar(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(home: PantallaCalidadDatos(repositorio: repositorio)),
     );
