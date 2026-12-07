@@ -1,0 +1,14 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+build/
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+# Librería: el lock lo fija la app que la usa.
+pubspec.lock
+
+# IDE
+*.iml
+.idea/
+.vscode/
