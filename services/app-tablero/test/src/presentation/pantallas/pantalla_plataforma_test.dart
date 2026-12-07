@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:app_tablero/src/application/repositorios.dart';
 import 'package:app_tablero/src/domain/plataforma.dart';
-import 'package:app_tablero/src/domain/semaforo.dart';
+import 'package:app_tablero/src/domain/slos.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_plataforma.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_slos.dart';
 import 'package:ated_chasis/ated_chasis.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -257,11 +258,24 @@ void main() {
     expect(semaforoDe(tester, 'nodo-centro'), 'Rojo');
   });
 
-  test('nombreSemaforo dice el color en palabras', () {
-    expect(nombreSemaforo(EstadoSemaforo.verde), 'Verde');
-    expect(nombreSemaforo(EstadoSemaforo.ambar), 'Ámbar');
-    expect(nombreSemaforo(EstadoSemaforo.rojo), 'Rojo');
-    expect(nombreSemaforo(null), 'Sin datos');
+  testWidgets('abre el detalle de los SLOs', (tester) async {
+    responder(_sinNodoCentro);
+    when(repositorio.panelSlos).thenAnswer(
+      (_) async => panelDelModulo7(
+        medidas: {},
+        alertas: [],
+        nodos: 3,
+        nodosCaidos: 1,
+      ),
+    );
+    await mostrar(tester);
+    await tester.pump();
+
+    await tester.tap(find.text('Ver el detalle de los SLOs'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PantallaSlos), findsOneWidget);
+    verify(repositorio.panelSlos).called(1);
   });
 
   testWidgets('cumple las guías de accesibilidad', (tester) async {

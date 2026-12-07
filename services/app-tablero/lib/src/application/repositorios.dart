@@ -13,6 +13,7 @@ import 'package:app_tablero/src/domain/ciudadano.dart';
 import 'package:app_tablero/src/domain/indicadores.dart';
 import 'package:app_tablero/src/domain/plataforma.dart';
 import 'package:app_tablero/src/domain/sesion.dart';
+import 'package:app_tablero/src/domain/slos.dart';
 
 /// Inicio de sesión con el emisor de tokens del gateway.
 abstract class RepositorioSesion {
@@ -49,4 +50,7 @@ abstract class RepositorioCampanas {
 abstract class RepositorioPlataforma {
   /// Servicios, nodos de la base de datos y SLOs en este momento.
   Future<EstadoPlataforma> obtener();
+
+  /// Detalle de los 4 SLOs del módulo 7 y las alertas (APP-19).
+  Future<PanelSlos> panelSlos();
 }

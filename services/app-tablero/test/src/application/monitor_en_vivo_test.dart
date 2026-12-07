@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:app_tablero/src/application/carga.dart';
-import 'package:app_tablero/src/application/monitor_plataforma.dart';
+import 'package:app_tablero/src/application/monitor_en_vivo.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
 import 'package:app_tablero/src/domain/plataforma.dart';
 import 'package:ated_chasis/ated_chasis.dart';
@@ -31,14 +31,14 @@ void main() {
   setUp(() => repositorio = _RepositorioFalso());
 
   /// Con el intervalo por defecto: 15 s.
-  MonitorPlataforma crear() =>
-      MonitorPlataforma(repositorio, reloj: () => ahora);
+  MonitorEnVivo<EstadoPlataforma> crear() =>
+      MonitorEnVivo<EstadoPlataforma>(repositorio.obtener, reloj: () => ahora);
 
-  test('empieza cargando, sin estado ni error', () {
+  test('empieza cargando, sin datos ni error', () {
     final monitor = crear();
 
     expect(monitor.etapa, EtapaCarga.cargando);
-    expect(monitor.estado, isNull);
+    expect(monitor.datos, isNull);
     expect(monitor.error, isNull);
     expect(monitor.actualizando, isFalse);
   });
@@ -50,11 +50,11 @@ void main() {
     await monitor.actualizar();
 
     expect(monitor.etapa, EtapaCarga.datos);
-    expect(monitor.estado, same(_estado));
+    expect(monitor.datos, same(_estado));
     expect(monitor.actualizadoEn, ahora);
   });
 
-  test('sin ningún estado, un fallo queda en error', () async {
+  test('sin ningún dato, un fallo queda en error', () async {
     when(repositorio.obtener)
         .thenAnswer((_) => Future<EstadoPlataforma>.error(_caida));
     final monitor = crear();
@@ -82,7 +82,7 @@ void main() {
     expect(monitor.error, isNull);
   });
 
-  test('un fallo al actualizar conserva el último estado', () async {
+  test('un fallo al actualizar conserva los últimos datos', () async {
     when(repositorio.obtener).thenAnswer((_) async => _estado);
     final monitor = crear();
     await monitor.actualizar();
@@ -92,7 +92,7 @@ void main() {
     await monitor.actualizar();
 
     expect(monitor.etapa, EtapaCarga.datos);
-    expect(monitor.estado, same(_estado));
+    expect(monitor.datos, same(_estado));
     expect(monitor.error, same(_caida.problema));
   });
 

@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:app_tablero/src/application/carga.dart';
-import 'package:app_tablero/src/application/monitor_plataforma.dart';
+import 'package:app_tablero/src/application/monitor_en_vivo.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
 import 'package:app_tablero/src/domain/plataforma.dart';
 import 'package:app_tablero/src/domain/semaforo.dart';
 import 'package:app_tablero/src/presentation/comunes/formato.dart';
+import 'package:app_tablero/src/presentation/comunes/semaforo.dart';
 import 'package:app_tablero/src/presentation/comunes/tarjeta_error.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_slos.dart';
 import 'package:ated_chasis/ated_chasis.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,8 +34,9 @@ class PantallaPlataforma extends StatefulWidget {
 }
 
 class _PantallaPlataformaState extends State<PantallaPlataforma> {
-  late final MonitorPlataforma _monitor = MonitorPlataforma(
-    widget.repositorio,
+  late final MonitorEnVivo<EstadoPlataforma> _monitor =
+      MonitorEnVivo<EstadoPlataforma>(
+    widget.repositorio.obtener,
     intervalo: widget.intervalo,
   );
 
@@ -50,6 +53,17 @@ class _PantallaPlataformaState extends State<PantallaPlataforma> {
   }
 
   void _actualizar() => unawaited(_monitor.actualizar());
+
+  void _verSlos() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => PantallaSlos(
+          repositorio: widget.repositorio,
+          intervalo: widget.intervalo,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +86,7 @@ class _PantallaPlataformaState extends State<PantallaPlataforma> {
   }
 
   Widget _contenido() {
-    final estado = _monitor.estado;
+    final estado = _monitor.datos;
     final error = _monitor.error;
     if (_monitor.etapa == EtapaCarga.cargando) {
       return const Center(
@@ -106,6 +120,7 @@ class _PantallaPlataformaState extends State<PantallaPlataforma> {
       actualizadoEn: _monitor.actualizadoEn,
       intervalo: widget.intervalo,
       error: error,
+      alVerSlos: _verSlos,
     );
   }
 }
@@ -115,6 +130,7 @@ class _Estado extends StatelessWidget {
   const _Estado({
     required this.estado,
     required this.intervalo,
+    required this.alVerSlos,
     this.actualizadoEn,
     this.error,
   });
@@ -122,6 +138,9 @@ class _Estado extends StatelessWidget {
   final EstadoPlataforma estado;
   final Duration intervalo;
   final DateTime? actualizadoEn;
+
+  /// Abre el panel con el detalle de los SLOs (APP-19).
+  final VoidCallback alVerSlos;
 
   /// Falla de la última actualización: se sigue mostrando el estado
   /// anterior.
@@ -173,6 +192,14 @@ class _Estado extends StatelessWidget {
             detalle: '${slo.objetivo} · ${_detalleSlo(slo)}',
             semaforo: slo.semaforo,
           ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: alVerSlos,
+            icon: const Icon(Icons.insights),
+            label: const Text('Ver el detalle de los SLOs'),
+          ),
+        ),
       ],
     );
   }
@@ -228,38 +255,10 @@ class _FilaSemaforo extends StatelessWidget {
     final color = semaforo;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(_icono(color), color: _color(color)),
+      leading: IconoSemaforo(color),
       title: Text(titulo),
       subtitle: Text(detalle),
       trailing: Text(nombreSemaforo(color)),
     );
   }
-}
-
-/// Nombre del [semaforo] para mostrar en pantalla; `Sin datos` si es `null`.
-String nombreSemaforo(EstadoSemaforo? semaforo) {
-  if (semaforo == null) return 'Sin datos';
-  return switch (semaforo) {
-    EstadoSemaforo.verde => 'Verde',
-    EstadoSemaforo.ambar => 'Ámbar',
-    EstadoSemaforo.rojo => 'Rojo',
-  };
-}
-
-IconData _icono(EstadoSemaforo? semaforo) {
-  if (semaforo == null) return Icons.help_outline;
-  return switch (semaforo) {
-    EstadoSemaforo.verde => Icons.check_circle,
-    EstadoSemaforo.ambar => Icons.warning_amber_rounded,
-    EstadoSemaforo.rojo => Icons.error,
-  };
-}
-
-Color _color(EstadoSemaforo? semaforo) {
-  if (semaforo == null) return Colors.grey.shade600;
-  return switch (semaforo) {
-    EstadoSemaforo.verde => Colors.green.shade700,
-    EstadoSemaforo.ambar => Colors.amber.shade800,
-    EstadoSemaforo.rojo => Colors.red.shade700,
-  };
 }
