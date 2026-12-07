@@ -9,6 +9,7 @@ library;
 import 'package:app_tablero/src/api/lector_json.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
 import 'package:app_tablero/src/domain/plataforma.dart';
+import 'package:app_tablero/src/domain/slos.dart';
 import 'package:ated_chasis/ated_chasis.dart';
 
 /// Ruta con `up` de todos los objetivos de Prometheus.
@@ -16,6 +17,10 @@ const rutaObjetivos = '/plataforma/objetivos';
 
 /// Ruta con los burn rates de 1 h y las alertas (`ALERTS`).
 const rutaSlos = '/plataforma/slos';
+
+/// Ruta con las series de los SLOs para el panel (APP-19): cumplimiento de
+/// la última hora, burn rates de las 4 ventanas y las alertas.
+const rutaDetalleSlos = '/plataforma/slos/detalle';
 
 class RepositorioPlataformaHttp implements RepositorioPlataforma {
   RepositorioPlataformaHttp(this._cliente);
@@ -34,6 +39,20 @@ class RepositorioPlataformaHttp implements RepositorioPlataforma {
       muestrasDesdeJson,
     );
     return estadoDesdeMuestras(objetivos, slos);
+  }
+
+  /// `GET` de [rutaObjetivos] (para los nodos) y de [rutaDetalleSlos].
+  @override
+  Future<PanelSlos> panelSlos() async {
+    final objetivos = leerRespuesta<List<Muestra>>(
+      await _cliente.get(rutaObjetivos),
+      muestrasDesdeJson,
+    );
+    final series = leerRespuesta<List<Muestra>>(
+      await _cliente.get(rutaDetalleSlos),
+      muestrasDesdeJson,
+    );
+    return panelDesdeMuestras(objetivos, series);
   }
 }
 
@@ -130,5 +149,36 @@ EstadoPlataforma estadoDesdeMuestras(
       burnDisponibilidad: medida('ated:gateway_burn_rate:1h'),
       burnLatencia: medida('ated:api_burn_rate:1h'),
     ),
+  );
+}
+
+/// Arma el panel de SLOs con `up` de cada objetivo y las series de las
+/// reglas de los SLOs y de `ALERTS`.
+PanelSlos panelDesdeMuestras(List<Muestra> objetivos, List<Muestra> series) {
+  final nodos = estadoDesdeMuestras(objetivos, const []).nodos;
+  final medidas = <String, double?>{};
+  final alertas = <AlertaPrometheus>[];
+  for (final serie in series) {
+    final nombre = serie['__name__'];
+    if (nombre == null) continue;
+    if (nombre != 'ALERTS') {
+      medidas[nombre] = serie.valor;
+      continue;
+    }
+    alertas.add(
+      AlertaPrometheus(
+        nombre: serie['alertname'] ?? 'Alerta sin nombre',
+        disparada: serie['alertstate'] == 'firing',
+        slo: serie['slo'],
+        severidad: serie['severity'],
+        sobre: serie['nodo'] ?? serie['componente'],
+      ),
+    );
+  }
+  return panelDelModulo7(
+    medidas: medidas,
+    alertas: alertas,
+    nodos: nodos.length,
+    nodosCaidos: nodos.where((nodo) => !nodo.enLinea).length,
   );
 }
