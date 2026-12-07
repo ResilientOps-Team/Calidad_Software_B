@@ -28,6 +28,24 @@ La CI ([`ci-app-tablero.yml`](../../.github/workflows/ci-app-tablero.yml)) corre
 app: formato, análisis estático, pruebas con cobertura ≥ 70 % y build web. Su check es
 `App tablero · Resultado`.
 
+## Imagen Docker
+
+El [`Dockerfile`](Dockerfile) compila la app con Flutter 3.50.2 (descargado del archivo oficial y
+verificado con su SHA-256) y la sirve con `nginx-unprivileged` (usuario 101) en el puerto 8090.
+nginx responde `GET /health` con el JSON del estándar del chasis y escribe un log JSON por
+petición con el `trace_id` del `traceparent`.
+
+```bash
+docker build -t ated/app-tablero services/app-tablero
+docker run --rm -p 8090:8090 ated/app-tablero    # curl localhost:8090/health
+
+cd deploy && docker compose up -d --build app-tablero   # con el resto: http://localhost:8080/
+```
+
+La CI ([`imagen-app-tablero.yml`](../../.github/workflows/imagen-app-tablero.yml)) construye la
+imagen en cada PR que toca la app y verifica usuario no root, `HEALTHCHECK`, estado `healthy` y
+tamaño máximo de 120 MB; en `main` la publica en GHCR.
+
 ## Estructura
 
 ```
@@ -41,6 +59,8 @@ app-tablero/
 │       └── presentation/    # Widgets y pantallas
 ├── test/                    # Pruebas (espejo de lib/) y reglas entre capas
 ├── web/                     # index.html y manifest.json de Flutter web
+├── nginx/default.conf       # nginx de la imagen: /health, logs JSON, gzip y caché
+├── Dockerfile               # Flutter 3.50.2 → nginx sin root en :8090 (APP-12)
 ├── api/                     # Contratos que consume (referencia)
 ├── config/                  # Configuración externalizada (URL del gateway, etc.)
 ├── pubspec.yaml             # name: app_tablero (lo usa release-please)
