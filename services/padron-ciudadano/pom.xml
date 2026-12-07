@@ -24,6 +24,7 @@
     <jacoco.version>0.8.13</jacoco.version>
     <commons-csv.version>1.12.0</commons-csv.version>
     <archunit.version>1.4.1</archunit.version>
+    <build-helper.version>3.6.0</build-helper.version>
     <!-- Mínimo de cobertura de líneas del servicio (PAD-01, RNF-PAD-01). -->
     <cobertura.minima>0.70</cobertura.minima>
   </properties>
@@ -39,6 +40,32 @@
       <version>${commons-csv.version}</version>
     </dependency>
 
+    <!-- Lo que necesitan las fuentes de chassis/libs/java (se compilan junto con el servicio). -->
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+    </dependency>
+
+    <!-- Persistencia: CockroachDB habla el protocolo de PostgreSQL. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
@@ -50,12 +77,26 @@
       <version>${archunit.version}</version>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>cockroachdb</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
     <resources>
       <resource>
         <directory>src/main/resources</directory>
+      </resource>
+      <!-- logback.xml del chasis: logs JSON desde el primer mensaje del arranque. -->
+      <resource>
+        <directory>${project.basedir}/../../chassis/libs/java/src/main/resources</directory>
       </resource>
       <!-- Catálogo oficial de ubigeos del INEI (DAT-02): una sola fuente de verdad en data/ubigeo. -->
       <resource>
@@ -71,6 +112,42 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+
+      <!-- Las fuentes de la librería del chasis se compilan junto con el servicio: el Dockerfile y
+           el CI construyen desde la raíz del repositorio, donde chassis/ está al alcance. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>${build-helper.version}</version>
+        <executions>
+          <execution>
+            <id>fuentes-del-chasis</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>add-source</goal>
+            </goals>
+            <configuration>
+              <sources>
+                <source>${project.basedir}/../../chassis/libs/java/src/main/java</source>
+              </sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- Pruebas de integración (*IT, con Docker): se ejecutan en verify; -DskipITs las omite. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
 
       <plugin>
