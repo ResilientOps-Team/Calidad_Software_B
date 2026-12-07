@@ -1,0 +1,11 @@
+# Contexto de build de services/motor-coincidencias/Dockerfile: la raiz del
+# repo. Lista blanca: se excluye todo y solo entra lo que compila el motor.
+# Docker usa este archivo en lugar del .dockerignore de la raiz porque esta
+# junto al Dockerfile y se llama <Dockerfile>.dockerignore.
+*
+!chassis/libs/cpp
+!services/motor-coincidencias/CMakeLists.txt
+!services/motor-coincidencias/cmake
+!services/motor-coincidencias/src
+# Builds locales que pudieran estar dentro de esas carpetas.
+**/build*

@@ -83,6 +83,7 @@ La primera publicación crea el paquete en la organización como privado; un own
 1. La imagen corre como root (`USER` vacío, `0` o `root`).
 2. La imagen no define `HEALTHCHECK`.
 3. El contenedor no llega a `healthy` en `health-timeout` segundos (se muestran sus logs).
+4. Con `max-size-mb` mayor que 0, la imagen ocupa más de esos MB.
 
 El resumen del job muestra el usuario, el `HEALTHCHECK`, el tamaño de la imagen y los tags
 publicados.
@@ -121,6 +122,7 @@ por tag, porque en marzo de 2026 se comprometieron tags de `trivy-action`
 | `health-timeout` | `120` | Segundos máximos de espera |
 | `scan` | `true` | Escanea con Trivy y genera el SBOM con Syft |
 | `scan-bloquea` | `false` | Falla el job si Trivy encuentra vulnerabilidades `CRITICAL` o `HIGH` con corrección; con `false` solo informa |
+| `max-size-mb` | `0` | Falla el job si la imagen ocupa más de estos MB (10^6 bytes, como `docker images`); `0` = sin límite |
 
 ## Autoprueba
 
