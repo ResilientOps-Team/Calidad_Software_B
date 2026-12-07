@@ -1,0 +1,116 @@
+name: CI · App tablero
+
+# Formato, análisis estático, pruebas y cobertura (≥ 70 %) de services/app-tablero con el workflow
+# reutilizable de Flutter, más el build web en modo release (APP-13).
+#
+# Se ejecuta en todos los PR, sin filtro `paths`: un workflow saltado por `paths` deja sus checks en
+# "Pending" y bloquea los PR que los exigen. En su lugar, el job `cambios` decide si corre la app;
+# un job saltado por `if` cuenta como éxito. El check obligatorio es `App tablero · Resultado`.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-app-tablero-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cambios:
+    name: Detectar cambios de la app
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.filtro.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Comparar con la base
+        id: filtro
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          ANTES_PUSH: ${{ github.event.before }}
+        run: |
+          case "$EVENTO" in
+            pull_request) base="$BASE_PR" ;;
+            push) base="$ANTES_PUSH" ;;
+            *) base="" ;;
+          esac
+          # Sin base comparable (ejecución manual o primer push de una rama): se ejecuta todo.
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "Sin base comparable: se ejecuta la app."
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cambios="${RUNNER_TEMP:-/tmp}/cambios.txt"
+          git diff --name-only "$base...HEAD" > "$cambios"
+          cat "$cambios"
+          if grep -qE '^(services/app-tablero/|chassis/libs/dart/|\.github/workflows/(ci-app-tablero|reutilizable-flutter)\.yml$)' "$cambios"; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  flutter:
+    name: Flutter
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    uses: ./.github/workflows/reutilizable-flutter.yml
+    with:
+      working-directory: services/app-tablero
+      coverage-min: 70
+
+  build-web:
+    name: Build web (release)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/app-tablero
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Dependencias
+        run: flutter pub get
+      - name: Build web
+        run: flutter build web --release
+      - name: Tamaño del build
+        # Línea base del tamaño de la descarga (RNF-APP-05); el umbral se fija en APP-18.
+        run: |
+          {
+            echo "### Build web de app-tablero"
+            echo '```'
+            du -sh build/web
+            du -h build/web/main.dart.js
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  resultado:
+    name: App tablero · Resultado
+    needs: [cambios, flutter, build-web]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar los jobs anteriores
+        env:
+          RESULTADOS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Resultados: $RESULTADOS"
+          if echo "$RESULTADOS" | grep -qE '"(failure|cancelled)"'; then
+            echo "Algún job falló o se canceló."
+            exit 1
+          fi
+          echo "Todo en verde (los jobs saltados no aplican a este cambio)."
