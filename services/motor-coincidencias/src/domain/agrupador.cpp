@@ -52,17 +52,89 @@ std::string anio_de(const RegistroPersona& registro) {
                                    : std::string{};
 }
 
-}  // namespace
-
-ResultadoAgrupacion agrupar(const std::vector<RegistroPersona>& registros,
-                            double umbral) {
-  // Cada registro se normaliza una sola vez (MOT-17): normalizar en cada
-  // par repetia el trabajo y duplicaba el tiempo de los lotes grandes.
+// Cada registro se normaliza una sola vez (MOT-17): normalizar en cada par
+// repetia el trabajo y duplicaba el tiempo de los lotes grandes.
+std::vector<RegistroNormalizado> normalizar_lote(const std::vector<RegistroPersona>& registros) {
   std::vector<RegistroNormalizado> normalizados;
   normalizados.reserve(registros.size());
   for (const auto& registro : registros) {
     normalizados.push_back(normalizar_registro(registro));
   }
+  return normalizados;
+}
+
+// Los indices de una inicial separados por anio de nacimiento; sin fecha, aparte.
+struct IndicesDeInicial {
+  std::map<std::string, std::vector<std::size_t>> por_anio;
+  std::vector<std::size_t> sin_fecha;
+};
+
+IndicesDeInicial separar_por_anio(const std::vector<std::size_t>& indices,
+                                  const std::vector<RegistroPersona>& registros) {
+  IndicesDeInicial separados;
+  for (const std::size_t i : indices) {
+    const std::string anio = anio_de(registros[i]);
+    if (anio.empty()) {
+      separados.sin_fecha.push_back(i);
+    } else {
+      separados.por_anio[anio].push_back(i);
+    }
+  }
+  return separados;
+}
+
+// Pares candidatos de una inicial: los con fecha solo contra su mismo anio...
+template <typename Evaluar>
+void evaluar_por_anio(const IndicesDeInicial& separados, Evaluar&& evaluar) {
+  for (const auto& [anio, bloque] : separados.por_anio) {
+    for (std::size_t x = 0; x < bloque.size(); ++x) {
+      for (std::size_t y = x + 1; y < bloque.size(); ++y) {
+        evaluar(bloque[x], bloque[y]);
+      }
+    }
+  }
+}
+
+// ... y los sin fecha contra todos los de la inicial, incluidos ellos mismos.
+template <typename Evaluar>
+void evaluar_sin_fecha(const IndicesDeInicial& separados, Evaluar&& evaluar) {
+  for (std::size_t x = 0; x < separados.sin_fecha.size(); ++x) {
+    for (const auto& [anio, bloque] : separados.por_anio) {
+      for (const std::size_t j : bloque) {
+        evaluar(separados.sin_fecha[x], j);
+      }
+    }
+    for (std::size_t y = x + 1; y < separados.sin_fecha.size(); ++y) {
+      evaluar(separados.sin_fecha[x], separados.sin_fecha[y]);
+    }
+  }
+}
+
+// Los grupos con 2 o mas ids, cada uno ordenado, y entre si por el primer id.
+std::vector<std::vector<std::string>> grupos_ordenados(
+    UnionFind& componentes, const std::vector<RegistroPersona>& registros) {
+  std::map<std::size_t, std::vector<std::string>> por_raiz;
+  for (std::size_t i = 0; i < registros.size(); ++i) {
+    por_raiz[componentes.raiz(i)].push_back(registros[i].id);
+  }
+  std::vector<std::vector<std::string>> grupos;
+  for (auto& [raiz, ids] : por_raiz) {
+    if (ids.size() < 2) {
+      continue;
+    }
+    std::sort(ids.begin(), ids.end());
+    grupos.push_back(std::move(ids));
+  }
+  std::sort(grupos.begin(), grupos.end(),
+            [](const auto& g, const auto& h) { return g.front() < h.front(); });
+  return grupos;
+}
+
+}  // namespace
+
+ResultadoAgrupacion agrupar(const std::vector<RegistroPersona>& registros,
+                            double umbral) {
+  const auto normalizados = normalizar_lote(registros);
 
   // Bloques por inicial; dentro de cada inicial, los con fecha se subdividen
   // por anio y los sin fecha se comparan con todos los de la inicial.
@@ -92,54 +164,16 @@ ResultadoAgrupacion agrupar(const std::vector<RegistroPersona>& registros,
   };
 
   for (const auto& [inicial, indices] : por_inicial) {
-    std::map<std::string, std::vector<std::size_t>> por_anio;
-    std::vector<std::size_t> sin_fecha;
-    for (const std::size_t i : indices) {
-      const std::string anio = anio_de(registros[i]);
-      if (anio.empty()) {
-        sin_fecha.push_back(i);
-      } else {
-        por_anio[anio].push_back(i);
-      }
-    }
-    for (const auto& [anio, bloque] : por_anio) {
-      for (std::size_t x = 0; x < bloque.size(); ++x) {
-        for (std::size_t y = x + 1; y < bloque.size(); ++y) {
-          evaluar(bloque[x], bloque[y]);
-        }
-      }
-    }
-    for (std::size_t x = 0; x < sin_fecha.size(); ++x) {
-      for (const auto& [anio, bloque] : por_anio) {
-        for (const std::size_t j : bloque) {
-          evaluar(sin_fecha[x], j);
-        }
-      }
-      for (std::size_t y = x + 1; y < sin_fecha.size(); ++y) {
-        evaluar(sin_fecha[x], sin_fecha[y]);
-      }
-    }
+    const auto separados = separar_por_anio(indices, registros);
+    evaluar_por_anio(separados, evaluar);
+    evaluar_sin_fecha(separados, evaluar);
   }
 
   std::sort(resultado.pares.begin(), resultado.pares.end(),
             [](const Par& p, const Par& q) {
               return p.a != q.a ? p.a < q.a : p.b < q.b;
             });
-
-  std::map<std::size_t, std::vector<std::string>> por_raiz;
-  for (std::size_t i = 0; i < registros.size(); ++i) {
-    por_raiz[componentes.raiz(i)].push_back(registros[i].id);
-  }
-  for (auto& [raiz, ids] : por_raiz) {
-    if (ids.size() < 2) {
-      continue;
-    }
-    std::sort(ids.begin(), ids.end());
-    resultado.grupos.push_back(std::move(ids));
-  }
-  std::sort(resultado.grupos.begin(), resultado.grupos.end(),
-            [](const auto& g, const auto& h) { return g.front() < h.front(); });
-
+  resultado.grupos = grupos_ordenados(componentes, registros);
   return resultado;
 }
 
