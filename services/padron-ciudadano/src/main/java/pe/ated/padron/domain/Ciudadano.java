@@ -80,6 +80,6 @@ public record Ciudadano(
   }
 
   private static int palabras(String texto) {
-    return texto.strip().split("\s+").length;
+    return texto.strip().split("[\\p{Z}\\s]+").length;
   }
 }

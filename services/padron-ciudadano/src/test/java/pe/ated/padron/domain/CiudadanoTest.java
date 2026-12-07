@@ -45,6 +45,16 @@ class CiudadanoTest {
   }
 
   @Test
+  void cuentaLasPalabrasAunqueLasSepareUnaTabulacionOUnEspacioDeNoSeparacion() {
+    var minsa = registro(Fuente.MINSA, "MINSA-1", null, "José", null, null);
+    var minagri = registro(Fuente.MINAGRI, "MINAGRI-1", null, "JOSE\tLUIS", null, null);
+    var produce = registro(Fuente.PRODUCE, "PRODUCE-1", null, "JOSE LUIS", null, null);
+
+    assertThat(Ciudadano.nuevo(ID, List.of(minsa, minagri)).nombres()).isEqualTo("JOSE\tLUIS");
+    assertThat(Ciudadano.nuevo(ID, List.of(minsa, produce)).nombres()).isEqualTo("JOSE LUIS");
+  }
+
+  @Test
   void enUnEmpateDeNombresGanaLaFuenteMasConfiable() {
     var minagri = registro(Fuente.MINAGRI, "MINAGRI-1", null, "JOSE LUIS", null, null);
     var produce = registro(Fuente.PRODUCE, "PRODUCE-1", null, "JOSE LUIS", null, null);
