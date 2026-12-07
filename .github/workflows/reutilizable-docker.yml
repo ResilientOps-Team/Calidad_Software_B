@@ -85,7 +85,7 @@ jobs:
             org.opencontainers.image.title=${{ inputs.image-name }}
 
       - name: Construir la imagen
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ inputs.working-directory }}
           file: ${{ inputs.working-directory }}/${{ inputs.dockerfile }}
@@ -190,7 +190,7 @@ jobs:
 
       - name: Publicar en GHCR
         if: ${{ inputs.push }}
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ inputs.working-directory }}
           file: ${{ inputs.working-directory }}/${{ inputs.dockerfile }}
