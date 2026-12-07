@@ -1,7 +1,8 @@
 name: CI · App tablero
 
 # Formato, análisis estático, pruebas y cobertura (≥ 70 %) de services/app-tablero con el workflow
-# reutilizable de Flutter, más el build web en modo release (APP-13).
+# reutilizable de Flutter, más el build web en modo release (APP-13) y el análisis estricto con
+# `--fatal-infos` (APP-14, RNF-APP-03).
 #
 # Se ejecuta en todos los PR, sin filtro `paths`: un workflow saltado por `paths` deja sus checks en
 # "Pending" y bloquea los PR que los exigen. En su lugar, el job `cambios` decide si corre la app;
@@ -67,6 +68,28 @@ jobs:
       working-directory: services/app-tablero
       coverage-min: 70
 
+  analisis-estricto:
+    name: Análisis estricto (--fatal-infos)
+    # El reutilizable usa --no-fatal-infos porque lo comparten otros componentes. La app exige
+    # además 0 issues de very_good_analysis, también los `info` (APP-14, RNF-APP-03).
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/app-tablero
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Dependencias
+        run: flutter pub get
+      - name: flutter analyze --fatal-infos
+        run: flutter analyze --fatal-infos
+
   build-web:
     name: Build web (release)
     needs: cambios
@@ -99,7 +122,7 @@ jobs:
 
   resultado:
     name: App tablero · Resultado
-    needs: [cambios, flutter, build-web]
+    needs: [cambios, flutter, analisis-estricto, build-web]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
