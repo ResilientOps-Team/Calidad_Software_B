@@ -1,0 +1,71 @@
+name: Mutación · App tablero
+
+# Mutation testing (mutation_test) del dominio de app-tablero (APP-16, RNF-APP-22).
+# Umbral: mutation score >= 60 % (mutantes detectados / mutantes ejecutados). La configuración
+# (archivos, comando de pruebas, reglas propias y umbral) está en
+# services/app-tablero/mutacion/dominio.xml.
+#
+# Como mutacion-g4.yml, no es un check obligatorio de los PR (tarda más que el resto del CI), así
+# que sí usa `paths`: solo corre cuando cambia el dominio, sus pruebas, la configuración o este
+# workflow. También se puede lanzar a mano.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - services/app-tablero/lib/src/domain/**
+      - services/app-tablero/test/src/domain/**
+      - services/app-tablero/mutacion/**
+      - .github/workflows/mutacion-tablero.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutacion-tablero-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation-test:
+    name: mutation_test · dominio
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: services/app-tablero
+    env:
+      MUTATION_TEST_VERSION: "1.8.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Dependencias
+        run: flutter pub get
+      - name: Instalar mutation_test
+        run: dart pub global activate mutation_test "$MUTATION_TEST_VERSION"
+      - name: Ejecutar mutation_test sobre lib/src/domain
+        run: |
+          dart pub global run mutation_test mutacion/dominio.xml \
+            --format html --output mutation-test-report \
+            | tee mutation-test.log
+      - name: Resumen
+        if: ${{ always() }}
+        run: |
+          {
+            echo "### Mutation score · app-tablero (dominio)"
+            echo '```'
+            sed -n '/--- Results ---/,$p' mutation-test.log 2>/dev/null \
+              || echo "Sin resultados."
+            echo '```'
+            echo "Umbral: 60 % de mutantes detectados (RNF-APP-22)."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar el reporte
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutacion-app-tablero
+          path: services/app-tablero/mutation-test-report
+          if-no-files-found: ignore
+          retention-days: 14

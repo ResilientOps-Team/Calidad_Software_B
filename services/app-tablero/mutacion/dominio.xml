@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mutation testing del dominio de app-tablero (APP-16, RNF-APP-22). -->
+<!-- Se ejecuta desde services/app-tablero con mutation_test 1.8.1: -->
+<!--   dart pub global run mutation_test mutacion/dominio.xml -->
+<!-- Además de estas reglas se aplican las incorporadas de la herramienta -->
+<!-- (operadores, condiciones, aritmética, argumentos, llamadas, listas). -->
+<mutations version="1.2">
+  <files>
+    <file>lib/src/domain/*.dart</file>
+  </files>
+
+  <!-- Cada mutante se juzga con las pruebas del dominio: si alguna falla -->
+  <!-- (o el código mutado no compila), el mutante queda detectado. -->
+  <commands>
+    <command group="dominio" expected-return="0" working-directory="."
+      timeout="600">flutter test test/src/domain</command>
+  </commands>
+
+  <!-- Reglas propias de Dart que las incorporadas no cubren. -->
+  <rules>
+    <!-- Las incorporadas mutan <= y >=, pero no < ni >. Los espacios -->
+    <!-- alrededor evitan tocar los genéricos (List<String>) y =>. -->
+    <regex pattern="\s&lt;\s" id="tablero.op.menor">
+      <mutation text=" &lt;= "/>
+    </regex>
+    <regex pattern="\s&gt;\s" id="tablero.op.mayor">
+      <mutation text=" &gt;= "/>
+    </regex>
+    <!-- Invierte comparaciones de fechas y de prefijos. -->
+    <literal text=".isBefore(" id="tablero.fecha.antes">
+      <mutation text=".isAfter("/>
+    </literal>
+    <literal text=".startsWith(" id="tablero.texto.prefijo">
+      <mutation text=".endsWith("/>
+    </literal>
+    <!-- Invierte el orden de un compareTo: a.x.compareTo(b.x). -->
+    <regex pattern="(\w+)\.(\w+)\.compareTo\((\w+)\.(\w+)\)"
+      id="tablero.orden.invertido">
+      <mutation text="$3.$4.compareTo($1.$2)"/>
+    </regex>
+  </rules>
+
+  <!-- Umbral de RNF-APP-22: al menos 60 % de los mutantes detectados. -->
+  <!-- Si no se alcanza, mutation_test termina con un código distinto de 0. -->
+  <threshold failure="60">
+    <rating over="90" name="A"/>
+    <rating over="80" name="B"/>
+    <rating over="60" name="C"/>
+    <rating over="40" name="D"/>
+    <rating over="20" name="E"/>
+    <rating over="0" name="F"/>
+  </threshold>
+</mutations>
