@@ -8,3 +8,9 @@ String fechaCorta(DateTime fecha) {
 
 /// [valor], de 0 a 100, con un decimal: `87.5 %`.
 String porcentaje(num valor) => '${valor.toStringAsFixed(1)} %';
+
+/// La hora de [momento] como `HH:MM:SS`, en 24 horas.
+String horaCorta(DateTime momento) {
+  String dos(int numero) => numero.toString().padLeft(2, '0');
+  return '${dos(momento.hour)}:${dos(momento.minute)}:${dos(momento.second)}';
+}
