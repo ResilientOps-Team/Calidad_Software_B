@@ -8,9 +8,9 @@ name: Quality gates
 # los componentes que cambiaron y que ya tienen proyecto); un job saltado por `if` cuenta como
 # éxito. El check obligatorio en `main` es `Quality gates · Resultado`.
 #
-# El motor, eventos, notificaciones y la app tablero tienen su propio workflow (ci-motor.yml,
-# ci-eventos.yml, ci-notificaciones.yml, ci-app-tablero.yml) con su check `<Componente> · Resultado`.
-# Aquí solo se les aplica la conformidad del chasis contra su imagen.
+# El motor, eventos, notificaciones, padrón y la app tablero tienen su propio workflow (ci-motor.yml,
+# ci-eventos.yml, ci-notificaciones.yml, ci-padron.yml, ci-app-tablero.yml) con su check
+# `<Componente> · Resultado`. Aquí solo se les aplica la conformidad del chasis contra su imagen.
 on:
   pull_request:
     branches: [main]
@@ -31,7 +31,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      padron: ${{ steps.filtro.outputs.padron }}
       chasis-python: ${{ steps.filtro.outputs.chasis-python }}
       chasis-cpp: ${{ steps.filtro.outputs.chasis-cpp }}
       herramienta-conformidad: ${{ steps.filtro.outputs.herramienta-conformidad }}
@@ -47,15 +46,6 @@ jobs:
           BASE_PR: ${{ github.event.pull_request.base.sha }}
           ANTES_PUSH: ${{ github.event.before }}
         run: bash chassis/build-logic/ci/detectar-cambios.sh
-
-  padron:
-    name: Padrón ciudadano
-    needs: cambios
-    if: ${{ needs.cambios.outputs.padron == 'true' }}
-    uses: ./.github/workflows/reutilizable-java.yml
-    with:
-      working-directory: services/padron-ciudadano
-      coverage-min: 70
 
   chasis-python:
     name: Librería del chasis Python
@@ -186,7 +176,6 @@ jobs:
     name: Quality gates · Resultado
     needs:
       - cambios
-      - padron
       - chasis-python
       - chasis-cpp
       - chasis-cpp-tsan

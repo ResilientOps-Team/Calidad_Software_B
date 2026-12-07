@@ -6,7 +6,7 @@
 # Build y runtime usan la misma versión de Debian para que la libstdc++ coincida.
 
 # --- Etapa 1: compila el target en Release --------------------------------------------------
-FROM debian:12.8-slim AS build
+FROM debian:13-slim AS build
 RUN apt-get update \
  && apt-get install -y --no-install-recommends g++ cmake make ca-certificates \
  && rm -rf /var/lib/apt/lists/*
@@ -20,10 +20,13 @@ RUN cmake -S . -B out -DCMAKE_BUILD_TYPE=Release \
  && cp "$bin" /build/servicio
 
 # --- Etapa 2: solo el binario ------------------------------------------------------------------
-FROM debian:12.8-slim
+FROM debian:13-slim
 ARG PORT=8080
 ENV ATED_PORT=${PORT}
-RUN useradd --create-home --uid 10001 ated
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home --uid 10001 ated
 COPY --from=build /build/servicio /app/servicio
 USER 10001
 EXPOSE ${PORT}

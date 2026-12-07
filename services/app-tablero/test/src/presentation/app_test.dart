@@ -1,30 +1,98 @@
+import 'package:app_tablero/src/application/estado_sesion.dart';
+import 'package:app_tablero/src/application/repositorios.dart';
+import 'package:app_tablero/src/domain/sesion.dart';
 import 'package:app_tablero/src/presentation/app.dart';
 import 'package:app_tablero/src/presentation/navegacion/modulos.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio_sesion.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _RepositorioFalso extends Mock implements RepositorioSesion {}
 
 void main() {
+  late EstadoSesion estado;
+
+  setUpAll(() => registerFallbackValue(Rol.operador));
+
+  setUp(() {
+    final repositorio = _RepositorioFalso();
+    when(
+      () => repositorio.iniciar(
+        usuario: any(named: 'usuario'),
+        rol: any(named: 'rol'),
+      ),
+    ).thenAnswer(
+      (_) async => Sesion(
+        usuario: 'ana',
+        rol: Rol.autoridad,
+        token: 'jwt-de-prueba',
+        expiraEn: DateTime.now().add(const Duration(hours: 1)),
+      ),
+    );
+    estado = EstadoSesion(repositorio);
+  });
+
+  Future<void> conSesion(WidgetTester tester) async {
+    await estado.iniciar(usuario: 'ana', rol: Rol.autoridad);
+    await tester.pumpWidget(AppTablero(sesion: estado));
+  }
+
   testWidgets('usa el título de ATED-Perú', (tester) async {
-    await tester.pumpWidget(const AppTablero());
+    await tester.pumpWidget(AppTablero(sesion: estado));
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, AppTablero.titulo);
   });
 
-  testWidgets('abre en la pantalla de inicio', (tester) async {
+  testWidgets('sin sesión abre el inicio de sesión', (tester) async {
+    await tester.pumpWidget(AppTablero(sesion: estado));
+
+    expect(find.byType(PantallaInicioSesion), findsOneWidget);
+    expect(find.byType(PantallaInicio), findsNothing);
+  });
+
+  testWidgets('sin estado propio pide iniciar sesión', (tester) async {
     await tester.pumpWidget(const AppTablero());
+
+    expect(find.byType(PantallaInicioSesion), findsOneWidget);
+  });
+
+  testWidgets('con sesión abre la pantalla de inicio', (tester) async {
+    await conSesion(tester);
 
     expect(find.byType(PantallaInicio), findsOneWidget);
     expect(find.text('Tablero de control'), findsOneWidget);
+    expect(find.text('ana · Autoridad'), findsOneWidget);
   });
 
   testWidgets('muestra un módulo por pantalla planificada', (tester) async {
-    await tester.pumpWidget(const AppTablero());
+    await conSesion(tester);
 
     for (final modulo in modulosTablero) {
       expect(find.text(modulo.titulo), findsOneWidget);
       expect(find.text(modulo.casoDeUso), findsOneWidget);
     }
+  });
+
+  testWidgets('cerrar sesión vuelve al inicio de sesión', (tester) async {
+    await conSesion(tester);
+
+    await tester.tap(find.byTooltip('Cerrar sesión'));
+    await tester.pump();
+
+    expect(find.byType(PantallaInicioSesion), findsOneWidget);
+    expect(estado.sesion, isNull);
+  });
+
+  testWidgets('un 401 vuelve al inicio con el aviso', (tester) async {
+    await conSesion(tester);
+
+    estado.expirar();
+    await tester.pump();
+
+    expect(find.byType(PantallaInicioSesion), findsOneWidget);
+    expect(find.text(sesionVencida.title), findsOneWidget);
   });
 }
