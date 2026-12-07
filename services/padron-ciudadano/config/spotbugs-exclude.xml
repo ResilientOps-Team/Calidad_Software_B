@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Exclusiones SpotBugs del padrón (PAD-18). -->
+<FindBugsFilter>
+  <!-- El chasis se compila junto con el servicio; su análisis vive en chassis/libs/java. -->
+  <Match>
+    <Package name="~pe\.ated\.chasis\..*"/>
+  </Match>
+  <!-- DTOs Jackson / records de API: campos sin getters clásicos. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+  <!-- JdbcTemplate cierra el PreparedStatement que devuelve el PreparedStatementCreator. -->
+  <Match>
+    <Class name="pe.ated.padron.infra.JdbcCiudadanos"/>
+    <Bug pattern="OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE"/>
+  </Match>
+  <Match>
+    <Class name="pe.ated.padron.infra.JdbcRegistros"/>
+    <Bug pattern="OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE"/>
+  </Match>
+</FindBugsFilter>
