@@ -206,6 +206,24 @@ jobs:
           MOTOR_CONTRATO_OBLIGATORIO: "1"
         run: ctest --test-dir build -R '^contrato_ejemplos$' --no-tests=error --output-on-failure
 
+  pacts:
+    name: Pacts del motor como proveedor
+    needs: cambios
+    if: ${{ needs.cambios.outputs.motor == 'true' }}
+    # MOT-09: lo que el padron (consumidor) grabo en pacts/ se verifica contra
+    # el motor real con el verificador standalone (PLT-17). Sin pacts todavia,
+    # el job lo dice y pasa.
+    uses: ./.github/workflows/reutilizable-pact.yml
+    with:
+      provider-name: motor-coincidencias
+      pacts-dir: services/motor-coincidencias/pacts
+      working-directory: services/motor-coincidencias
+      provider-port: 8082
+      start-command: |
+        cmake -B build-pact -DCMAKE_BUILD_TYPE=Release
+        cmake --build build-pact --parallel --target motor
+        nohup ./build-pact/motor > /dev/null 2>&1 &
+
   contrato:
     name: Lint del contrato OpenAPI (Spectral)
     needs: cambios
@@ -228,7 +246,7 @@ jobs:
 
   resultado:
     name: Motor · Resultado
-    needs: [cambios, cpp, version-minima, valgrind, analisis-estatico, ejemplos-contrato, contrato]
+    needs: [cambios, cpp, version-minima, valgrind, analisis-estatico, ejemplos-contrato, pacts, contrato]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
