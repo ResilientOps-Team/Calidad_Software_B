@@ -1,8 +1,8 @@
 import 'package:app_tablero/src/presentation/app.dart';
 import 'package:app_tablero/src/presentation/navegacion/modulos.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('usa el título de ATED-Perú', (tester) async {
