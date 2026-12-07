@@ -32,4 +32,24 @@ class VerificadorDniTest {
   void calculaElDigitoConLaSumaPonderadaYLaTabla(String dni, int esperado) {
     assertThat(VerificadorDni.digito(dni)).isEqualTo(esperado);
   }
+
+  // Algunos DNI traen una letra en lugar del dígito: misma clave, otra fila de la tabla.
+  @ParameterizedTest(name = "{0} → {1}")
+  @CsvSource({
+    "00000000, K",
+    "00000001, I",
+    "00000002, G",
+    "00000003, E",
+    "00000004, C",
+    "00000005, A",
+    "00000006, J",
+    "00000007, H",
+    "00000008, F",
+    "00000009, D",
+    "00000030, B",
+    "42388604, H",
+  })
+  void calculaLaLetraConLaMismaClave(String dni, char esperada) {
+    assertThat(VerificadorDni.letra(dni)).isEqualTo(esperada);
+  }
 }

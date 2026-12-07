@@ -19,4 +19,8 @@ public final class VerificadorDni {
     }
     return DIGITOS[clave];
   }
+
+  public static char letra(String dni) {
+    throw new UnsupportedOperationException("pendiente");
+  }
 }
