@@ -1,0 +1,53 @@
+name: Mutación · Padrón ciudadano
+
+# Mutation testing (PIT) del dominio de padron-ciudadano (PAD-20 / RNF-PAD-14).
+# Umbral: mutation score ≥ 60 %.
+#
+# No es un check obligatorio de los PR (tarda más que el resto del CI), así que sí usa `paths`:
+# solo corre cuando cambia el dominio, sus pruebas unitarias o este workflow. También se puede
+# lanzar a mano.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - services/padron-ciudadano/src/main/java/pe/ated/padron/domain/**
+      - services/padron-ciudadano/src/test/java/pe/ated/padron/domain/**
+      - services/padron-ciudadano/pom.xml
+      - .github/workflows/mutacion-padron.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutacion-padron-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pitest:
+    name: PIT · domain
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: services/padron-ciudadano
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: services/padron-ciudadano/pom.xml
+      - name: Mutation testing (PIT ≥ 60 %)
+        run: |
+          MVN=mvn
+          if [ -x ./mvnw ]; then MVN=./mvnw; fi
+          $MVN -B -ntp test-compile org.pitest:pitest-maven:mutationCoverage
+      - name: Publicar reporte
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pitest-padron
+          path: services/padron-ciudadano/target/pit-reports/
+          if-no-files-found: ignore
