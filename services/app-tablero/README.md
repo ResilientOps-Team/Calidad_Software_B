@@ -77,5 +77,11 @@ Requisitos de calidad de la app (APP-01): [g5-app-tablero.md](../../docs/criteri
 | Cobertura de pruebas | ≥ 70 % (≥ 80 % en `chassis/libs/dart`) |
 | Análisis estático | 0 issues de `flutter analyze --fatal-infos` con `very_good_analysis` 11.1.0 |
 | Tiempo de carga inicial | < 3 s hasta el primer frame |
+| Dependencias | 0 vulnerabilidades conocidas en los `pubspec.lock` (OSV-Scanner) |
+
+La auditoría de dependencias (APP-17) corre en la CI de la app y cada lunes: OSV-Scanner revisa el
+`pubspec.lock` de la app y el de `chassis/libs/dart`, y el resumen del job muestra
+`flutter pub outdated`. Dependabot propone cada semana las actualizaciones de `pub` y de las
+imágenes base del `Dockerfile`.
 
 Creado desde `service-template`. El código, el `pubspec.yaml` y el `Dockerfile` los agrega G5.
