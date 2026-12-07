@@ -49,6 +49,12 @@ add_test(NAME bdd_trazabilidad
           -DPRUEBAS=${CMAKE_CURRENT_SOURCE_DIR}/bdd -P ${PROJECT_SOURCE_DIR}/cmake/bdd_trazabilidad.cmake)
 set_tests_properties(bdd_trazabilidad PROPERTIES LABELS bdd)
 
+# `motor --salud`, el HEALTHCHECK de la imagen (MOT-11), con el binario real.
+set(MOTOR_PUERTO_SALUD 18084 CACHE STRING "Puerto del motor en la prueba de motor --salud")
+add_test(NAME motor_salud
+  COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/salud.sh $<TARGET_FILE:motor> ${MOTOR_PUERTO_SALUD})
+set_tests_properties(motor_salud PROPERTIES TIMEOUT 30)
+
 # Conformidad del chasis (chassis/tests, PLT-11) contra el motor, con el mismo
 # script que la libreria. Necesita Python 3.12+ (requires-python del paquete);
 # si no esta, se omite. Python3_FOUND y no Python3_Interpreter_FOUND: este sigue

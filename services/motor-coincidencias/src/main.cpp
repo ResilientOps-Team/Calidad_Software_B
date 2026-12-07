@@ -18,7 +18,7 @@
 #include "api/rutas.hpp"
 #include "ated/chasis/adaptador_httplib.hpp"
 
-int main() {
+int main(int argc, char* argv[]) {
   using namespace ated::chasis;
 
   // SIGINT y SIGTERM se bloquean antes de crear hilos y los atiende un hilo con
@@ -35,6 +35,9 @@ int main() {
   } catch (const ErrorDeConfig& error) {
     std::cerr << error.what() << '\n';  // todavia no hay identidad para el log
     return 1;
+  }
+  if (argc > 1 && argv[1] != nullptr) {
+    return 1;  // stub de --salud: la implementacion llega en el commit siguiente
   }
 
   Logger logger(config.identidad, std::cout);
