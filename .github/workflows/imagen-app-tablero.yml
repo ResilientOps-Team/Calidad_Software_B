@@ -3,12 +3,14 @@ name: Imagen · app-tablero
 # Imagen de la app (APP-12) con el workflow reutilizable de G1 (chassis/build-logic/docker).
 # En un PR solo construye y verifica: usuario no root, HEALTHCHECK y contenedor healthy.
 # En un push a main publica en GHCR; con el tag app-tablero-vX.Y.Z publica :X.Y.Z y :X.Y.
+# El contexto es la raíz del repo: la app usa chassis/libs/dart (APP-06), así que un cambio en la
+# librería también reconstruye la imagen.
 on:
   pull_request:
-    paths: [services/app-tablero/**, .github/workflows/imagen-app-tablero.yml]
+    paths: [services/app-tablero/**, chassis/libs/dart/**, .github/workflows/imagen-app-tablero.yml]
   push:
     branches: [main]
-    paths: [services/app-tablero/**]
+    paths: [services/app-tablero/**, chassis/libs/dart/**]
     tags: ["app-tablero-v*"]
 
 permissions:
@@ -19,7 +21,8 @@ jobs:
   imagen:
     uses: ./.github/workflows/reutilizable-docker.yml
     with:
-      working-directory: services/app-tablero
+      working-directory: .
+      dockerfile: services/app-tablero/Dockerfile
       image-name: app-tablero
       max-size-mb: 120
       push: ${{ github.event_name == 'push' }}
