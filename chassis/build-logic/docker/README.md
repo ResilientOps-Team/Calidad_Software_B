@@ -14,9 +14,9 @@ GHCR** con tags por versión.
 
 | Stack | Plantilla | Build | Runtime | Lo que espera del servicio |
 |-------|-----------|-------|---------|----------------------------|
-| Python / FastAPI | [`python.Dockerfile`](python.Dockerfile) | `python:3.12.7-slim` + `pip install .` | `python:3.12.7-slim` | `pyproject.toml` instalable y app ASGI en `main:app` (o `ATED_APP`) |
-| Java / Spring Boot | [`java.Dockerfile`](java.Dockerfile) | `maven:3.9.9-eclipse-temurin-21` | `eclipse-temurin:21.0.5_11-jre-alpine` | `mvn package` genera un jar ejecutable; escucha en `ATED_PORT` |
-| C++ / CMake | [`cpp.Dockerfile`](cpp.Dockerfile) | `debian:12.8-slim` + g++ y CMake | `debian:12.8-slim` | Target ejecutable `BINARY`; escucha en `ATED_PORT` |
+| Python / FastAPI | [`python.Dockerfile`](python.Dockerfile) | `python:3.12-slim-trixie` + `pip install .` | `python:3.12.7-slim` | `pyproject.toml` instalable y app ASGI en `main:app` (o `ATED_APP`) |
+| Java / Spring Boot | [`java.Dockerfile`](java.Dockerfile) | `maven:3.9.9-eclipse-temurin-21` | `eclipse-temurin:21-jre-alpine` | `mvn package` genera un jar ejecutable; escucha en `ATED_PORT` |
+| C++ / CMake | [`cpp.Dockerfile`](cpp.Dockerfile) | `debian:13-slim` + g++ y CMake | `debian:12.8-slim` | Target ejecutable `BINARY`; escucha en `ATED_PORT` |
 | Flutter web | [`flutter.Dockerfile`](flutter.Dockerfile) | `ghcr.io/cirruslabs/flutter:3.24.5` | `nginxinc/nginx-unprivileged:1.27-alpine` | `flutter build web`; nginx responde `/health` |
 
 ## Cómo usarlo en tu servicio
