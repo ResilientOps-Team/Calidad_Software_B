@@ -4,17 +4,17 @@
 # Espera: pyproject.toml instalable con `pip install .` y un módulo con la app ASGI
 # (por defecto main:app, cambiable con la variable ATED_APP).
 
-ARG PYTHON_VERSION=3.12.7
+ARG PYTHON_VERSION=3.12
 
 # --- Etapa 1: instala el servicio y sus dependencias en /install -------------------------
-FROM python:${PYTHON_VERSION}-slim AS build
+FROM python:${PYTHON_VERSION}-slim-trixie AS build
 WORKDIR /build
 COPY pyproject.toml ./
 COPY src ./src
 RUN pip install --no-cache-dir --prefix=/install .
 
 # --- Etapa 2: imagen final sin herramientas de build ---------------------------------------
-FROM python:${PYTHON_VERSION}-slim
+FROM python:${PYTHON_VERSION}-slim-trixie
 ARG PORT=8000
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

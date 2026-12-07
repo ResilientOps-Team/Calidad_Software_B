@@ -17,7 +17,7 @@ RUN mvn -q -B -DskipTests package \
  && cp "$jar" /build/app.jar
 
 # --- Etapa 2: solo el JRE y el jar ---------------------------------------------------------
-FROM eclipse-temurin:21.0.5_11-jre-alpine
+FROM eclipse-temurin:21-jre-alpine
 ARG PORT=8080
 ENV ATED_PORT=${PORT} \
     JAVA_OPTS="-XX:MaxRAMPercentage=75"
