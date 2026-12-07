@@ -409,6 +409,9 @@ void main() {
     });
 
     test('un tipo de contenido no documentado', () {
+      const esperado = 'prueba no documenta application/json para 201 en '
+          'POST /api/v1/cosas.';
+
       expect(
         _contrato.validarRespuesta(
           metodo: 'POST',
@@ -417,10 +420,7 @@ void main() {
           tipoContenido: 'application/json',
           cuerpo: null,
         ),
-        [
-          'prueba no documenta application/json para 201 en '
-              'POST /api/v1/cosas.',
-        ],
+        [esperado],
       );
     });
   });

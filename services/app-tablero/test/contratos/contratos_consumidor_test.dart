@@ -104,6 +104,9 @@ void main() {
     });
 
     test('un código de respuesta que el contrato no documenta', () {
+      const esperado = 'eventos-trazabilidad no documenta el código 404 en '
+          'GET /api/v1/indicadores.';
+
       expect(
         contrato('eventos-trazabilidad').validarRespuesta(
           metodo: 'GET',
@@ -112,10 +115,7 @@ void main() {
           tipoContenido: 'application/problem+json',
           cuerpo: const {'title': 'Not Found'},
         ),
-        [
-          'eventos-trazabilidad no documenta el código 404 en '
-              'GET /api/v1/indicadores.',
-        ],
+        [esperado],
       );
     });
   });
