@@ -47,7 +47,7 @@ RUN flutter build web --release \
  && test -s VERSION
 
 # --- Etapa 3: nginx sin root --------------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 ARG PORT=8090
 ARG SERVICE=app-tablero
 ENV ATED_PORT=${PORT}
