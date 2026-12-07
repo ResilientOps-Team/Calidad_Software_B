@@ -65,7 +65,7 @@ no exista, el servicio queda detrás de un **perfil** para que `docker compose u
 | `motor-coincidencias` | — (tiene Dockerfile desde MOT-11) | `docker compose up -d --build motor-coincidencias` |
 | `eventos-trazabilidad` | `eventos` | `docker compose --profile eventos up -d --build` |
 | `notificaciones` + worker | `notificaciones` | `docker compose --profile notificaciones up -d --build` |
-| `app-tablero` | `tablero` | `docker compose --profile tablero up -d --build` |
+| `app-tablero` | — (tiene Dockerfile desde APP-12) | `docker compose up -d --build app-tablero` |
 
 **Cuando tu grupo agregue su Dockerfile**, borra la línea `profiles:` de tu servicio en
 `docker-compose.yml` en el mismo PR. Desde ese momento entra en `docker compose up`.

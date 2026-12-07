@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pantalla planificada del tablero y el caso de uso que cubre.
 class ModuloTablero {

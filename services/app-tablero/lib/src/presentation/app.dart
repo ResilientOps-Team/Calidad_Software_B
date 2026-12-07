@@ -1,5 +1,5 @@
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Raíz de la aplicación: título, tema y pantalla inicial.
 class AppTablero extends StatelessWidget {

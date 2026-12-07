@@ -1,0 +1,36 @@
+name: CI · Chasis Dart
+
+# Formato, análisis estático, pruebas y cobertura (≥ 80 %, RNF-APP-02 y RNF-MAN-01) de
+# chassis/libs/dart con el workflow reutilizable de Flutter. Tarea APP-05.
+#
+# Solo corre cuando cambia la librería. No es un check obligatorio de `main`, así que el filtro
+# `paths` no deja ningún check "Pending" (igual que ci-chasis-java.yml).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - chassis/libs/dart/**
+      - .github/workflows/ci-chasis-dart.yml
+      - .github/workflows/reutilizable-flutter.yml
+  push:
+    branches: [main]
+    paths:
+      - chassis/libs/dart/**
+      - .github/workflows/ci-chasis-dart.yml
+      - .github/workflows/reutilizable-flutter.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-chasis-dart-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dart:
+    name: Análisis, pruebas y cobertura
+    uses: ./.github/workflows/reutilizable-flutter.yml
+    with:
+      working-directory: chassis/libs/dart
+      coverage-min: 80
