@@ -113,6 +113,21 @@ el motor esté caído.
 Se consolida una importación a la vez por instancia. Entre instancias, lo que impide crear dos veces
 a la misma persona con DNI es la restricción única de la base: la transacción que pierde se repite.
 
+## Contratos (Pact)
+
+Complementan al `openapi.yaml`: el OpenAPI describe todo lo que ofrece el servicio y un pact recoge
+solo lo que un consumidor usa de verdad (convención en
+[chassis/build-logic/ci/pacts.md](../../chassis/build-logic/ci/pacts.md)).
+
+| Sentido | Pact | Quién lo verifica |
+|---|---|---|
+| El padrón **consume** `motor-coincidencias` | `../motor-coincidencias/pacts/padron-ciudadano.json` | `MotorPactTest` lo **genera** con `MotorHttp`; el motor lo verifica en su CI (MOT-09) |
+| `notificaciones` **consume** el padrón | `pacts/notificaciones.json` | `PactNotificacionesIT` lo **verifica** contra el servicio real, con CockroachDB y los datos que cada interacción pide |
+
+`MotorPactTest` reescribe el pact del motor cada vez que corre: no se edita a mano. Si un cambio de la
+API rompe lo que notificaciones usa de `GET /productores`, `PactNotificacionesIT` falla antes del
+merge.
+
 ## Estructura
 
 ```
