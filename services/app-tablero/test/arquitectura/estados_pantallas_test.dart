@@ -52,7 +52,7 @@ testWidgets('cumple las guías de accesibilidad', (tester) async {});
       .where((nombre) => nombre.endsWith('.dart'))
       .map((nombre) => nombre.substring(0, nombre.length - '.dart'.length))
       .toList()
-        ..sort();
+    ..sort();
 
   test('cada pantalla declara los estados que prueba', () {
     expect(pantallas, unorderedEquals(estadosPorPantalla.keys));
