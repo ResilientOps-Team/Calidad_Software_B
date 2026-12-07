@@ -91,18 +91,15 @@ otra forma, pasa `install-command`. Para `notificaciones` se repite con su carpe
 
 ### Flutter · app-tablero (APP-13)
 
+La app tiene su propio workflow, [`ci-app-tablero.yml`](../../../.github/workflows/ci-app-tablero.yml).
+No usa filtro `paths`: igual que motor, eventos y notificaciones, un job `cambios` decide si corre y
+el job `App tablero · Resultado` resume a los demás. La llamada al reutilizable es:
+
 ```yaml
-name: CI · app-tablero
-on:
-  pull_request:
-    paths: [services/app-tablero/**, .github/workflows/ci-app-tablero.yml]
-  push:
-    branches: [main]
-    paths: [services/app-tablero/**]
-permissions:
-  contents: read
-jobs:
-  ci:
+  flutter:
+    name: Flutter
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
     uses: ./.github/workflows/reutilizable-flutter.yml
     with:
       working-directory: services/app-tablero
@@ -137,17 +134,17 @@ cada componente en todos los PR a `main`:
 | Gate | Componente | Qué exige |
 |------|------------|-----------|
 | Build, pruebas, cobertura y lint | `padron-ciudadano` (cuando tenga `pom.xml`) | `mvn verify` y JaCoCo ≥ 70 % |
-| | `app-tablero` | `dart format`, `flutter analyze`, `flutter test` y cobertura ≥ 70 % |
 | | Librería del chasis Python y herramienta de conformidad | Lo mismo con cobertura ≥ 80 % |
 | Conformidad del chasis | Servicios de [`conformidad-servicios.json`](conformidad-servicios.json) | Construye su `Dockerfile`, levanta la imagen y corre `python -m conformidad` con los logs del contenedor |
 
-Tres componentes tienen sus propios gates, que van más allá del mínimo:
+Cuatro componentes tienen sus propios gates, que van más allá del mínimo:
 
 | Workflow | Check resumen | Gates |
 |----------|---------------|-------|
 | [`ci-motor.yml`](../../../.github/workflows/ci-motor.yml) | `Motor · Resultado` | GCC/Clang, cobertura, sanitizers, Valgrind, ejemplos del contrato y Spectral |
 | [`ci-eventos.yml`](../../../.github/workflows/ci-eventos.yml) | `Eventos · Resultado` | ruff, pytest y cobertura ≥ 70 %, Behave, pylint, mypy y pip-audit |
 | [`ci-notificaciones.yml`](../../../.github/workflows/ci-notificaciones.yml) | `Notificaciones · Resultado` | ruff, pytest y cobertura ≥ 70 %, pylint, mypy y pip-audit |
+| [`ci-app-tablero.yml`](../../../.github/workflows/ci-app-tablero.yml) | `App tablero · Resultado` | `dart format`, `flutter analyze`, `flutter test`, cobertura ≥ 70 % y build web en release |
 
 La conformidad del chasis de eventos y notificaciones sí corre en `quality-gates.yml`.
 
