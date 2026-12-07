@@ -12,18 +12,69 @@ Servicio Java 21 · Spring Boot 3 · Maven que importa fuentes heterogéneas, co
 Reemplaza a `service-a`. Ver la arquitectura en
 [docs/proyecto/02-arquitectura-y-estandares.md](../../docs/proyecto/02-arquitectura-y-estandares.md).
 
+## Compilar y probar
+
+Requiere JDK 21+ y Maven 3.9 (compila con `--release 21`):
+
+```bash
+cd services/padron-ciudadano
+mvn verify        # pruebas + cobertura JaCoCo (mínimo 70 % de líneas)
+```
+
+## Fuentes CSV
+
+Cada ministerio exporta con su propio formato. `LectorFuentes` decodifica el archivo (UTF-8, con o
+sin BOM; si no es UTF-8 válido, ISO-8859-1), elige el formato por las columnas de la primera línea
+(o por el campo `fuente`) y devuelve filas limpias. Una fila inválida se anota con su número y no
+detiene la lectura; un archivo vacío, mal formado o sin las columnas de la fuente sí la detiene.
+
+| | MINSA | MINAGRI | PRODUCE |
+|---|---|---|---|
+| Separador | `,` | `;` | `\|` |
+| Apellidos | `apellido_paterno`, `apellido_materno` | una columna `APELLIDOS` | `ape_paterno`, `ape_materno` |
+| Fecha | `1985-03-14` | `14/03/1985` | `19850314` |
+| Ubigeo | código `010101` | nombres de departamento, provincia y distrito | número sin el 0 inicial |
+| Extra | | cultivo, hectáreas (`2,50`), celular, correo | tipo de documento |
+
+Qué se limpia: el DNI al que se le cayeron los ceros iniciales se rellena; los apellidos juntos
+("ROJAS DEL CASTILLO", "Soto Gomez" en el paterno) se separan respetando partículas (`DE LA`,
+`DEL`, `SAN`); los espacios sobrantes se quitan; el ubigeo se valida contra el catálogo del INEI
+(`data/ubigeo`). Cada arreglo queda anotado como una *inconsistencia* del registro, que luego usa
+`GET /calidad-datos`. Una fila se rechaza si no tiene nombres ni apellido paterno, si el DNI no es
+un DNI, si la fecha no existe o no es creíble, o si un nombre pasa de 100 caracteres (límite del
+motor). Los mensajes de error nunca incluyen datos personales.
+
+## Cuándo dos registros son la misma persona
+
+Lo decide `PoliticaFusion` (dominio, sin HTTP ni base de datos):
+
+1. **Mismo DNI → misma persona**, sin consultar al motor.
+2. **Sin DNI → similitud del motor ≥ 0,92 y la misma fecha de nacimiento.** El motor compara solo
+   los nombres; la fecha la comprueba el padrón.
+3. Dos DNI distintos **nunca** se fusionan, aunque el motor los vea parecidos (hay homónimos).
+4. Dos personas que ya estaban en el padrón no se fusionan entre sí.
+
+Como la fecha debe coincidir, al motor solo se le envían grupos con la misma fecha de nacimiento, en
+llamadas de a lo sumo 10 000 registros (su límite). El motor es un puerto (`MotorCoincidencias`):
+las pruebas lo reemplazan con Mockito.
+
 ## Estructura
 
 ```
 padron-ciudadano/
-├── src/
+├── pom.xml
+├── src/main/java/pe/ated/padron/
 │   ├── domain/        # Reglas de negocio, sin dependencias de HTTP ni de BD
 │   ├── application/   # Casos de uso que orquestan el dominio
 │   └── api/           # Controladores REST y serialización
-├── tests/             # Pruebas del servicio
+├── src/main/resources/
+├── src/test/java/     # Pruebas del servicio (unitarias y de arquitectura)
 ├── api/               # openapi.yaml (contrato)
 └── config/            # Configuración externalizada
 ```
+
+`ArquitecturaTest` falla si `domain` usa HTTP, Spring o JDBC, o si una capa depende de otra que no
+le corresponde (`api` → `application` → `domain`).
 
 El código, el `pom.xml`, el `Dockerfile` y el `openapi.yaml` los agrega G2.
 
