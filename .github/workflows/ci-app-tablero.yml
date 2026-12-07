@@ -243,9 +243,89 @@ jobs:
         if: ${{ failure() }}
         run: docker logs app-tablero
 
+  e2e-web:
+    name: E2E web (integration_test, Chrome headless)
+    # Escenarios BDD de integration_test/features/*.feature (APP-11): flutter drive ejecuta cada
+    # integration_test/*_test.dart en Chrome headless a través de ChromeDriver. La app corre
+    # completa contra un gateway simulado; la suite E2E contra el compose es la de G1 (PLT-16).
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/app-tablero
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Dependencias
+        run: flutter pub get
+      - name: Iniciar ChromeDriver
+        # ubuntu-latest trae Google Chrome y el ChromeDriver de su misma versión ($CHROMEWEBDRIVER).
+        # El proceso sigue en segundo plano durante los pasos siguientes del job.
+        run: |
+          mkdir -p build/e2e
+          google-chrome --version
+          "$CHROMEWEBDRIVER/chromedriver" --version
+          "$CHROMEWEBDRIVER/chromedriver" --port=4444 > build/e2e/chromedriver.log 2>&1 &
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:4444/status > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "::error::ChromeDriver no respondió en el puerto 4444"
+          exit 1
+      - name: Escenarios E2E en Chrome headless
+        run: |
+          estado=0
+          for prueba in integration_test/*_test.dart; do
+            nombre=$(basename "$prueba" _test.dart)
+            echo "::group::$nombre"
+            if flutter drive --driver=test_driver/integration_test.dart --target="$prueba" \
+                 -d web-server --browser-name=chrome --headless; then
+              echo "| ✅ | \`$nombre\` |" >> build/e2e/resumen.md
+            else
+              estado=1
+              echo "| ❌ | \`$nombre\` |" >> build/e2e/resumen.md
+            fi
+            # Tiempos que registró cada escenario (RNF-APP-06).
+            if [ -f build/integration_response_data.json ]; then
+              mv build/integration_response_data.json "build/e2e/$nombre.json"
+            fi
+            echo "::endgroup::"
+          done
+          exit "$estado"
+      - name: Resumen
+        if: ${{ always() }}
+        run: |
+          {
+            echo "### E2E web de app-tablero (integration_test, Chrome headless)"
+            echo "| | Característica |"
+            echo "|---|---|"
+            cat build/e2e/resumen.md 2>/dev/null || echo "| ⚠️ | No se ejecutaron escenarios |"
+            for datos in build/e2e/*.json; do
+              [ -f "$datos" ] || continue
+              echo
+              echo "Tiempos de \`$(basename "$datos" .json)\` en ms:"
+              echo '```json'
+              cat "$datos"
+              echo
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar los reportes
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-web-tablero
+          path: services/app-tablero/build/e2e/
+          if-no-files-found: ignore
+
   resultado:
     name: App tablero · Resultado
-    needs: [cambios, flutter, analisis-estricto, build-web, auditoria, rendimiento]
+    needs: [cambios, flutter, analisis-estricto, build-web, auditoria, rendimiento, e2e-web]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
