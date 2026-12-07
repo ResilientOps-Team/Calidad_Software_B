@@ -23,7 +23,7 @@ por una conexión vieja en el pool de `notificaciones`.
 
 | Qué | Dato |
 |-----|------|
-| Servicios afectados | `eventos-trazabilidad` (corridas 1 y 2) y `notificaciones` (corrida 3). Padrón y tablero no participaron: todavía no tienen imagen |
+| Servicios afectados | `eventos-trazabilidad` (corridas 1 y 2) y `notificaciones` (corrida 3). Padrón y tablero no participaron en esas corridas (aún sin imagen); el padrón ya tiene `Dockerfile` (G2) y queda listo para la repetición |
 | Peticiones afectadas | Corrida 2: 6 respuestas 500 en `eventos-trazabilidad` al apagarse el nodo. Corridas 1 y 2: 354 respuestas 503 por la consulta de indicadores. Corrida 3: 0 de 2 793 |
 | SLO incumplido | Latencia (SLO 1) en las corridas 1 y 2, con los 3 nodos arriba, por `GET /api/v1/indicadores` |
 | Duración de la caída | 120 s de ventana de caída por corrida (ver registro) |
@@ -77,9 +77,16 @@ por una conexión vieja en el pool de `notificaciones`.
 | 3 | Pool de `notificaciones` con `check_connection` y reintento de `AdminShutdown` y `OperationalError` | G4 | #NN | Por acordar | Pendiente |
 | 4 | Enviar los correos del worker a Mailpit en lugar de la simulación en memoria (`SmtpEnMemoria`) | G4 | #NN | Por acordar | Pendiente |
 | 5 | Ajustar `Errores5xxConNodoCaido` para que no quede activa por 5xx antiguos | G1 | #NN | Por acordar | Pendiente |
-| 6 | Repetir la simulación con padrón y tablero cuando tengan imagen | G1, con G2 y G5 | #59, #126 | Por acordar | Pendiente |
+| 6 | Repetir la simulación con padrón y tablero cuando tengan imagen | G1, con G2 y G5 | #59, #126 | Por acordar | En curso (G2: imagen del padrón lista; falta re-corrida con G1/G5) |
 
 Las acciones quedan a cargo del grupo indicado en cada fila (ver PAD-24 #59, MOT-20, EVT-19 #106 y APP-20 #126).
+
+### Participación de G2 (PAD-24)
+
+- G2 participó en el registro del simulacro y en este postmortem (impacto, acción #6).
+- El servicio `padron-ciudadano` ya publica imagen (`services/padron-ciudadano/Dockerfile`), requisito
+  previo de la acción #6 para volver a correr el guion con padrón en el compose.
+- La re-ejecución del incidente con los tres nodos y el padrón arriba la coordina G1 (#39 / #59).
 
 ## 7. Evidencia
 

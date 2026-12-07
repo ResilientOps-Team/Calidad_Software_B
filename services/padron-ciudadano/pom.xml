@@ -31,8 +31,11 @@
     <checkstyle.version>3.6.0</checkstyle.version>
     <pmd.version>3.26.0</pmd.version>
     <spotbugs.version>4.9.3.0</spotbugs.version>
+    <dependency-check.version>12.1.0</dependency-check.version>
     <!-- Mínimo de cobertura de líneas del servicio (PAD-01, RNF-PAD-01). -->
     <cobertura.minima>0.70</cobertura.minima>
+    <!-- CVSS a partir del cual Dependency-Check falla el build (PAD-21 / RNF-PAD-16). -->
+    <dependency.check.fail.cvss>7</dependency.check.fail.cvss>
   </properties>
 
   <dependencies>
@@ -248,6 +251,20 @@
           <threshold>Medium</threshold>
           <failOnError>true</failOnError>
           <excludeFilterFile>config/spotbugs-exclude.xml</excludeFilterFile>
+        </configuration>
+      </plugin>
+
+      <!-- PAD-21: OWASP Dependency-Check; falla con CVSS ≥ 7 (RNF-PAD-16). -->
+      <plugin>
+        <groupId>org.owasp</groupId>
+        <artifactId>dependency-check-maven</artifactId>
+        <version>${dependency-check.version}</version>
+        <configuration>
+          <failBuildOnCVSS>${dependency.check.fail.cvss}</failBuildOnCVSS>
+          <formats>HTML,JSON</formats>
+          <prettyPrint>true</prettyPrint>
+          <nvdApiDelay>4000</nvdApiDelay>
+          <dataDirectory>${project.build.directory}/dependency-check-data</dataDirectory>
         </configuration>
       </plugin>
 

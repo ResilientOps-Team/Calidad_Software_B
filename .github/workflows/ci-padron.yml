@@ -115,9 +115,54 @@ jobs:
             services/padron-ciudadano/target/spotbugsXml.xml
           if-no-files-found: ignore
 
+  # PAD-21: OWASP Dependency-Check sin vulnerabilidades altas (CVSS ≥ 7).
+  dependencias:
+    name: OWASP Dependency-Check
+    needs: cambios
+    if: ${{ needs.cambios.outputs.servicio == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: services/padron-ciudadano
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: services/padron-ciudadano/pom.xml
+      - name: Cache de la base NVD
+        uses: actions/cache@v4
+        with:
+          path: services/padron-ciudadano/target/dependency-check-data
+          key: odc-padron-${{ hashFiles('services/padron-ciudadano/pom.xml') }}
+          restore-keys: odc-padron-
+      - name: Escaneo de dependencias
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          MVN=mvn
+          if [ -x ./mvnw ]; then MVN=./mvnw; fi
+          extras=()
+          if [ -n "$NVD_API_KEY" ]; then
+            extras+=(-DnvdApiKey="$NVD_API_KEY")
+          fi
+          $MVN -B -ntp org.owasp:dependency-check-maven:check "${extras[@]}"
+      - name: Publicar reporte
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-dependency-check-padron
+          path: |
+            services/padron-ciudadano/target/dependency-check-report.html
+            services/padron-ciudadano/target/dependency-check-report.json
+          if-no-files-found: ignore
+
   resultado:
     name: Padrón · Resultado
-    needs: [cambios, java, estatico]
+    needs: [cambios, java, estatico, dependencias]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

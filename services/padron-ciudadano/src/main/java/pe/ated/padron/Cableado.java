@@ -1,5 +1,6 @@
 package pe.ated.padron;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,12 +20,14 @@ import pe.ated.padron.application.fuentes.LectorFuentes;
 import pe.ated.padron.application.puertos.CalidadRepositorio;
 import pe.ated.padron.application.puertos.CiudadanosRepositorio;
 import pe.ated.padron.application.puertos.ImportacionesRepositorio;
+import pe.ated.padron.application.puertos.MetricasImportacion;
 import pe.ated.padron.application.puertos.ProductoresRepositorio;
 import pe.ated.padron.application.puertos.RegistrosRepositorio;
 import pe.ated.padron.application.puertos.UnidadDeTrabajo;
 import pe.ated.padron.domain.MotorCoincidencias;
 import pe.ated.padron.domain.PoliticaFusion;
 import pe.ated.padron.infra.MotorHttp;
+import pe.ated.padron.infra.SliImportacion;
 
 /**
  * Une las capas: crea los casos de uso con sus puertos y el cliente del motor. Es lo único que
@@ -40,6 +43,12 @@ public class Cableado {
   @Bean
   public Clock reloj() {
     return Clock.systemUTC();
+  }
+
+  /** SLI de duración de importación (PAD-23); se expone en {@code GET /metrics}. */
+  @Bean
+  public MetricasImportacion metricasImportacion(MeterRegistry registro) {
+    return new SliImportacion(registro);
   }
 
   @Bean
@@ -80,8 +89,9 @@ public class Cableado {
       RegistrosRepositorio registros,
       UnidadDeTrabajo unidad,
       ConsolidarImportacion consolidar,
-      Clock reloj) {
-    return new ImportarFuente(lector, importaciones, registros, unidad, consolidar, reloj);
+      Clock reloj,
+      MetricasImportacion metricas) {
+    return new ImportarFuente(lector, importaciones, registros, unidad, consolidar, reloj, metricas);
   }
 
   @Bean

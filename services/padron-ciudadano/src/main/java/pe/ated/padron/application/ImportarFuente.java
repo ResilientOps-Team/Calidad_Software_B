@@ -11,6 +11,7 @@ import pe.ated.padron.application.fuentes.CsvInvalidoException;
 import pe.ated.padron.application.fuentes.LectorFuentes;
 import pe.ated.padron.application.fuentes.ResultadoParseo;
 import pe.ated.padron.application.puertos.ImportacionesRepositorio;
+import pe.ated.padron.application.puertos.MetricasImportacion;
 import pe.ated.padron.application.puertos.RegistrosRepositorio;
 import pe.ated.padron.application.puertos.UnidadDeTrabajo;
 import pe.ated.padron.domain.Fuente;
@@ -36,6 +37,7 @@ public final class ImportarFuente {
   private final UnidadDeTrabajo unidad;
   private final ConsolidarImportacion consolidar;
   private final Clock reloj;
+  private final MetricasImportacion metricas;
 
   public ImportarFuente(
       LectorFuentes lector,
@@ -43,13 +45,15 @@ public final class ImportarFuente {
       RegistrosRepositorio registros,
       UnidadDeTrabajo unidad,
       ConsolidarImportacion consolidar,
-      Clock reloj) {
+      Clock reloj,
+      MetricasImportacion metricas) {
     this.lector = lector;
     this.importaciones = importaciones;
     this.registros = registros;
     this.unidad = unidad;
     this.consolidar = consolidar;
     this.reloj = reloj;
+    this.metricas = metricas;
   }
 
   /**
@@ -59,6 +63,21 @@ public final class ImportarFuente {
    *     fuente)
    */
   public Importacion ejecutar(byte[] contenido, Optional<Fuente> fuente) {
+    long inicio = System.nanoTime();
+    String resultado = "error";
+    try {
+      Importacion importacion = importar(contenido, fuente);
+      resultado = importacion.estaPendiente() ? "pendiente" : "completada";
+      return importacion;
+    } catch (CsvInvalidoException e) {
+      resultado = "invalida";
+      throw e;
+    } finally {
+      metricas.registrar(System.nanoTime() - inicio, resultado);
+    }
+  }
+
+  private Importacion importar(byte[] contenido, Optional<Fuente> fuente) {
     ResultadoParseo leido = lector.leer(contenido, fuente);
     Instant ahora = reloj.instant();
     List<ErrorFila> errores =
