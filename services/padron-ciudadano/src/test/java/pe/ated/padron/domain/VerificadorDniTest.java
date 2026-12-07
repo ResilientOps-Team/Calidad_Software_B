@@ -3,11 +3,33 @@ package pe.ated.padron.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class VerificadorDniTest {
 
   @Test
   void elDniTodoCerosTieneDigitoSeis() {
     assertThat(VerificadorDni.digito("00000000")).isEqualTo(6);
+  }
+
+  // Suma ponderada (pesos 3 2 7 6 5 4 3 2), 11 - (suma mod 11) y búsqueda en la tabla.
+  @ParameterizedTest(name = "{0} → {1}")
+  @CsvSource({
+    "00000001, 4", // suma 2   → 11 - 2  = 9
+    "00000002, 2", // suma 4   → 11 - 4  = 7
+    "00000003, 1", // suma 6   → 11 - 6  = 5
+    "00000004, 9", // suma 8   → 11 - 8  = 3
+    "00000005, 7", // suma 10  → 11 - 10 = 1
+    "00000006, 5", // suma 12  → 11 - 1  = 10
+    "00000007, 3", // suma 14  → 11 - 3  = 8
+    "00000008, 1", // suma 16  → 11 - 5  = 6
+    "00000009, 0", // suma 18  → 11 - 7  = 4
+    "00000030, 8", // suma 9   → 11 - 9  = 2
+    "42388604, 3", // suma 157 → 11 - 3  = 8
+    "46027897, 5", // suma 144 → 11 - 1  = 10
+  })
+  void calculaElDigitoConLaSumaPonderadaYLaTabla(String dni, int esperado) {
+    assertThat(VerificadorDni.digito(dni)).isEqualTo(esperado);
   }
 }
