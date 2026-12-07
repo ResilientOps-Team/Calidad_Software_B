@@ -1,8 +1,9 @@
+import 'package:app_tablero/src/application/formulario_campana.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
 import 'package:app_tablero/src/application/seguimiento_campana.dart';
 import 'package:app_tablero/src/domain/campana.dart';
+import 'package:app_tablero/src/presentation/comunes/aviso_error.dart';
 import 'package:app_tablero/src/presentation/comunes/formato.dart';
-import 'package:app_tablero/src/presentation/comunes/tarjeta_error.dart';
 import 'package:ated_chasis/ated_chasis.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,13 +43,11 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
   Future<void> _crear() async {
     if (!(_formulario.currentState?.validate() ?? false)) return;
     await _seguimiento.crear(
-      NuevaCampana(
-        nombre: _nombre.text.trim(),
-        plantilla: _plantilla.text.trim(),
-        criterios: CriteriosSegmentacion(
-          cultivo: _cultivo.text.trim(),
-          regiones: _separarRegiones(_regiones.text),
-        ),
+      armarCampana(
+        nombre: _nombre.text,
+        plantilla: _plantilla.text,
+        cultivo: _cultivo.text,
+        regiones: _regiones.text,
       ),
     );
   }
@@ -80,46 +79,35 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          TextFormField(
-            controller: _nombre,
-            enabled: !creando,
-            decoration: const InputDecoration(labelText: 'Nombre'),
-            validator: _exigir('Escribe el nombre de la campaña.'),
+          _Campo(
+            controlador: _nombre,
+            etiqueta: 'Nombre',
+            habilitado: !creando,
+            validador: _exigir('Escribe el nombre de la campaña.'),
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _plantilla,
-            enabled: !creando,
-            decoration: const InputDecoration(labelText: 'Mensaje'),
-            maxLines: 3,
-            validator: _exigir('Escribe el mensaje que recibirá cada uno.'),
+          _Campo(
+            controlador: _plantilla,
+            etiqueta: 'Mensaje',
+            habilitado: !creando,
+            lineas: 3,
+            validador: _exigir('Escribe el mensaje que recibirá cada uno.'),
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _cultivo,
-            enabled: !creando,
-            decoration: const InputDecoration(
-              labelText: 'Cultivo',
-              helperText: 'Por ejemplo, fresa',
-            ),
-            validator: _exigir('Escribe el cultivo de los productores.'),
+          _Campo(
+            controlador: _cultivo,
+            etiqueta: 'Cultivo',
+            ayuda: 'Por ejemplo, fresa',
+            habilitado: !creando,
+            validador: _exigir('Escribe el cultivo de los productores.'),
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _regiones,
-            enabled: !creando,
-            decoration: const InputDecoration(
-              labelText: 'Regiones',
-              helperText: 'Separadas por comas: LA LIBERTAD, AREQUIPA',
-            ),
-            validator: _validarRegiones,
+          _Campo(
+            controlador: _regiones,
+            etiqueta: 'Regiones',
+            ayuda: 'Separadas por comas: LA LIBERTAD, AREQUIPA',
+            habilitado: !creando,
+            validador: _validarRegiones,
           ),
-          const SizedBox(height: 24),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: TarjetaError(problema: error),
-            ),
+          const SizedBox(height: 8),
+          if (error != null) AvisoError(problema: error),
           FilledButton(
             onPressed: creando ? null : _crear,
             child: creando
@@ -133,6 +121,43 @@ class _PantallaCampanasState extends State<PantallaCampanas> {
                 : const Text('Crear campaña'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Un campo obligatorio del formulario, con su separación inferior.
+class _Campo extends StatelessWidget {
+  const _Campo({
+    required this.controlador,
+    required this.etiqueta,
+    required this.habilitado,
+    required this.validador,
+    this.ayuda,
+    this.lineas = 1,
+  });
+
+  final TextEditingController controlador;
+  final String etiqueta;
+  final bool habilitado;
+  final FormFieldValidator<String> validador;
+
+  /// Texto de ayuda bajo el campo.
+  final String? ayuda;
+
+  /// Líneas visibles del campo.
+  final int lineas;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextFormField(
+        controller: controlador,
+        enabled: habilitado,
+        decoration: InputDecoration(labelText: etiqueta, helperText: ayuda),
+        maxLines: lineas,
+        validator: validador,
       ),
     );
   }
@@ -185,11 +210,7 @@ class _AvanceCampana extends StatelessWidget {
         ),
         if (traza != null) SelectableText('Traza: $traza'),
         const SizedBox(height: 16),
-        if (fallo != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: TarjetaError(problema: fallo),
-          ),
+        if (fallo != null) AvisoError(problema: fallo),
         if (campana.terminada) ...[
           const Text('La campaña terminó.'),
           const SizedBox(height: 16),
@@ -216,16 +237,8 @@ String nombreEstado(EstadoCampana estado) {
   };
 }
 
-/// Regiones de [texto] separadas por comas, sin espacios y en mayúsculas.
-List<String> _separarRegiones(String texto) {
-  return [
-    for (final region in texto.split(','))
-      if (region.trim().isNotEmpty) region.trim().toUpperCase(),
-  ];
-}
-
 String? _validarRegiones(String? valor) {
-  if (_separarRegiones(valor ?? '').isNotEmpty) return null;
+  if (separarRegiones(valor ?? '').isNotEmpty) return null;
   return 'Escribe al menos una región.';
 }
 
