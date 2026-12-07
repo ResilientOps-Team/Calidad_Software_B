@@ -1,0 +1,26 @@
+name: ated_chasis
+description: >-
+  Librería del chasis para Dart y Flutter web (APP-05): cliente HTTP con
+  traceparent, errores RFC 9457, timeout y reintentos, y logs JSON.
+publish_to: none
+version: 0.1.0
+
+environment:
+  # Mismo límite que la app: fija la versión del lenguaje (3.5) y, con ella,
+  # el estilo de `dart format`.
+  sdk: ^3.5.0
+  # very_good_analysis 11.1 necesita Dart 3.14, que llega con Flutter 3.50.
+  flutter: ">=3.50.0"
+
+# Solo Dart: sin dart:io ni Flutter, así funciona en la app web y se prueba
+# sin navegador.
+dependencies:
+  http: ^1.2.0
+
+dev_dependencies:
+  # flutter_test permite medir la cobertura con `flutter test --coverage`,
+  # igual que en la app (RNF-APP-02).
+  flutter_test:
+    sdk: flutter
+  mocktail: ^1.0.4
+  very_good_analysis: ^11.1.0

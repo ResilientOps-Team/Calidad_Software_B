@@ -1,2 +1,5 @@
 # Valores locales de docker compose (copiar desde .env.example).
 .env
+
+# Registros de la simulación de incidente (scripts/simular-incidente.sh).
+simulacion/reportes/
