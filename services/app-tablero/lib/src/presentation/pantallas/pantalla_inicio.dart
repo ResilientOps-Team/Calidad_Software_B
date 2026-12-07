@@ -1,5 +1,5 @@
 import 'package:app_tablero/src/presentation/navegacion/modulos.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Pantalla inicial: lista los módulos del tablero.
 /// En APP-08 cada tarjeta abre su pantalla conectada al gateway.

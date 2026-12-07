@@ -25,7 +25,8 @@ flutter build web --release      # build en build/web
 ```
 
 La CI ([`ci-app-tablero.yml`](../../.github/workflows/ci-app-tablero.yml)) corre en cada PR que toca la
-app: formato, análisis estático, pruebas con cobertura ≥ 70 % y build web. Su check es
+app: formato, análisis estático, pruebas con cobertura ≥ 70 % y build web. Además exige el análisis
+estricto: `flutter analyze --fatal-infos` falla también con los avisos `info`. Su check es
 `App tablero · Resultado`.
 
 ## Imagen Docker
