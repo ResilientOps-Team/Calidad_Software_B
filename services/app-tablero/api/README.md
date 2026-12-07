@@ -23,6 +23,7 @@ desactualizados. La revisión como consumidor está en [revision-contratos.md](r
 | Campañas | CU-06 | `POST /api/v1/campanas` | `CampanaRespuesta` (201) |
 | Campañas (avance) | CU-06 | `GET /api/v1/campanas/{campana_id}` | `CampanaRespuesta` |
 | Estado de la plataforma | CU-07 | `GET /plataforma/objetivos` y `GET /plataforma/slos`: consultas fijas a Prometheus en el nginx de la app (ver [README](../README.md#estado-de-la-plataforma-app-09)) | Vector de `/api/v1/query` de Prometheus |
+| Panel de SLOs | CU-07 | `GET /plataforma/objetivos` y `GET /plataforma/slos/detalle`: consultas fijas a Prometheus en el nginx de la app (ver [README](../README.md#panel-de-slos-app-19)) | Vector de `/api/v1/query` de Prometheus |
 
 ## Reglas para el cliente
 
