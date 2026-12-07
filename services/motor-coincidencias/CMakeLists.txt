@@ -48,6 +48,13 @@ if(MOTOR_COBERTURA OR CMAKE_CXX_FLAGS MATCHES "--coverage")
   add_compile_options(-fprofile-update=atomic)
 endif()
 
+# MOT-11: la imagen Docker compila solo el servidor (-DMOTOR_PRUEBAS=OFF): sin
+# tests/ en el contexto de build ni la descarga de GoogleTest.
+option(MOTOR_PRUEBAS "Compila las pruebas (GoogleTest) y las registra en CTest" ON)
+if(MOTOR_COBERTURA AND NOT MOTOR_PRUEBAS)
+  message(FATAL_ERROR "MOTOR_COBERTURA necesita MOTOR_PRUEBAS=ON: la cobertura sale de las pruebas.")
+endif()
+
 # MOT-17: microbenchmarks del dominio. Se compilan aparte y en Release:
 #   cmake -B build-bench -DMOTOR_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
 option(MOTOR_BENCHMARKS "Compila los microbenchmarks (Google Benchmark)" OFF)
@@ -120,8 +127,10 @@ add_executable(motor src/main.cpp)
 target_link_libraries(motor PRIVATE motor_api motor_avisos)
 
 if(PROJECT_IS_TOP_LEVEL)
-  enable_testing()
-  add_subdirectory(tests)
+  if(MOTOR_PRUEBAS)
+    enable_testing()
+    add_subdirectory(tests)
+  endif()
   if(MOTOR_COBERTURA)
     include(cmake/cobertura.cmake)
   endif()
