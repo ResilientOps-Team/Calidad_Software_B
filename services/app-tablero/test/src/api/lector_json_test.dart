@@ -43,6 +43,7 @@ void main() {
       expect(lector.fecha('fecha'), DateTime(2026, 11));
       expect(lector.fecha('fecha_hora'), DateTime.utc(2026, 12, 4, 21, 15, 30));
       expect(lector.textos('lista'), ['a', 'b']);
+      expect(lector.lista('mezcla'), ['a', 1]);
       expect(lector.objetos('objetos').map((o) => o.entero('x')), [1, 2]);
     });
 

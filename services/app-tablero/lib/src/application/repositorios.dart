@@ -11,6 +11,7 @@ import 'package:app_tablero/src/domain/calidad_datos.dart';
 import 'package:app_tablero/src/domain/campana.dart';
 import 'package:app_tablero/src/domain/ciudadano.dart';
 import 'package:app_tablero/src/domain/indicadores.dart';
+import 'package:app_tablero/src/domain/plataforma.dart';
 import 'package:app_tablero/src/domain/sesion.dart';
 
 /// Inicio de sesión con el emisor de tokens del gateway.
@@ -42,4 +43,10 @@ abstract class RepositorioCampanas {
 
   /// La campaña con ese [id], con su avance actual.
   Future<Campana> obtener(String id);
+}
+
+/// Estado de la plataforma (CU-07) según Prometheus.
+abstract class RepositorioPlataforma {
+  /// Servicios, nodos de la base de datos y SLOs en este momento.
+  Future<EstadoPlataforma> obtener();
 }
