@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:app_tablero/src/domain/sesion.dart';
 import 'package:app_tablero/src/presentation/comunes/roles.dart';
 import 'package:app_tablero/src/presentation/navegacion/modulos.dart';
@@ -84,10 +82,8 @@ class _TarjetaModulo extends StatelessWidget {
         enabled: abrir != null,
         onTap: abrir == null
             ? null
-            : () => unawaited(
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: abrir),
-                  ),
+            : () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: abrir),
                 ),
       ),
     );
