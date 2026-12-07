@@ -1,0 +1,31 @@
+name: Imagen · motor-coincidencias
+
+# Imagen del motor (MOT-11) con el workflow reutilizable de G1 (chassis/build-logic/docker).
+# El contexto es la raíz del repo porque el motor compila chassis/libs/cpp; qué entra lo decide
+# services/motor-coincidencias/Dockerfile.dockerignore. En un PR solo construye y verifica.
+on:
+  pull_request:
+    paths:
+      - services/motor-coincidencias/**
+      - chassis/libs/cpp/**
+      - .github/workflows/imagen-motor-coincidencias.yml
+  push:
+    branches: [main]
+    paths:
+      - services/motor-coincidencias/**
+      - chassis/libs/cpp/**
+    tags: ["motor-coincidencias-v*"]
+
+permissions:
+  contents: write   # solo para adjuntar el SBOM al release (tags); en PR y main basta read
+  packages: write
+
+jobs:
+  imagen:
+    uses: ./.github/workflows/reutilizable-docker.yml
+    with:
+      working-directory: .
+      dockerfile: services/motor-coincidencias/Dockerfile
+      image-name: motor-coincidencias
+      max-size-mb: 50
+      push: ${{ github.event_name == 'push' }}
