@@ -12,14 +12,14 @@ Ver la arquitectura en
 
 ## Cómo ejecutar
 
-Requiere Flutter 3.24 o superior (Dart 3.5).
+Requiere Flutter 3.50 o superior (Dart 3.14), que es lo que pide `very_good_analysis` 11.1.
 
 ```bash
 cd services/app-tablero
 flutter pub get
 flutter run -d chrome            # app en el navegador
 flutter test --coverage          # pruebas y cobertura (coverage/lcov.info)
-flutter analyze                  # análisis estático
+flutter analyze --fatal-infos    # análisis estricto (very_good_analysis, 0 issues)
 dart format .                    # formato (la CI usa --set-exit-if-changed)
 flutter build web --release      # build en build/web
 ```
@@ -40,7 +40,7 @@ app-tablero/
 ├── api/                     # Contratos que consume (referencia)
 ├── config/                  # Configuración externalizada (URL del gateway, etc.)
 ├── pubspec.yaml             # name: app_tablero (lo usa release-please)
-└── analysis_options.yaml    # Reglas de análisis estático
+└── analysis_options.yaml    # very_good_analysis 11.1.0 (APP-14)
 ```
 
 ## Calidad
@@ -50,7 +50,7 @@ Requisitos de calidad de la app (APP-01): [g5-app-tablero.md](../../docs/criteri
 | Umbral | Valor |
 |--------|-------|
 | Cobertura de pruebas | ≥ 70 % (≥ 80 % en `chassis/libs/dart`) |
-| Análisis estático | 0 issues de `dart analyze` con `very_good_analysis` |
+| Análisis estático | 0 issues de `flutter analyze --fatal-infos` con `very_good_analysis` 11.1.0 |
 | Tiempo de carga inicial | < 3 s hasta el primer frame |
 
 Creado desde `service-template`. El código, el `pubspec.yaml` y el `Dockerfile` los agrega G5.
