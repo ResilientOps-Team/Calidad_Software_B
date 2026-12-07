@@ -32,4 +32,8 @@ public final class VerificadorDni {
     }
     return LETRAS.charAt(clave);
   }
+
+  public static boolean esValido(String dniConVerificador) {
+    throw new UnsupportedOperationException("pendiente");
+  }
 }

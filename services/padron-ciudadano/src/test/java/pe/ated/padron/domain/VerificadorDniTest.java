@@ -1,10 +1,13 @@
 package pe.ated.padron.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class VerificadorDniTest {
 
@@ -51,5 +54,27 @@ class VerificadorDniTest {
   })
   void calculaLaLetraConLaMismaClave(String dni, char esperada) {
     assertThat(VerificadorDni.letra(dni)).isEqualTo(esperada);
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"", "1234567", "123456789", "1234567a", " 2345678", "1234567-", "٣٤٥٦٧٨٩٠"})
+  void rechazaLoQueNoSonOchoDigitosAscii(String dni) {
+    assertThatIllegalArgumentException().isThrownBy(() -> VerificadorDni.digito(dni));
+    assertThatIllegalArgumentException().isThrownBy(() -> VerificadorDni.letra(dni));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"42388604-3", "42388604-H", "42388604-h", "00000000-6", "00000000-K"})
+  void aceptaUnDniConSuVerificador(String dniConVerificador) {
+    assertThat(VerificadorDni.esValido(dniConVerificador)).isTrue();
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"", "42388604", "42388604-4", "42388604-A", "42388604-33", "4238860-3",
+      "42388604 3", "4238860a-3", "42388604-?"})
+  void rechazaUnVerificadorIncorrectoOUnFormatoQueNoEsDni(String texto) {
+    assertThat(VerificadorDni.esValido(texto)).isFalse();
   }
 }
