@@ -161,10 +161,12 @@ class _FilaIndicador extends StatelessWidget {
           ),
           Text('Ubigeo ${indicador.codigo}'),
           const SizedBox(height: 4),
+          // La barra solo acepta un valor numérico en su semántica: el total va
+          // en la etiqueta y Flutter calcula el porcentaje desde `value`.
           LinearProgressIndicator(
             value: proporcion,
-            semanticsLabel: indicador.nombre,
-            semanticsValue: '${indicador.totalEventos} eventos',
+            semanticsLabel:
+                '${indicador.nombre}: ${indicador.totalEventos} eventos',
           ),
         ],
       ),
