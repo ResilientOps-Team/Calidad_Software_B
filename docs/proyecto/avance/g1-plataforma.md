@@ -5,16 +5,16 @@ Bitácora de lo que G1 creó y configuró en el repositorio y en la organizació
 los demás grupos sepan qué ya está disponible. El backlog completo está en
 [05-tareas/g1-plataforma.md](../05-tareas/g1-plataforma.md).
 
-**Última actualización:** 2026-12-06
+**Última actualización:** 2026-12-07
 
 ## Resumen
 
 | Estado | Tareas | Issues |
 |--------|--------|--------|
-| Hecho (23 de 30) | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-11, PLT-12, PLT-13, PLT-14, PLT-15, PLT-16, PLT-17, PLT-18, PLT-19, PLT-20, PLT-21, PLT-22, PLT-25, PLT-26, PLT-27 | #12 … #15, #17 … #20, #22 … #33, #36 … #38 |
+| Hecho (24 de 30) | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-11, PLT-12, PLT-13, PLT-14, PLT-15, PLT-16, PLT-17, PLT-18, PLT-19, PLT-20, PLT-21, PLT-22, PLT-23, PLT-25, PLT-26, PLT-27 | #12 … #15, #17 … #20, #22 … #34, #36 … #38 |
 | En revisión | PLT-24 (Dependabot fusionado en el PR #176; Trivy y SBOM en el PR #177) | #35 |
 | En curso | PLT-05 (faltan integrantes en `g2-padron`) | #16 |
-| Listo para tomar | PLT-10, PLT-23, PLT-28 | #21, #34, #39 |
+| Listo para tomar | PLT-10, PLT-28 | #21, #39 |
 | Backlog | PLT-29, PLT-30 | #40, #41 |
 
 ### Qué ya pueden usar los demás grupos
@@ -33,6 +33,7 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 | Probar carga | `deploy/carga/correr-k6.sh` | PLT-25 |
 | Seguir una petición por sus logs | Loki en Grafana, búsqueda por `trace_id` | PLT-27 |
 | Saber qué exige el CI para fusionar | Quality gates ([chassis/build-logic/ci/README.md](../../../chassis/build-logic/ci/README.md#quality-gates)) | PLT-19 |
+| Ver bugs, vulnerabilidades y cobertura de su servicio | [SonarCloud](https://sonarcloud.io/organizations/resilientops-team/projects) ([guía](../../../chassis/build-logic/ci/sonarcloud.md)) | PLT-23 |
 
 ## 1. Archivos agregados al repositorio
 
@@ -234,6 +235,42 @@ En el PR #234 el gate de `app-tablero` falló sin un defecto del código: el can
 Flutter marcó `material.dart` como deprecado y `flutter analyze` termina con código 1 aun con
 avisos `info`. El reutilizable de Flutter usa ahora `--no-fatal-infos`.
 
+### 2.10 SonarCloud (PLT-23)
+
+Fusionado en el PR #238. Organización `resilientops-team` con un proyecto por servicio; guía en
+[chassis/build-logic/ci/sonarcloud.md](../../../chassis/build-logic/ci/sonarcloud.md).
+
+| Archivo | Qué hace |
+|---------|----------|
+| `services/<servicio>/sonar-project.properties` | Clave del proyecto, carpetas de código y pruebas y reporte de cobertura |
+| `.github/workflows/sonarcloud.yml` | Genera la cobertura, analiza los servicios que cambiaron y espera el quality gate; el job `SonarCloud · Resultado` los resume |
+
+Decisiones:
+
+- Un solo token de SonarCloud (secreto `SONAR_TOKEN`) para los cinco proyectos.
+- Quality gate *Sonar way* sobre el código nuevo. `SonarCloud · Resultado` todavía no es
+  obligatorio en `main`.
+- Sin `SONAR_TOKEN` (PR de Dependabot o de forks) los análisis se saltan en lugar de fallar.
+- El análisis C++ del motor recibe `compile_commands.json` con ruta absoluta: el sensor la
+  resuelve desde la raíz del repositorio.
+
+Después del merge, cada push a `main` falló con *Organization is not allowed to access data from
+non main branches*: SonarCloud llamó `master` a la rama principal de los proyectos creados a mano.
+Se renombró a `main` en los cinco proyectos y se documentó en la guía. El primer análisis
+posterior no tenía base de código nuevo (quality gate `NONE`); desde el segundo, los cinco pasan.
+
+Primer análisis completo de `main` (2026-12-07):
+
+| Servicio | Cobertura | Bugs | Vulnerabilidades | Code smells |
+|----------|-----------|------|------------------|-------------|
+| `motor-coincidencias` | 86.4 % | 0 | 0 | 5 (`memory_order` explícito en `src/api/admision.cpp`) |
+| `eventos-trazabilidad` | 99.0 % | 0 | 0 | 0 |
+| `notificaciones` | 92.5 % | 0 | 1 (conexión sin contraseña en desarrollo, `config.py`) | 0 |
+| `app-tablero` | 97.6 % | 0 | 0 | 0 |
+| `padron-ciudadano` | 96.2 % | 0 | 0 | 0 |
+
+Los hallazgos son de código anterior al análisis y quedan para G3 (motor) y G4 (notificaciones).
+
 ## 3. Pendientes inmediatos de G1
 
 - [ ] Agregar integrantes a `g2-padron` (cierra PLT-05, #16).
@@ -248,7 +285,7 @@ avisos `info`. El reutilizable de Flutter usa ahora `--no-fatal-infos`.
   secret scanning en los ajustes del repositorio.
 - [x] PLT-19 (#30): quality gates fusionados (PR #234) y configurados como checks obligatorios.
 - [ ] PLT-28 (#39): runbook y simulación de incidente, ya desbloqueada por PLT-14.
-- [ ] PLT-23 (#34): crear la organización en SonarCloud.
+- [x] PLT-23 (#34): SonarCloud con un proyecto por servicio (PR #238), en verde en `main`.
 
 **Hito de la semana 2 cumplido:** esqueletos de los 5 componentes creados y `main` protegida.
 
@@ -280,3 +317,4 @@ avisos `info`. El reutilizable de Flutter usa ahora `--no-fatal-infos`.
 | 2026-12-06 | PLT-22 y PLT-27 fusionados (PR #180 y #181); Dependabot de PLT-24 fusionado (PR #176) |
 | 2026-12-06 | PLT-19: quality gates con un único check obligatorio en la rama `ci/plataforma-quality-gates` |
 | 2026-12-06 | PLT-19 fusionado (PR #234); `main` exige 5 checks: commitlint, Quality gates, Motor, Eventos y Notificaciones |
+| 2026-12-07 | PLT-23 fusionado (PR #238); rama principal renombrada a `main` en SonarCloud y los 5 servicios en verde |
