@@ -14,7 +14,7 @@
 # https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json
 
 # --- Etapa 1: Flutter SDK -----------------------------------------------------------------
-FROM debian:12.8-slim AS flutter
+FROM debian:13.8-slim AS flutter
 ARG FLUTTER_VERSION=3.50.2
 ARG FLUTTER_SHA256=7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
