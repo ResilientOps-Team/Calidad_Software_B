@@ -57,7 +57,7 @@ no exista, el servicio queda detrás de un **perfil** para que `docker compose u
 | Componente | Perfil | Probarlo antes de quitar el perfil |
 |------------|--------|-------------------------------------|
 | `padron-ciudadano` | `padron` | `docker compose --profile padron up -d --build` |
-| `motor-coincidencias` | `motor` | `docker compose --profile motor up -d --build` |
+| `motor-coincidencias` | — (tiene Dockerfile desde MOT-11) | `docker compose up -d --build motor-coincidencias` |
 | `eventos-trazabilidad` | `eventos` | `docker compose --profile eventos up -d --build` |
 | `notificaciones` + worker | `notificaciones` | `docker compose --profile notificaciones up -d --build` |
 | `app-tablero` | `tablero` | `docker compose --profile tablero up -d --build` |
