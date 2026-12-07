@@ -25,6 +25,11 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Gateway simulado de las pruebas E2E (MockClient de package:http/testing.dart).
+  http: ^1.6.0
+  # Pruebas E2E en Chrome headless con flutter drive (APP-11): integration_test/.
+  integration_test:
+    sdk: flutter
   mocktail: ^1.0.5
   very_good_analysis: ^11.1.0
   # Lee los openapi.yaml de los proveedores en las pruebas de contrato (APP-10).
