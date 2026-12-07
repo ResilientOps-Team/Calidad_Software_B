@@ -3,13 +3,14 @@ from __future__ import annotations
 from uuid import UUID
 
 from domain.campana import Campana, CriteriosSegmentacion
-from domain.errores import CampanaInvalida, NoImplementado
+from domain.errores import CampanaInvalida, PadronNoDisponible
 from domain.mensaje import MensajeCampana
 from domain.planificar import PlanificarCampana
-from domain.puertos import ClientePadron, ColaMensajes, RepositorioCampanas
+from domain.puertos import ClientePadron, ColaMensajes, Productor, RepositorioCampanas
 
 COLA_ENVIOS = "notificaciones.envio"
 TAMANO_PAGINA = 50
+TAMANO_LOTE_PUBLICACION = 100  # mensajes por transacción al encolar una campaña
 
 
 class CrearBorradorCampana:
@@ -65,27 +66,37 @@ class CrearCampana:
             trace_id=trace_id,
         )
 
-        destinatarios = self._recolectar_productores(criterios)
+        try:
+            destinatarios = self._recolectar_productores(criterios)
+        except PadronNoDisponible:
+            # NOT-07: padrón caído → la campaña queda en espera, no se responde 500.
+            campana.marcar_en_espera()
+            self._repositorio.guardar(campana)
+            return campana
         campana.encolar(len(destinatarios))
-
-        for productor in destinatarios:
-            self._cola.publicar(
-                COLA_ENVIOS,
-                MensajeCampana(
-                    campana_id=campana.id,
-                    productor_id=productor.id,
-                    correo=productor.correo,
-                    cuerpo=campana.plantilla,
-                    trace_id=trace_id,
-                ),
-            )
-
+        # Primero se guarda: un worker en otro proceso puede recibir el primer mensaje antes de que
+        # termine el bucle y necesita encontrar la campaña.
         self._repositorio.guardar(campana)
+
+        mensajes = [
+            MensajeCampana(
+                campana_id=campana.id,
+                productor_id=productor.id,
+                correo=productor.correo,
+                cuerpo=campana.plantilla,
+                trace_id=trace_id,
+            )
+            for productor in destinatarios
+        ]
+        for inicio in range(0, len(mensajes), TAMANO_LOTE_PUBLICACION):
+            lote = mensajes[inicio : inicio + TAMANO_LOTE_PUBLICACION]
+            self._cola.publicar_lote(COLA_ENVIOS, lote)
+
         return campana
 
-    def _recolectar_productores(self, criterios: CriteriosSegmentacion) -> list:
+    def _recolectar_productores(self, criterios: CriteriosSegmentacion) -> list[Productor]:
         pagina = 1
-        todos: list = []
+        todos: list[Productor] = []
         while True:
             lote = self._padron.listar_productores(
                 cultivo=criterios.cultivo,
@@ -107,12 +118,8 @@ class CrearCampana:
 class ObtenerCampana:
     """NOT-05: consultar avance y throughput de una campaña."""
 
-    def __init__(self, repositorio: RepositorioCampanas | None = None) -> None:
+    def __init__(self, repositorio: RepositorioCampanas) -> None:
         self._repositorio = repositorio
 
     def ejecutar(self, campana_id: UUID) -> Campana:
-        if self._repositorio is None:
-            raise NoImplementado(
-                f"Consultar campaña {campana_id} se implementa en NOT-05"
-            )
         return self._repositorio.obtener(campana_id)

@@ -1,0 +1,21 @@
+# Contexto de la imagen de app-tablero: la raíz del repositorio (ver el Dockerfile).
+# Solo entran la app y la librería del chasis que usa; lo demás del repo queda fuera.
+*
+!services/app-tablero/
+!chassis/libs/dart/
+
+# Artefactos locales de Dart y Flutter, pruebas y archivos del editor.
+**/.dart_tool/
+**/build/
+**/coverage/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.idea/
+**/.vscode/
+**/*.iml
+services/app-tablero/test/
+services/app-tablero/rendimiento/
+services/app-tablero/docs/
+chassis/libs/dart/test/
+services/app-tablero/Dockerfile
+services/app-tablero/Dockerfile.dockerignore

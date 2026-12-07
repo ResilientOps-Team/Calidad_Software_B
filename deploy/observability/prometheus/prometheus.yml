@@ -33,6 +33,18 @@ scrape_configs:
       - targets: [emisor-tokens:8099]
         labels: { componente: emisor-tokens }
 
+  # Workers de notificaciones (EVT-18): cada réplica expone su SLI de entrega en :9094.
+  # dns_sd resuelve todas las réplicas del servicio, no solo una.
+  - job_name: notificaciones-worker
+    honor_labels: true
+    dns_sd_configs:
+      - names: [notificaciones-worker]
+        type: A
+        port: 9094
+    relabel_configs:
+      - target_label: componente
+        replacement: notificaciones-worker
+
   # CockroachDB publica sus métricas en /_status/vars de cada nodo.
   - job_name: cockroachdb
     metrics_path: /_status/vars

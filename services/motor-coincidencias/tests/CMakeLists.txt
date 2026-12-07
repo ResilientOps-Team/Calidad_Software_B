@@ -24,6 +24,11 @@ add_executable(motor_tests
   test_puntero.cpp
   test_lectura.cpp
   test_validacion.cpp
+  test_casos.cpp
+  test_conversion.cpp
+  test_rutas.cpp
+  test_admision.cpp
+  test_sli.cpp
 )
 target_link_libraries(motor_tests PRIVATE motor_dominio motor_api motor_avisos GTest::gtest_main)
 
@@ -32,6 +37,23 @@ include(GoogleTest)
 # MOTOR_TSAN el binario aborta fuera de `setarch -R` en kernels con
 # vm.mmap_rnd_bits=32, y el listado en POST_BUILD rompia la compilacion.
 gtest_discover_tests(motor_tests DISCOVERY_MODE PRE_TEST)
+
+# BDD (MOT-10): los escenarios de features/*.feature. bdd_trazabilidad
+# comprueba que cada escenario tenga su TEST_F en bdd/ y al reves.
+# `ctest -L bdd` corre solo esto.
+add_executable(motor_bdd bdd/test_agrupar_registros.cpp)
+target_link_libraries(motor_bdd PRIVATE motor_aplicacion motor_avisos GTest::gtest_main)
+gtest_discover_tests(motor_bdd DISCOVERY_MODE PRE_TEST PROPERTIES LABELS bdd)
+add_test(NAME bdd_trazabilidad
+  COMMAND ${CMAKE_COMMAND} -DFEATURES=${PROJECT_SOURCE_DIR}/features
+          -DPRUEBAS=${CMAKE_CURRENT_SOURCE_DIR}/bdd -P ${PROJECT_SOURCE_DIR}/cmake/bdd_trazabilidad.cmake)
+set_tests_properties(bdd_trazabilidad PROPERTIES LABELS bdd)
+
+# `motor --salud`, el HEALTHCHECK de la imagen (MOT-11), con el binario real.
+set(MOTOR_PUERTO_SALUD 18084 CACHE STRING "Puerto del motor en la prueba de motor --salud")
+add_test(NAME motor_salud
+  COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/salud.sh $<TARGET_FILE:motor> ${MOTOR_PUERTO_SALUD})
+set_tests_properties(motor_salud PROPERTIES TIMEOUT 30)
 
 # Conformidad del chasis (chassis/tests, PLT-11) contra el motor, con el mismo
 # script que la libreria. Necesita Python 3.12+ (requires-python del paquete);
@@ -45,6 +67,14 @@ if(Python3_FOUND)
     COMMAND sh ${_chasis}/libs/cpp/tests/conformidad.sh $<TARGET_FILE:motor>
             ${Python3_EXECUTABLE} ${_chasis}/tests/src ${MOTOR_PUERTO_CONFORMIDAD})
   set_tests_properties(conformidad PROPERTIES TIMEOUT 60)
+
+  # Los ejemplos de api/openapi.yaml como pruebas: validos contra su esquema y
+  # reproducidos por el motor. Sin PyYAML o jsonschema, el script sale con 77.
+  set(MOTOR_PUERTO_CONTRATO 18083 CACHE STRING "Puerto del motor en la prueba de los ejemplos del contrato")
+  add_test(NAME contrato_ejemplos
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/contrato_ejemplos.py
+            $<TARGET_FILE:motor> ${PROJECT_SOURCE_DIR}/api/openapi.yaml ${MOTOR_PUERTO_CONTRATO})
+  set_tests_properties(contrato_ejemplos PROPERTIES TIMEOUT 60 SKIP_RETURN_CODE 77)
 else()
-  message(STATUS "Prueba de conformidad omitida: hace falta Python 3.12+ (-DPython3_EXECUTABLE=...)")
+  message(STATUS "Pruebas de conformidad y del contrato omitidas: hace falta Python 3.12+ (-DPython3_EXECUTABLE=...)")
 endif()

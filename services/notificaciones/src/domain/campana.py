@@ -31,6 +31,11 @@ _TRANSICIONES: dict[EstadoCampana, frozenset[EstadoCampana]] = {
 }
 
 
+def _con_utc(momento: datetime) -> datetime:
+    """Los instantes sin zona horaria se interpretan como UTC."""
+    return momento if momento.tzinfo is not None else momento.replace(tzinfo=UTC)
+
+
 @dataclass(frozen=True)
 class CriteriosSegmentacion:
     cultivo: str
@@ -105,15 +110,8 @@ class Campana:
         if self.iniciada_en is None or self.procesados == 0:
             return 0.0
         fin = ahora if ahora is not None else (self.finalizada_en or datetime.now(UTC))
-        if fin.tzinfo is None:
-            fin = fin.replace(tzinfo=UTC)
-        inicio = self.iniciada_en
-        if inicio.tzinfo is None:
-            inicio = inicio.replace(tzinfo=UTC)
-        segundos = (fin - inicio).total_seconds()
-        if segundos <= 0:
-            return 0.0
-        return self.procesados / segundos
+        segundos = (_con_utc(fin) - _con_utc(self.iniciada_en)).total_seconds()
+        return self.procesados / segundos if segundos > 0 else 0.0
 
     def _transicionar(self, destino: EstadoCampana) -> None:
         permitidos = _TRANSICIONES[self.estado]
@@ -159,6 +157,23 @@ class Campana:
         if self.procesados >= self.total:
             raise CampanaInvalida("la campaña ya procesó todos los mensajes")
         self.fallidos += 1
+        self._cerrar_si_termina()
+
+    def registrar_resultados(self, *, enviados: int = 0, fallidos: int = 0) -> None:
+        """Suma varios resultados de una vez (el worker los vuelca por lotes).
+
+        Con entrega al menos una vez, un mensaje reentregado puede contarse dos veces. Lo que
+        excede el total se ignora (primero los envíos) para no tumbar al worker.
+        """
+        if self.estado != EstadoCampana.ENVIANDO:
+            raise TransicionInvalida("solo se registran resultados en estado enviando")
+        if enviados < 0 or fallidos < 0:
+            raise CampanaInvalida("los resultados no pueden ser negativos")
+        restante = self.total - self.procesados
+        enviados = min(enviados, restante)
+        fallidos = min(fallidos, restante - enviados)
+        self.enviados += enviados
+        self.fallidos += fallidos
         self._cerrar_si_termina()
 
     def marcar_fallida(self) -> None:

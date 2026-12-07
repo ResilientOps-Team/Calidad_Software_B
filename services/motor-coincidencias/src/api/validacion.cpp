@@ -4,8 +4,11 @@
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
+#include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 
 #include "api/puntero.hpp"
@@ -20,6 +23,7 @@ using nlohmann::json;
 
 constexpr std::size_t kMaxElementos = 10000;  // maxItems de valores y registros
 constexpr std::size_t kMaxNombre = 100;       // maxLength de Nombre
+constexpr double kUmbralMinimo = 0.85;
 
 // --- Texto -------------------------------------------------------------------
 // Los strings ya son UTF-8 valido: nlohmann rechaza el resto (lectura.cpp).
@@ -31,11 +35,16 @@ std::size_t code_points(std::string_view texto) {
 }
 
 // \s de ECMA-262 (§12.2 WhiteSpace y §12.3 LineTerminator), con los Zs de
-// Unicode 18.0.0.
+// Unicode 18.0.0: la tabla de puntos sueltos mas el rango U+2000..200A.
+constexpr char32_t kEspaciosEcma[] = {0x09,   0x0A,   0x0B,   0x0C,   0x0D,   0x20,   0xA0,
+                                      0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF};
+
 bool es_espacio_ecma(char32_t c) {
-  return c == 0x09 || c == 0x0A || c == 0x0B || c == 0x0C || c == 0x0D || c == 0x20 ||
-         c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A) || c == 0x2028 ||
-         c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000 || c == 0xFEFF;
+  if (c >= 0x2000 && c <= 0x200A) {
+    return true;
+  }
+  return std::find(std::begin(kEspaciosEcma), std::end(kEspaciosEcma), c) !=
+         std::end(kEspaciosEcma);
 }
 
 // `pattern: '\S'`: algun code point que no sea espacio.
@@ -53,6 +62,63 @@ bool tiene_no_espacio(std::string_view texto) {
     i += largo;
   }
   return false;
+}
+
+bool es_id(std::string_view id) {
+  return !id.empty() && id.size() <= 64 && std::all_of(id.begin(), id.end(), [](char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+           c == '.' || c == '_' || c == '-';
+  });
+}
+
+// --- Fechas: full-date de RFC 3339 §5.6 -------------------------------------
+
+enum class Fecha { valida, mal_formada, inexistente };
+
+// El numero de `cuantos` digitos desde `desde`, o -1 si algo no es un digito.
+int digitos(std::string_view texto, std::size_t desde, std::size_t cuantos) {
+  int valor = 0;
+  for (std::size_t i = desde; i < desde + cuantos; ++i) {
+    if (texto[i] < '0' || texto[i] > '9') {
+      return -1;
+    }
+    valor = valor * 10 + (texto[i] - '0');
+  }
+  return valor;
+}
+
+struct AnioMesDia {
+  int anio, mes, dia;
+};
+
+// AAAA-MM-DD con solo digitos, o nullopt si esta mal formada.
+std::optional<AnioMesDia> leer_anio_mes_dia(std::string_view texto) {
+  if (texto.size() != 10 || texto[4] != '-' || texto[7] != '-') {
+    return std::nullopt;
+  }
+  const AnioMesDia fecha{digitos(texto, 0, 4), digitos(texto, 5, 2), digitos(texto, 8, 2)};
+  if (fecha.anio < 0 || fecha.mes < 0 || fecha.dia < 0) {
+    return std::nullopt;
+  }
+  return fecha;
+}
+
+int dias_del_mes(int anio, int mes) {
+  const bool bisiesto = (anio % 4 == 0 && anio % 100 != 0) || anio % 400 == 0;  // RFC 3339, Ap. C
+  constexpr int kDias[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  return mes == 2 && bisiesto ? 29 : kDias[mes - 1];
+}
+
+Fecha revisar_fecha(std::string_view texto) {
+  const auto fecha = leer_anio_mes_dia(texto);
+  if (!fecha) {
+    return Fecha::mal_formada;
+  }
+  if (fecha->mes < 1 || fecha->mes > 12 || fecha->dia < 1) {
+    return Fecha::inexistente;
+  }
+  return fecha->dia <= dias_del_mes(fecha->anio, fecha->mes) ? Fecha::valida
+                                                             : Fecha::inexistente;
 }
 
 // --- Recorrido -----------------------------------------------------------------
@@ -117,6 +183,62 @@ class Validador {
     texto_de_nombre(valor.get_ref<const std::string&>());
   }
 
+  void apellido_materno(const json& valor) {
+    if (valor.is_null()) {
+      return;
+    }
+    if (!valor.is_string()) {
+      return error("debe ser un texto o null");
+    }
+    texto_de_nombre(valor.get_ref<const std::string&>());
+  }
+
+  void fecha(const json& valor) {
+    if (valor.is_null()) {
+      return;
+    }
+    if (!valor.is_string()) {
+      return error("debe ser un texto o null");
+    }
+    switch (revisar_fecha(valor.get_ref<const std::string&>())) {
+      case Fecha::mal_formada: return error("debe ser una fecha AAAA-MM-DD");
+      case Fecha::inexistente: return error("la fecha no existe en el calendario");
+      case Fecha::valida: return;
+    }
+  }
+
+  // `ids`: los ya vistos en el lote; nullptr si no hace falta que sean unicos.
+  void id(const json& valor, std::unordered_set<std::string>* ids) {
+    if (!valor.is_string()) {
+      return error("debe ser un texto");
+    }
+    const auto& texto = valor.get_ref<const std::string&>();
+    if (!es_id(texto)) {
+      return error("debe tener de 1 a 64 caracteres entre A-Z, a-z, 0-9, punto, guion y guion bajo");
+    }
+    if (ids != nullptr && !ids->insert(texto).second) {
+      error("id repetido en el lote: " + texto);
+    }
+  }
+
+  void registro(const json& valor, std::unordered_set<std::string>* ids) {
+    objeto(valor, {{"id", true, [&](const json& v) { id(v, ids); }},
+                   {"nombres", true, [&](const json& v) { nombre(v); }},
+                   {"apellido_paterno", true, [&](const json& v) { nombre(v); }},
+                   {"apellido_materno", false, [&](const json& v) { apellido_materno(v); }},
+                   {"fecha_nacimiento", false, [&](const json& v) { fecha(v); }}});
+  }
+
+  void umbral(const json& valor) {
+    if (!valor.is_number()) {
+      return error("debe ser un número");
+    }
+    const auto numero = valor.get<double>();
+    if (numero < kUmbralMinimo || numero > 1.0) {
+      error("debe estar entre 0.85 y 1");
+    }
+  }
+
  private:
   std::vector<std::string> camino_;
 
@@ -131,7 +253,7 @@ class Validador {
     camino_.pop_back();
   }
 
-  // Nombre: minLength 1, maxLength 100, no vacio al
+  // Nombre y apellido_materno: minLength 1, maxLength 100, no vacio al
   // normalizar (MOT-03, D8) y pattern \S. Solo el primer error.
   void texto_de_nombre(const std::string& texto) {
     const auto largo = code_points(texto);
@@ -153,6 +275,24 @@ std::vector<ErrorDeCampo> validar_normalizar(const json& cuerpo) {
   Validador v;
   v.objeto(cuerpo, {{"valores", true, [&](const json& valores) {
                        v.arreglo(valores, 1, "valores", [&](const json& x) { v.nombre(x); });
+                     }}});
+  return std::move(v.errores);
+}
+
+std::vector<ErrorDeCampo> validar_comparar(const json& cuerpo) {
+  Validador v;
+  const auto registro = [&](const json& r) { v.registro(r, nullptr); };
+  v.objeto(cuerpo, {{"a", true, registro}, {"b", true, registro}});
+  return std::move(v.errores);
+}
+
+std::vector<ErrorDeCampo> validar_agrupar(const json& cuerpo) {
+  Validador v;
+  std::unordered_set<std::string> ids;
+  v.objeto(cuerpo, {{"umbral", true, [&](const json& u) { v.umbral(u); }},
+                    {"registros", true, [&](const json& registros) {
+                       v.arreglo(registros, 0, "registros",
+                                 [&](const json& r) { v.registro(r, &ids); });
                      }}});
   return std::move(v.errores);
 }

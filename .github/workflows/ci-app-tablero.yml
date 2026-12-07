@@ -1,0 +1,262 @@
+name: CI · App tablero
+
+# Formato, análisis estático, pruebas y cobertura (≥ 70 %) de services/app-tablero con el workflow
+# reutilizable de Flutter, más el build web en modo release (APP-13), el análisis estricto con
+# `--fatal-infos` (APP-14, RNF-APP-03), la auditoría de dependencias (APP-17, RNF-G5-01) y las
+# pruebas de contrato contra los openapi.yaml de los proveedores (APP-10).
+#
+# Se ejecuta en todos los PR, sin filtro `paths`: un workflow saltado por `paths` deja sus checks en
+# "Pending" y bloquea los PR que los exigen. En su lugar, el job `cambios` decide si corre la app;
+# un job saltado por `if` cuenta como éxito. El check obligatorio es `App tablero · Resultado`.
+#
+# Además corre cada lunes: una vulnerabilidad nueva puede publicarse sin que cambie el código.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 13 * * 1" # lunes 08:00 en Lima
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-app-tablero-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cambios:
+    name: Detectar cambios de la app
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.filtro.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Comparar con la base
+        id: filtro
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          ANTES_PUSH: ${{ github.event.before }}
+        run: |
+          case "$EVENTO" in
+            pull_request) base="$BASE_PR" ;;
+            push) base="$ANTES_PUSH" ;;
+            *) base="" ;;
+          esac
+          # Sin base comparable (ejecución manual o primer push de una rama): se ejecuta todo.
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "Sin base comparable: se ejecuta la app."
+            echo "app=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cambios="${RUNNER_TEMP:-/tmp}/cambios.txt"
+          git diff --name-only "$base...HEAD" > "$cambios"
+          cat "$cambios"
+          # Los contratos que consume la app también la disparan: sus pruebas de contrato (APP-10)
+          # fallan en el PR del proveedor si el cambio rompe lo que la app usa.
+          if grep -qE '^(services/app-tablero/|chassis/libs/dart/|\.github/workflows/(ci-app-tablero|reutilizable-flutter)\.yml$|services/(padron-ciudadano|eventos-trazabilidad|notificaciones)/api/openapi\.yaml$)' "$cambios"; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  flutter:
+    name: Flutter
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    uses: ./.github/workflows/reutilizable-flutter.yml
+    with:
+      working-directory: services/app-tablero
+      coverage-min: 70
+
+  analisis-estricto:
+    name: Análisis estricto (--fatal-infos)
+    # El reutilizable usa --no-fatal-infos porque lo comparten otros componentes. La app exige
+    # además 0 issues de very_good_analysis, también los `info` (APP-14, RNF-APP-03).
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/app-tablero
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Dependencias
+        run: flutter pub get
+      - name: flutter analyze --fatal-infos
+        run: flutter analyze --fatal-infos
+
+  build-web:
+    name: Build web (release)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/app-tablero
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Dependencias
+        run: flutter pub get
+      - name: Build web
+        run: flutter build web --release
+      - name: Tamaño del build
+        # Tamaño en disco, sin comprimir. Lo que se transfiere al navegador (RNF-APP-05) lo mide
+        # el job `rendimiento` sobre la imagen Nginx.
+        run: |
+          {
+            echo "### Build web de app-tablero"
+            echo '```'
+            du -sh build/web
+            du -h build/web/main.dart.js
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  auditoria:
+    name: Auditoría de dependencias (osv-scanner)
+    # 0 dependencias con vulnerabilidades conocidas (APP-17, RNF-G5-01). OSV-Scanner revisa los
+    # pubspec.lock contra la base OSV, que incluye los avisos de seguridad de pub.dev.
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolver la librería del chasis
+        # chassis/libs/dart no versiona su pubspec.lock: se genera aquí para auditarlo también.
+        working-directory: chassis/libs/dart
+        run: flutter pub get
+      - name: Buscar vulnerabilidades conocidas
+        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
+        with:
+          scan-args: |-
+            --format=markdown
+            --output=osv-scanner.md
+            --lockfile=services/app-tablero/pubspec.lock
+            --lockfile=chassis/libs/dart/pubspec.lock
+      - name: Publicar el reporte
+        if: ${{ always() }}
+        run: |
+          {
+            echo "### Vulnerabilidades conocidas (OSV-Scanner)"
+            if [ -s osv-scanner.md ]; then cat osv-scanner.md; else echo "Sin reporte."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Dependencias desactualizadas
+        # Solo informa: Dependabot (.github/dependabot.yml) propone las actualizaciones cada semana.
+        if: ${{ always() }}
+        working-directory: services/app-tablero
+        run: |
+          {
+            echo "### flutter pub outdated · app-tablero"
+            echo '```'
+            flutter pub outdated
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Guardar el reporte
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: osv-scanner-tablero
+          path: osv-scanner.md
+          if-no-files-found: ignore
+
+  rendimiento:
+    name: Rendimiento (Lighthouse)
+    # APP-18: tiempo hasta el primer frame (RNF-APP-04), descarga inicial (RNF-APP-05) y
+    # Lighthouse Accessibility (RNF-APP-07) sobre la imagen Nginx de APP-12, como pide
+    # "Cómo se mide el tiempo de carga" en los requisitos de G5. Falla si no cumple un umbral.
+    needs: cambios
+    if: ${{ needs.cambios.outputs.app == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: services/app-tablero/rendimiento
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Construir la imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/app-tablero/Dockerfile
+          tags: ated/app-tablero:rendimiento
+          load: true
+          # Reutiliza la caché que llena imagen-app-tablero.yml.
+          cache-from: type=gha,scope=app-tablero
+      - name: Levantar la app y esperar a que quede healthy
+        run: |
+          docker run -d --name app-tablero -p 8090:8090 ated/app-tablero:rendimiento
+          for _ in $(seq 1 30); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' app-tablero)" = healthy ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs app-tablero
+          echo "::error::app-tablero no llegó a healthy en 60 s"
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/app-tablero/rendimiento/package-lock.json
+      - name: Dependencias
+        run: npm ci --ignore-scripts
+      - name: Pruebas de la evaluación
+        run: npm test
+      - name: Medir (5 corridas + Lighthouse)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          ATED_RENDIMIENTO_URL: http://localhost:8090/
+          ATED_RENDIMIENTO_SALIDA: ${{ runner.temp }}/rendimiento
+        run: npm run medir
+      - name: Guardar el reporte
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendimiento-app-tablero
+          path: ${{ runner.temp }}/rendimiento
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Logs de la app
+        if: ${{ failure() }}
+        run: docker logs app-tablero
+
+  resultado:
+    name: App tablero · Resultado
+    needs: [cambios, flutter, analisis-estricto, build-web, auditoria, rendimiento]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar los jobs anteriores
+        env:
+          RESULTADOS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Resultados: $RESULTADOS"
+          if echo "$RESULTADOS" | grep -qE '"(failure|cancelled)"'; then
+            echo "Algún job falló o se canceló."
+            exit 1
+          fi
+          echo "Todo en verde (los jobs saltados no aplican a este cambio)."

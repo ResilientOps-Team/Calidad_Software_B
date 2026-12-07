@@ -1,0 +1,4 @@
+[
+  { "servicio": "eventos-trazabilidad", "puerto": 8083, "bloquea": false },
+  { "servicio": "notificaciones", "puerto": 8084, "bloquea": false }
+]

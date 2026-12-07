@@ -4,6 +4,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <chrono>
+#include <cstdint>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -43,7 +45,8 @@ bool es_trace_id(const json& valor) {
 class Adaptador : public testing::Test {
  protected:
   void arrancar(OpcionesHttp opciones = {}) {
-    instalar(servidor_, PiezasChasis{kIdentidad, logger_, metricas_, disponibilidad_},
+    instalar(servidor_,
+             PiezasChasis{kIdentidad, logger_, metricas_, disponibilidad_, metricas_extra_},
              std::move(opciones));
     servidor_.Post("/api/v1/eco", [](const httplib::Request& peticion, httplib::Response& respuesta) {
       respuesta.set_content(peticion.body, "text/plain");
@@ -88,6 +91,7 @@ class Adaptador : public testing::Test {
   Logger logger_{kIdentidad, logs_};
   Metricas metricas_{kIdentidad.servicio};
   Disponibilidad disponibilidad_;
+  std::function<std::string()> metricas_extra_;  // por defecto vacio: /metrics como siempre
   httplib::Server servidor_;
   std::thread hilo_;
   int puerto_ = 0;
@@ -210,6 +214,26 @@ TEST_F(Adaptador, MetricasYUnaLineaDeLogPorPeticion) {
   EXPECT_EQ(mensaje.rfind("GET desconocida 404", 0), 0u) << mensaje;
 }
 
+// SLIs propios del servicio (MOT-19): /metrics agrega el texto de
+// metricas_extra despues de las metricas del chasis, en la misma respuesta.
+TEST_F(Adaptador, MetricasExtraSalenTrasLasDelChasis) {
+  metricas_extra_ = [] {
+    return std::string("# TYPE servicio_prueba_total counter\nservicio_prueba_total 7\n");
+  };
+  arrancar();
+  auto cli = cliente();
+  cli.Get("/health");
+  const auto respuesta = cli.Get("/metrics");
+  ASSERT_TRUE(respuesta);
+  EXPECT_EQ(respuesta->get_header_value("Content-Type"), "text/plain; version=0.0.4");
+  const auto& cuerpo = respuesta->body;
+  const auto chasis = cuerpo.find("http_requests_total");
+  const auto extra = cuerpo.find("servicio_prueba_total 7\n");
+  ASSERT_NE(chasis, std::string::npos) << cuerpo;
+  ASSERT_NE(extra, std::string::npos) << cuerpo;
+  EXPECT_LT(chasis, extra) << cuerpo;
+}
+
 // Varios clientes a la vez: metricas y logs compartidos. Ejecutar tambien con
 // -DCHASIS_TSAN=ON.
 TEST_F(Adaptador, VariosClientesALaVez) {
@@ -228,6 +252,58 @@ TEST_F(Adaptador, VariosClientesALaVez) {
   }
   EXPECT_NE(metricas_.exponer().find(R"(route="/health",status="200"} 200)"), std::string::npos);
   EXPECT_EQ(lineas_log().size(), 200u);
+}
+
+// comprobar_salud: el HEALTHCHECK de la imagen (MOT-11).
+TEST_F(Adaptador, ComprobarSaludConElServicioArriba) {
+  arrancar();
+  EXPECT_TRUE(comprobar_salud(static_cast<std::uint16_t>(puerto_)));
+}
+
+TEST_F(Adaptador, ComprobarSaludSinNadieEscuchando) {
+  arrancar();
+  const auto puerto = static_cast<std::uint16_t>(puerto_);
+  detener();  // el puerto queda libre: la conexion se rechaza
+  EXPECT_FALSE(comprobar_salud(puerto));
+}
+
+// Un servidor sin el chasis, para respuestas que el chasis nunca da en /health.
+class SaludFalsa : public testing::Test {
+ protected:
+  void arrancar(httplib::Server::Handler health) {
+    servidor_.Get("/health", std::move(health));
+    puerto_ = static_cast<std::uint16_t>(servidor_.bind_to_any_port("127.0.0.1"));
+    ASSERT_GT(puerto_, 0);
+    hilo_ = std::thread([this] { servidor_.listen_after_bind(); });
+    servidor_.wait_until_ready();
+  }
+
+  void TearDown() override {
+    if (hilo_.joinable()) {
+      servidor_.stop();
+      hilo_.join();
+    }
+  }
+
+  httplib::Server servidor_;
+  std::thread hilo_;
+  std::uint16_t puerto_ = 0;
+};
+
+TEST_F(SaludFalsa, ComprobarSaludConUnEstadoDistintoDe200) {
+  arrancar([](const httplib::Request&, httplib::Response& respuesta) { respuesta.status = 503; });
+  EXPECT_FALSE(comprobar_salud(puerto_));
+}
+
+// Un servicio colgado no debe colgar el HEALTHCHECK: false al vencer el timeout.
+TEST_F(SaludFalsa, ComprobarSaludRespetaElTimeout) {
+  arrancar([](const httplib::Request&, httplib::Response& respuesta) {
+    std::this_thread::sleep_for(std::chrono::seconds{1});
+    respuesta.status = 200;
+  });
+  const auto inicio = std::chrono::steady_clock::now();
+  EXPECT_FALSE(comprobar_salud(puerto_, std::chrono::milliseconds{200}));
+  EXPECT_LT(std::chrono::steady_clock::now() - inicio, std::chrono::milliseconds{800});
 }
 
 TEST(AdaptadorSinInstalar, TraceIdDeFallaSinInstalar) {

@@ -5,17 +5,28 @@ publish_to: none
 version: 0.1.0
 
 environment:
+  # El límite inferior de `sdk` fija la versión del lenguaje (3.5) y, con ella, el estilo de
+  # `dart format`. Subirlo reformatea todo el código: se hace en un PR aparte.
   sdk: ^3.5.0
-  flutter: ">=3.24.0"
+  # very_good_analysis 11.1 necesita Dart 3.14, que llega con Flutter 3.50.
+  flutter: ">=3.50.0"
 
 dependencies:
+  # Librería del chasis (APP-05): cliente HTTP con traceparent, JWT, timeout, reintentos, errores
+  # RFC 9457 y logs JSON. Por la ruta relativa, la imagen se construye desde la raíz del repo.
+  ated_chasis:
+    path: ../../chassis/libs/dart
   flutter:
     sdk: flutter
+  # Material Design desde su paquete propio: package:flutter/material.dart está obsoleto desde
+  # Flutter 3.47.
+  material_ui: ^1.12.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^5.0.0
-
-flutter:
-  uses-material-design: true
+  mocktail: ^1.0.5
+  very_good_analysis: ^11.1.0
+  # Lee los openapi.yaml de los proveedores en las pruebas de contrato (APP-10).
+  yaml: ^3.1.4
+  

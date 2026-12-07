@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import pytest
+from tests.fakes import PadronFake, ProductorFake
 
 from domain.campana import CriteriosSegmentacion, EstadoCampana
 from domain.errores import CampanaInvalida
 from domain.planificar import PlanificarCampana
-from tests.fakes import PadronFake, ProductorFake
 
 
 @pytest.fixture

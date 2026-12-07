@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 
 from api.esquemas import CampanaCrear, CampanaRespuesta, Salud
-from application.casos_uso import CrearCampana, ObtenerCampana
+from api.metricas import TIPO_CONTENIDO_METRICAS
+from application.casos_uso import COLA_ENVIOS, CrearCampana, ObtenerCampana
 from domain.campana import CriteriosSegmentacion
 
 salud = APIRouter(tags=["salud"])
@@ -21,6 +22,16 @@ def health(request: Request) -> Salud:
         version=config.version,
         node=config.nodo,
     )
+
+
+@salud.get("/metrics", response_class=Response)
+def metricas(request: Request) -> Response:
+    estado = request.app.state
+    texto = estado.metricas.exponer() + estado.sli.exponer(
+        {COLA_ENVIOS: estado.cola.profundidad(COLA_ENVIOS)},
+        {COLA_ENVIOS: estado.cola.profundidad_dlq(COLA_ENVIOS)},
+    )
+    return Response(texto, media_type=TIPO_CONTENIDO_METRICAS)
 
 
 @salud.get("/ready", response_model=Salud)

@@ -1,6 +1,10 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <string>
 #include <string_view>
 
 #include <httplib.h>
@@ -15,7 +19,7 @@ namespace ated::chasis {
 
 // Limite del cuerpo de una peticion: 16 MiB, el del contrato del motor. Uno
 // mayor recibe 413.
-inline constexpr std::size_t kLimiteCuerpo = 16 * 1024 * 1024;
+inline constexpr std::size_t kLimiteCuerpo = std::size_t{16} * 1024 * 1024;
 
 // Etiqueta `route` de las peticiones que no coinciden con ninguna ruta: una
 // sola serie en lugar de una por URL.
@@ -27,6 +31,11 @@ struct PiezasChasis {
   Logger& logger;
   Metricas& metricas;
   const Disponibilidad& disponibilidad;
+  // SLIs propios del servicio (MOT-19): texto en formato Prometheus 0.0.4,
+  // terminado en salto de linea, que GET /metrics agrega tras las metricas
+  // del chasis. Opcional. Se llama desde los hilos del servidor: debe poder
+  // usarse en paralelo.
+  std::function<std::string()> metricas_extra;
 };
 
 struct OpcionesHttp {
@@ -52,5 +61,12 @@ std::string_view trace_id_de(const httplib::Response& respuesta);
 
 // Responde con un Problem Details: estado, cuerpo y Content-Type.
 void responder_problema(httplib::Response& respuesta, const Problema& problema);
+
+// Health check desde dentro del contenedor, para el HEALTHCHECK de una imagen
+// sin shell ni curl: GET http://127.0.0.1:<puerto>/health. true solo si
+// responde 200 antes de `timeout` (conexion, envio y lectura); cualquier otro
+// estado, un error de red o el timeout dan false.
+bool comprobar_salud(std::uint16_t puerto,
+                     std::chrono::milliseconds timeout = std::chrono::seconds{2});
 
 }  // namespace ated::chasis

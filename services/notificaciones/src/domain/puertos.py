@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from typing import Protocol
 from uuid import UUID
 
@@ -26,6 +27,13 @@ class ColaMensajes(Protocol):
 
     def publicar(self, cola: str, mensaje: MensajeCampana) -> None: ...
 
+    def publicar_lote(self, cola: str, mensajes: Sequence[MensajeCampana]) -> None:
+        """Publica varios mensajes de una vez, en orden y todo o nada.
+
+        Confirmar cada mensaje por separado cuesta un viaje al disco del broker por mensaje.
+        """
+        ...
+
     def profundidad(self, cola: str) -> int: ...
 
     def consumir(self, cola: str) -> MensajeCampana | None: ...
@@ -45,7 +53,7 @@ class ClientePadron(Protocol):
         regiones: tuple[str, ...] | None,
         pagina: int,
         tamano: int,
-    ) -> list[Productor]: ...
+    ) -> Sequence[Productor]: ...
 
     def contar_productores(self, criterios: CriteriosSegmentacion) -> int: ...
 
@@ -54,6 +62,14 @@ class RepositorioCampanas(Protocol):
     def guardar(self, campana: Campana) -> None: ...
 
     def obtener(self, campana_id: UUID) -> Campana: ...
+
+    def modificar(self, campana_id: UUID, cambio: Callable[[Campana], None]) -> Campana:
+        """Aplica `cambio` a la campaña de forma atómica y devuelve el resultado.
+
+        Varios workers actualizan la misma campaña a la vez: leer, cambiar y guardar por separado
+        perdería contadores. Si `cambio` lanza un error, la campaña no se modifica.
+        """
+        ...
 
 
 class EnviadorCorreo(Protocol):

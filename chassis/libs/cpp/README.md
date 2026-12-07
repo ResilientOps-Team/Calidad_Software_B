@@ -157,6 +157,22 @@ Qué hace con cada petición:
 - `logger`, `metricas` y `disponibilidad` deben vivir más que el servidor.
 - cpp-httplib se compila sin TLS ni compresión: el motor es un servicio interno.
 
+### Health check del contenedor
+
+Una imagen mínima (sin shell ni curl) no puede usar `curl /health` como `HEALTHCHECK`.
+`comprobar_salud()` lo hace desde el propio binario:
+
+```cpp
+// GET http://127.0.0.1:<puerto>/health: true solo con 200 antes del timeout.
+bool sano = ated::chasis::comprobar_salud(config.puerto);                       // 2 s
+bool sano_rapido = ated::chasis::comprobar_salud(config.puerto, std::chrono::milliseconds{500});
+```
+
+- El timeout es el total de la petición (conexión, envío y lectura): un servicio colgado da
+  `false` en lugar de colgar el chequeo.
+- Usa `127.0.0.1`, no `localhost`: no resuelve nombres en cada chequeo.
+- El motor lo expone como `motor --salud` (MOT-11).
+
 ## Servidor de ejemplo y prueba de conformidad
 
 [`ejemplo/servidor_ejemplo.cpp`](ejemplo/servidor_ejemplo.cpp) es un servidor mínimo con el chasis:
@@ -191,5 +207,9 @@ CC=gcc-12 CXX=g++-12 cmake -B build && cmake --build build && ctest --test-dir b
   `setarch "$(uname -m)" -R ctest --test-dir build-tsan` (en Docker hace falta
   `--security-opt seccomp=unconfined`).
 - Cobertura mínima: **80 %** de líneas (MOT-01). Se mide con gcovr, como en el motor.
+- **CI:** el gate `Librería del chasis C++` de `quality-gates.yml` corre todo lo anterior (GCC y
+  Clang, cobertura ≥ 80 %, ASan+UBSan y TSan con `setarch -R`) cuando cambia `chassis/libs/cpp/`,
+  `chassis/tests/` o `reutilizable-cpp.yml`. La CI del motor compila la librería, pero no corre
+  estas pruebas: solo se registran cuando la librería es el proyecto principal.
 - Requisitos: CMake ≥ 3.22 y C++20 (GCC 12+ o Clang 15+). GoogleTest 1.14.0 y nlohmann/json
   3.12.0 se descargan en la primera configuración, fijados por SHA-256.

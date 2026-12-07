@@ -5,17 +5,14 @@ Bitácora de lo que G1 creó y configuró en el repositorio y en la organizació
 los demás grupos sepan qué ya está disponible. El backlog completo está en
 [05-tareas/g1-plataforma.md](../05-tareas/g1-plataforma.md).
 
-**Última actualización:** 2026-12-06
+**Última actualización:** 2026-12-07
 
 ## Resumen
 
 | Estado | Tareas | Issues |
 |--------|--------|--------|
-| Hecho (20 de 30) | PLT-01, PLT-02, PLT-03, PLT-04, PLT-06, PLT-07, PLT-08, PLT-09, PLT-11, PLT-12, PLT-13, PLT-14, PLT-15, PLT-16, PLT-17, PLT-18, PLT-20, PLT-21, PLT-25, PLT-26 | #12 … #15, #17 … #20, #22 … #29, #31, #32, #36, #37 |
-| En revisión | PLT-22 (job E2E nocturno, rama `ci/plataforma-e2e-nocturno`), PLT-27 (logs y búsqueda por `trace_id`, rama `feat/deploy-logs-trazas`) | #33, #38 |
-| En curso | PLT-05 (faltan integrantes en `g2-padron`) | #16 |
-| Listo para tomar | PLT-10, PLT-19, PLT-23, PLT-24, PLT-28 | #21, #30, #34, #35, #39 |
-| Backlog | PLT-29, PLT-30 | #40, #41 |
+| Hecho (28 de 30) | PLT-01 … PLT-09, PLT-11 … PLT-29 | #12 … #20, #22 … #40 |
+| Listo para tomar | PLT-10, PLT-30 | #21, #41 |
 
 ### Qué ya pueden usar los demás grupos
 
@@ -31,6 +28,9 @@ los demás grupos sepan qué ya está disponible. El backlog completo está en
 | Escenarios E2E de su caso de uso | `e2e/features/` con pasos en español, `make e2e` | PLT-16 |
 | Ver métricas, SLOs y alertas | Grafana en `localhost:3000` | PLT-26 |
 | Probar carga | `deploy/carga/correr-k6.sh` | PLT-25 |
+| Seguir una petición por sus logs | Loki en Grafana, búsqueda por `trace_id` | PLT-27 |
+| Saber qué exige el CI para fusionar | Quality gates ([chassis/build-logic/ci/README.md](../../../chassis/build-logic/ci/README.md#quality-gates)) | PLT-19 |
+| Ver bugs, vulnerabilidades y cobertura de su servicio | [SonarCloud](https://sonarcloud.io/organizations/resilientops-team/projects) ([guía](../../../chassis/build-logic/ci/sonarcloud.md)) | PLT-23 |
 
 ## 1. Archivos agregados al repositorio
 
@@ -138,8 +138,18 @@ repositorio:
 | `@ResilientOps-Team/g4-eventos` | G4 · Eventos y Notificaciones (Python) |
 | `@ResilientOps-Team/g5-tablero` | G5 · Tablero de Control (Flutter) |
 
-> **Pendiente:** cada grupo debe tener a sus integrantes dentro de su equipo; si no, el
-> `CODEOWNERS` no puede pedirles revisión.
+Integrantes de cada equipo (2026-12-07):
+
+| Equipo | Integrantes |
+|--------|-------------|
+| `g1-plataforma` | AndreSanchezVega, JOSE352486, LuisServa2002 |
+| `g2-padron` | McBikan, Ebertlimache |
+| `g3-motor` | akobo05, Ox-Chema-xO |
+| `g4-eventos` | Alkerg, shifu222, aclj20 |
+| `g5-tablero` | frankhz28, EdySerrano, GermainR24 |
+
+Criterio de aceptación de PLT-05 comprobado: en el PR #238, que tocó
+`services/motor-coincidencias/`, GitHub pidió revisión a `g3-motor` automáticamente.
 
 ### 2.6 Protección de `main` (PLT-01)
 
@@ -151,14 +161,16 @@ Configurada sobre `main` con branch protection:
 | Aprobaciones requeridas | 1 |
 | Revisión obligatoria del CODEOWNER | No (desde 2026-12-04, por tiempos: basta 1 aprobación de cualquier miembro; CODEOWNERS sigue pidiendo revisión al equipo dueño) |
 | Descartar aprobaciones al subir commits nuevos | Sí |
-| Checks obligatorios | `Validar mensajes de commit` (commitlint) |
+| Checks obligatorios | `Validar mensajes de commit`, `Quality gates · Resultado`, `Motor · Resultado`, `Eventos · Resultado` y `Notificaciones · Resultado` (desde 2026-12-06, PLT-19) |
 | Rama actualizada con `main` antes del merge | Sí |
 | Conversaciones resueltas antes del merge | Sí |
 | Aplica también a administradores | Sí |
 | Force-push y borrado de `main` | Bloqueados |
 
-Cuando existan los workflows de cada servicio (PLT-19), sus checks se agregan a la lista de
-obligatorios.
+Cuando un grupo cree el workflow propio de su servicio, con un job `<Componente> · Resultado`,
+ese check se agrega a la lista de obligatorios. **No se debe renombrar ni borrar un job
+`· Resultado` obligatorio:** GitHub seguiría esperando ese check y todos los PRs quedarían
+bloqueados hasta que un admin actualice la lista.
 
 ### 2.7 CI reutilizable por stack (PLT-18)
 
@@ -195,21 +207,93 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 - Escrita con TDD: 4 ciclos `test` (rojo) → `feat` (verde) y un `refactor` final; 48 pruebas,
   99 % de cobertura (mínimo exigido: 80 %).
 - Solo biblioteca estándar de Python; las pruebas levantan un servicio conforme y otro que no.
-- CI propia (`ci-conformidad.yml`) con el workflow reutilizable de Python.
+- CI con el workflow reutilizable de Python; desde PLT-19 es el gate `Herramienta de conformidad`
+  de `quality-gates.yml`.
 - Supuesto documentado: una ruta inexistente responde 404 con Problem Details.
+
+### 2.9 Quality gates (PLT-19)
+
+Fusionado en el PR #234. Guía en
+[chassis/build-logic/ci/README.md § Quality gates](../../../chassis/build-logic/ci/README.md#quality-gates).
+
+| Archivo | Qué hace |
+|---------|----------|
+| `.github/workflows/quality-gates.yml` | Build, pruebas, cobertura y lint de cada componente, más la conformidad del chasis contra la imagen de cada servicio; el job `Quality gates · Resultado` los resume |
+| `chassis/build-logic/ci/detectar-cambios.sh` | Decide qué gates corren según los archivos del PR |
+| `chassis/build-logic/ci/conformidad-servicios.json` | Servicios a los que se aplica la conformidad, con su puerto y si bloquean |
+
+Decisiones:
+
+- Sin filtro `paths`: un workflow saltado deja su check obligatorio en *Pending* para siempre.
+  Igual que `ci-motor.yml`, un job resumen siempre se ejecuta y es el único check obligatorio.
+- `ci-chasis-python.yml` y `ci-conformidad.yml` pasan a ser gates de `quality-gates.yml`.
+- El motor y G4 ya tienen workflows propios con su job resumen (`ci-motor.yml`, `ci-eventos.yml`,
+  `ci-notificaciones.yml`); `quality-gates.yml` no los duplica y solo les aplica la conformidad.
+- La conformidad arranca en **modo informe** para `eventos-trazabilidad` y `notificaciones`: les
+  faltan los errores RFC 9457 en rutas inexistentes y los logs en JSON hasta que adopten la
+  librería del chasis (EVT-05).
+- Se corrigió un error de la herramienta de conformidad en consolas Windows (cp1252).
+
+Checks obligatorios en `main` desde 2026-12-06: `Validar mensajes de commit`,
+`Quality gates · Resultado`, `Motor · Resultado`, `Eventos · Resultado` y
+`Notificaciones · Resultado`. Los jobs de conformidad en modo informe no son obligatorios.
+
+En el PR #234 el gate de `app-tablero` falló sin un defecto del código: el canal estable de
+Flutter marcó `material.dart` como deprecado y `flutter analyze` termina con código 1 aun con
+avisos `info`. El reutilizable de Flutter usa ahora `--no-fatal-infos`.
+
+### 2.10 SonarCloud (PLT-23)
+
+Fusionado en el PR #238. Organización `resilientops-team` con un proyecto por servicio; guía en
+[chassis/build-logic/ci/sonarcloud.md](../../../chassis/build-logic/ci/sonarcloud.md).
+
+| Archivo | Qué hace |
+|---------|----------|
+| `services/<servicio>/sonar-project.properties` | Clave del proyecto, carpetas de código y pruebas y reporte de cobertura |
+| `.github/workflows/sonarcloud.yml` | Genera la cobertura, analiza los servicios que cambiaron y espera el quality gate; el job `SonarCloud · Resultado` los resume |
+
+Decisiones:
+
+- Un solo token de SonarCloud (secreto `SONAR_TOKEN`) para los cinco proyectos.
+- Quality gate *Sonar way* sobre el código nuevo. `SonarCloud · Resultado` todavía no es
+  obligatorio en `main`.
+- Sin `SONAR_TOKEN` (PR de Dependabot o de forks) los análisis se saltan en lugar de fallar.
+- El análisis C++ del motor recibe `compile_commands.json` con ruta absoluta: el sensor la
+  resuelve desde la raíz del repositorio.
+
+Después del merge, cada push a `main` falló con *Organization is not allowed to access data from
+non main branches*: SonarCloud llamó `master` a la rama principal de los proyectos creados a mano.
+Se renombró a `main` en los cinco proyectos y se documentó en la guía. El primer análisis
+posterior no tenía base de código nuevo (quality gate `NONE`); desde el segundo, los cinco pasan.
+
+Primer análisis completo de `main` (2026-12-07):
+
+| Servicio | Cobertura | Bugs | Vulnerabilidades | Code smells |
+|----------|-----------|------|------------------|-------------|
+| `motor-coincidencias` | 86.4 % | 0 | 0 | 5 (`memory_order` explícito en `src/api/admision.cpp`) |
+| `eventos-trazabilidad` | 99.0 % | 0 | 0 | 0 |
+| `notificaciones` | 92.5 % | 0 | 1 (conexión sin contraseña en desarrollo, `config.py`) | 0 |
+| `app-tablero` | 97.6 % | 0 | 0 | 0 |
+| `padron-ciudadano` | 96.2 % | 0 | 0 | 0 |
+
+Los hallazgos son de código anterior al análisis y quedan para G3 (motor) y G4 (notificaciones).
 
 ## 3. Pendientes inmediatos de G1
 
-- [ ] Agregar integrantes a `g2-padron` (cierra PLT-05, #16).
+- [x] PLT-05 (#16): integrantes en todos los equipos; `CODEOWNERS` pide revisión al grupo dueño.
 - [x] PLT-18: revisión y merge de los workflows reutilizables (#29).
 - [x] PLT-08: `ESTANDAR.md` del chasis (#19).
 - [x] PLT-09: ADR 0001–0007 (#20).
 - [x] PLT-13: revisión y merge de `deploy/docker-compose.yml` (#24); base del hito de la semana 6.
 - [x] PLT-20: imágenes base y publicación en GHCR (#31).
 - [x] PLT-14, PLT-15, PLT-16, PLT-25 y PLT-26 fusionados (PR #159 … #163).
-- [ ] PLT-22 y PLT-27: revisión y merge del job E2E nocturno (#33) y de la búsqueda por `trace_id` (#38).
-- [ ] PLT-24 (#35) y PLT-28 (#39): ya desbloqueadas por PLT-20 y PLT-14.
-- [ ] PLT-19 (#30) y PLT-23 (#34): ya desbloqueadas por PLT-11 y PLT-18.
+- [x] PLT-22 y PLT-27 fusionados (PR #180 y #181).
+- [x] PLT-24 (#35): Dependabot, Trivy + SBOM y bases actualizadas (PR #176, #177 y #260); alertas
+  de Dependabot, secret scanning y push protection activos. Flutter sigue en informe (#178).
+- [x] PLT-19 (#30): quality gates fusionados (PR #234) y configurados como checks obligatorios.
+- [x] PLT-28 (#39): runbook y simulación de incidente (PR #256).
+- [x] PLT-29 (#40): plantilla y primer postmortem sin culpa (PR #268).
+- [x] PLT-23 (#34): SonarCloud con un proyecto por servicio (PR #238), en verde en `main`.
 
 **Hito de la semana 2 cumplido:** esqueletos de los 5 componentes creados y `main` protegida.
 
@@ -238,3 +322,10 @@ Rama `feat/chasis-prueba-conformidad`. Herramienta en `chassis/tests/` (guía en
 | 2026-12-06 | PLT-09, PLT-12 y PLT-17 fusionados (PR #173, #174, #175) y ajustes de estándares (PR #172) |
 | 2026-12-06 | PLT-22: job E2E nocturno en la rama `ci/plataforma-e2e-nocturno` |
 | 2026-12-06 | PLT-27: Loki + Promtail y búsqueda por `trace_id` en la rama `feat/deploy-logs-trazas` |
+| 2026-12-06 | PLT-22 y PLT-27 fusionados (PR #180 y #181); Dependabot de PLT-24 fusionado (PR #176) |
+| 2026-12-06 | PLT-19: quality gates con un único check obligatorio en la rama `ci/plataforma-quality-gates` |
+| 2026-12-06 | PLT-19 fusionado (PR #234); `main` exige 5 checks: commitlint, Quality gates, Motor, Eventos y Notificaciones |
+| 2026-12-07 | PLT-23 fusionado (PR #238); rama principal renombrada a `main` en SonarCloud y los 5 servicios en verde |
+| 2026-12-07 | PLT-28 y PLT-29 fusionados (PR #256 y #268): runbook, simulación de la caída de `nodo-centro` y primer postmortem |
+| 2026-12-07 | PLT-24 cerrada: bases de imagen actualizadas (PR #260); Python, Java y C++ con el escaneo bloqueante |
+| 2026-12-07 | PLT-05 cerrada: Ebertlimache agregado a `g2-padron`; todos los equipos tienen integrantes |

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <mutex>
@@ -22,8 +23,9 @@ inline constexpr std::string_view kTipoContenidoMetricas = "text/plain; version=
 // Limites por defecto de los clientes oficiales de Prometheus mas 0.3 y 2:
 // el SLO es p95 <= 300 ms y el timeout del cliente, 2 s. Sin esos limites el
 // p95 sale interpolado dentro de un bucket mas ancho.
-inline const std::vector<double> kLimitesPorDefecto{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.3,
-                                                    0.5,   1,    2,     2.5,  5,   10};
+// constexpr: sin inicializacion dinamica de un global (CERT ERR58-CPP).
+inline constexpr std::array<double, 13> kLimitesPorDefecto{0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.3,
+                                                          0.5,   1,    2,     2.5,  5,   10};
 
 // Escapa un valor de etiqueta: barra invertida, comillas y salto de linea.
 std::string escapar_etiqueta(std::string_view valor);
@@ -32,7 +34,9 @@ std::string escapar_etiqueta(std::string_view valor);
 // mutex (riesgo M4 del motor).
 class Metricas {
  public:
-  explicit Metricas(std::string servicio, std::vector<double> limites = kLimitesPorDefecto);
+  explicit Metricas(std::string servicio,
+                    std::vector<double> limites = std::vector<double>(kLimitesPorDefecto.begin(),
+                                                                      kLimitesPorDefecto.end()));
 
   // Una peticion atendida. `ruta` es la plantilla de la ruta, no la URL real.
   void registrar(std::string_view ruta, int estado, double segundos);

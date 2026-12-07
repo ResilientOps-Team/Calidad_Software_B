@@ -75,5 +75,9 @@ python -m ruff check .
 python -m pytest --cov=src
 ```
 
-La CI ([`ci-conformidad.yml`](../../.github/workflows/ci-conformidad.yml)) usa el workflow
-reutilizable de Python y exige al menos 80 % de cobertura.
+La CI es el gate `Herramienta de conformidad` de
+[`quality-gates.yml`](../../.github/workflows/quality-gates.yml): usa el workflow reutilizable de
+Python y exige al menos 80 % de cobertura. El mismo workflow corre esta prueba contra la imagen de
+cada servicio de
+[`conformidad-servicios.json`](../build-logic/ci/conformidad-servicios.json) (ver
+[Quality gates](../build-logic/ci/README.md#quality-gates)).

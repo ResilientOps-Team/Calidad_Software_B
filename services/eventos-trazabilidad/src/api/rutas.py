@@ -4,9 +4,11 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request, status
+from fastapi import APIRouter, Query, Request, Response, status
 
+from api.errores import NoListo
 from api.esquemas import EventoCrear, EventoRespuesta, IndicadoresRespuesta, Salud
+from api.metricas import TIPO_CONTENIDO_METRICAS
 from application.casos_uso import ConsultarIndicadores, ObtenerEvento, RegistrarEvento
 from domain.indicadores import NivelGeografico
 
@@ -21,9 +23,17 @@ def health(request: Request) -> Salud:
     return Salud(status="UP", service=config.service_name, version=config.version, node=config.nodo)
 
 
+@salud.get("/metrics", response_class=Response)
+def metricas(request: Request) -> Response:
+    return Response(request.app.state.metricas.exponer(), media_type=TIPO_CONTENIDO_METRICAS)
+
+
 @salud.get("/ready", response_model=Salud)
 def ready(request: Request) -> Salud:
-    # TODO(EVT-09/EVT-10): verificar BD y broker.
+    if not request.app.state.repositorio.disponible():
+        raise NoListo("La base de datos de eventos no responde")
+    if not request.app.state.publicador.disponible():
+        raise NoListo("El broker de mensajes (RabbitMQ) no responde")
     return health(request)
 
 

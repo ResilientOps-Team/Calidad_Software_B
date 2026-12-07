@@ -14,10 +14,15 @@ GHCR** con tags por versión.
 
 | Stack | Plantilla | Build | Runtime | Lo que espera del servicio |
 |-------|-----------|-------|---------|----------------------------|
-| Python / FastAPI | [`python.Dockerfile`](python.Dockerfile) | `python:3.12.7-slim` + `pip install .` | `python:3.12.7-slim` | `pyproject.toml` instalable y app ASGI en `main:app` (o `ATED_APP`) |
-| Java / Spring Boot | [`java.Dockerfile`](java.Dockerfile) | `maven:3.9.9-eclipse-temurin-21` | `eclipse-temurin:21.0.5_11-jre-alpine` | `mvn package` genera un jar ejecutable; escucha en `ATED_PORT` |
-| C++ / CMake | [`cpp.Dockerfile`](cpp.Dockerfile) | `debian:12.8-slim` + g++ y CMake | `debian:12.8-slim` | Target ejecutable `BINARY`; escucha en `ATED_PORT` |
-| Flutter web | [`flutter.Dockerfile`](flutter.Dockerfile) | `ghcr.io/cirruslabs/flutter:3.24.5` | `nginxinc/nginx-unprivileged:1.27-alpine` | `flutter build web`; nginx responde `/health` |
+| Python / FastAPI | [`python.Dockerfile`](python.Dockerfile) | `python:3.12-slim-trixie` + `pip install .` | `python:3.12.7-slim` | `pyproject.toml` instalable y app ASGI en `main:app` (o `ATED_APP`) |
+| Java / Spring Boot | [`java.Dockerfile`](java.Dockerfile) | `maven:3.9.9-eclipse-temurin-21` | `eclipse-temurin:21-jre-alpine` | `mvn package` genera un jar ejecutable; escucha en `ATED_PORT` |
+| C++ / CMake | [`cpp.Dockerfile`](cpp.Dockerfile) | `debian:13-slim` + g++ y CMake | `debian:12.8-slim` | Target ejecutable `BINARY`; escucha en `ATED_PORT` |
+| Flutter web | [`flutter.Dockerfile`](flutter.Dockerfile) | `ghcr.io/cirruslabs/flutter:3.24.5` | `nginxinc/nginx-unprivileged:stable-alpine` | `flutter build web`; nginx responde `/health` |
+
+Las etapas finales de las cuatro plantillas aplican las actualizaciones de seguridad del sistema
+(`apt-get upgrade` o `apk upgrade`) al construir, para que el escaneo de Trivy no dependa de cuándo
+se reconstruya la imagen oficial. El costo: dos builds del mismo commit pueden traer versiones
+distintas de los paquetes del sistema.
 
 ## Cómo usarlo en tu servicio
 
@@ -83,6 +88,7 @@ La primera publicación crea el paquete en la organización como privado; un own
 1. La imagen corre como root (`USER` vacío, `0` o `root`).
 2. La imagen no define `HEALTHCHECK`.
 3. El contenedor no llega a `healthy` en `health-timeout` segundos (se muestran sus logs).
+4. Con `max-size-mb` mayor que 0, la imagen ocupa más de esos MB.
 
 El resumen del job muestra el usuario, el `HEALTHCHECK`, el tamaño de la imagen y los tags
 publicados.
@@ -99,10 +105,12 @@ Con `scan: true` (el valor por defecto) el workflow, además:
 3. **Adjunta el SBOM al GitHub Release** cuando el workflow corre por un tag
    (`<servicio>-vX.Y.Z`). El workflow que llama debe conceder `contents: write`.
 
-`scan-bloquea` sigue en `false` mientras las imágenes base estén desactualizadas: el primer
-escaneo encontró 22 vulnerabilidades críticas y 231 altas en las 4 imágenes de ejemplo
-([#178](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/178)). Cuando ese issue
-se cierre, pasa a `true`.
+`scan-bloquea` queda en `false` por defecto: cada servicio decide cuándo activarlo. En la autoprueba
+de las plantillas ya está en `true` para Python, Java y C++, que tras actualizar las bases quedaron
+con 0 vulnerabilidades críticas y altas con corrección. Flutter sigue en informe: `nginx 1.30.6`
+tiene 6 avisos corregidos en `1.30.7` que la imagen `nginx-unprivileged` aún no incluye
+([#178](https://github.com/ResilientOps-Team/Calidad_Software_B/issues/178)). Cuando la
+reconstruyan, también pasa a `true`.
 
 Las acciones `aquasecurity/trivy-action` y `anchore/sbom-action` van fijadas por commit y no
 por tag, porque en marzo de 2026 se comprometieron tags de `trivy-action`
@@ -121,6 +129,7 @@ por tag, porque en marzo de 2026 se comprometieron tags de `trivy-action`
 | `health-timeout` | `120` | Segundos máximos de espera |
 | `scan` | `true` | Escanea con Trivy y genera el SBOM con Syft |
 | `scan-bloquea` | `false` | Falla el job si Trivy encuentra vulnerabilidades `CRITICAL` o `HIGH` con corrección; con `false` solo informa |
+| `max-size-mb` | `0` | Falla el job si la imagen ocupa más de estos MB (10^6 bytes, como `docker images`); `0` = sin límite |
 
 ## Autoprueba
 

@@ -42,6 +42,18 @@ updates:
       prefix: "build(eventos)"
     labels: ["tipo:ci"]
 
+  # Bases de la imagen del motor (MOT-11), fijadas por tag y digest: con el mismo
+  # tag (13-slim, nonroot), Dependabot propone el digest nuevo.
+  - package-ecosystem: docker
+    directory: "/services/motor-coincidencias"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(motor)"
+    labels: ["tipo:ci"]
+
   - package-ecosystem: pip
     directory: "/deploy/gateway/emisor-tokens"
     schedule:
@@ -85,5 +97,47 @@ updates:
     labels: ["tipo:ci"]
     groups:
       python-conformidad:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Dependencias pub de la app tablero (APP-17, RNF-G5-01). La librería del chasis entra por ruta
+  # (path), así que Dependabot solo propone actualizaciones de los paquetes de pub.dev.
+  - package-ecosystem: pub
+    directory: "/services/app-tablero"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(tablero)"
+    labels: ["tipo:ci", "grupo:g5"]
+    groups:
+      dart-tablero:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Bases de la imagen de la app (APP-12): debian-slim para compilar y nginx-unprivileged.
+  - package-ecosystem: docker
+    directory: "/services/app-tablero"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(tablero)"
+    labels: ["tipo:ci", "grupo:g5"]
+
+  # Librería del chasis para Dart (APP-05).
+  - package-ecosystem: pub
+    directory: "/chassis/libs/dart"
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    commit-message:
+      prefix: "build(chasis)"
+    labels: ["tipo:ci", "grupo:g5"]
+    groups:
+      dart-chasis:
         patterns: ["*"]
         update-types: ["minor", "patch"]

@@ -11,6 +11,10 @@ from domain.errores import EventoInvalido, EventoNoEncontrado
 MEDIA_TYPE = "application/problem+json"
 
 
+class NoListo(Exception):
+    """Una dependencia (la base de datos o el broker) no responde: `/ready` devuelve 503."""
+
+
 def problema(request: Request, status: int, title: str, detail: str, **extra: Any) -> JSONResponse:
     cuerpo = {
         "type": "about:blank",
@@ -32,6 +36,10 @@ def registrar_manejadores(app: FastAPI) -> None:
     @app.exception_handler(EventoInvalido)
     async def _invalido(request: Request, exc: EventoInvalido) -> JSONResponse:
         return problema(request, 422, "Evento inválido", str(exc))
+
+    @app.exception_handler(NoListo)
+    async def _no_listo(request: Request, exc: NoListo) -> JSONResponse:
+        return problema(request, 503, "Servicio no disponible", str(exc))
 
     @app.exception_handler(RequestValidationError)
     async def _validacion(request: Request, exc: RequestValidationError) -> JSONResponse:

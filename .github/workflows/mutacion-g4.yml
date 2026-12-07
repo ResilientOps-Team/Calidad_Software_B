@@ -1,0 +1,77 @@
+name: Mutación · Eventos y Notificaciones
+
+# Mutation testing (mutmut) del dominio de eventos-trazabilidad y notificaciones (EVT-15).
+# Umbral: mutation score >= 60 % (mutantes muertos / mutantes totales).
+#
+# No es un check obligatorio de los PR (tarda más que el resto del CI), así que sí usa `paths`:
+# solo corre cuando cambia el dominio, sus pruebas unitarias o este workflow. También se puede
+# lanzar a mano.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - services/eventos-trazabilidad/src/domain/**
+      - services/eventos-trazabilidad/tests/unit/**
+      - services/notificaciones/src/domain/**
+      - services/notificaciones/tests/unit/**
+      - .github/workflows/mutacion-g4.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutacion-g4-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutmut:
+    name: mutmut · ${{ matrix.servicio }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        servicio: [eventos-trazabilidad, notificaciones]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.servicio }}
+    env:
+      UMBRAL: "60"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/${{ matrix.servicio }}/pyproject.toml
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Ejecutar mutmut sobre src/domain
+        run: python -m mutmut run
+      - name: Calcular el mutation score
+        run: |
+          python -m mutmut export-cicd-stats
+          python - <<'PY'
+          import json, os
+          datos = json.load(open("mutants/mutmut-cicd-stats.json"))
+          muertos, total = datos["killed"], datos["total"]
+          score = 100 * muertos / total if total else 0
+          resumen = (
+              f"### Mutation score · {os.environ['MATRIX']}\n\n"
+              f"{muertos} de {total} mutantes muertos = **{score:.1f} %** "
+              f"(mínimo {os.environ['UMBRAL']} %).\n"
+          )
+          print(resumen)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(resumen)
+          if score < float(os.environ["UMBRAL"]):
+              raise SystemExit(f"Mutation score {score:.1f} % < {os.environ['UMBRAL']} %")
+          PY
+        env:
+          MATRIX: ${{ matrix.servicio }}
+      - name: Listar mutantes sobrevivientes
+        if: ${{ always() }}
+        run: python -m mutmut results || true

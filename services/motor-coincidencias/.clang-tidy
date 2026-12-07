@@ -1,0 +1,14 @@
+# MOT-13: analisis estatico del motor y de chassis/libs/cpp (README, "Analisis estatico").
+# Criterio de la issue #71: 0 avisos de bugprone-* y cert-*; cualquier aviso es un error.
+Checks: >-
+  -*,
+  bugprone-*,
+  cert-*
+WarningsAsErrors: '*'
+# Solo cabeceras propias: las de httplib, nlohmann/json y GoogleTest quedan fuera.
+HeaderFilterRegex: '.*/(services/motor-coincidencias|chassis/libs/cpp)/(src|include)/.*'
+CheckOptions:
+  # Avisa desde 3 parametros contiguos intercambiables (por defecto, 2). Con 2,
+  # funciones como leer_cuerpo(cuerpo, tipo) o levenshtein(a, b) dan 7 avisos
+  # que solo se callan con tipos fuertes. Ver la doc del check en clang-tidy 18.
+  bugprone-easily-swappable-parameters.MinimumLength: 3

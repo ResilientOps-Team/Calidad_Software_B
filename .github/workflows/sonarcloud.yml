@@ -1,0 +1,255 @@
+name: SonarCloud
+
+# PLT-23: análisis estático de cada servicio en SonarCloud (organización `resilientops-team`, un
+# proyecto por servicio). Cada servicio tiene su `sonar-project.properties`; este workflow genera
+# la cobertura y los datos de compilación que el análisis necesita y espera el quality gate.
+# Guía: chassis/build-logic/ci/sonarcloud.md
+#
+# Sin filtro `paths`, como los demás workflows: el job `cambios` decide qué servicios se analizan.
+# En `main` se analiza cada push para que los PR tengan contra qué comparar el código nuevo.
+# Si no hay SONAR_TOKEN (PR de Dependabot o de un fork), los análisis se saltan.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: sonarcloud-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cambios:
+    name: Detectar servicios a analizar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      motor: ${{ steps.filtro.outputs.motor }}
+      eventos: ${{ steps.filtro.outputs.eventos }}
+      notificaciones: ${{ steps.filtro.outputs.notificaciones }}
+      tablero: ${{ steps.filtro.outputs.tablero }}
+      padron: ${{ steps.filtro.outputs.padron }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Comparar con la base
+        id: filtro
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          ANTES_PUSH: ${{ github.event.before }}
+          HAY_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
+        run: |
+          servicios="motor:motor-coincidencias:CMakeLists.txt
+          eventos:eventos-trazabilidad:pyproject.toml
+          notificaciones:notificaciones:pyproject.toml
+          tablero:app-tablero:pubspec.yaml
+          padron:padron-ciudadano:pom.xml"
+
+          if [ "$HAY_TOKEN" != "true" ]; then
+            echo "::notice::Sin SONAR_TOKEN (PR de Dependabot o de un fork): no se analiza nada."
+            for linea in $servicios; do echo "${linea%%:*}=false" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+
+          case "$EVENTO" in
+            pull_request) base="$BASE_PR" ;;
+            push) base="$ANTES_PUSH" ;;
+            *) base="" ;;
+          esac
+          todo=false
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "Sin base comparable: se analizan todos los servicios."
+            todo=true
+            cambios=""
+          else
+            cambios="$(git diff --name-only "$base...HEAD")"
+            printf '%s\n' "$cambios"
+            if printf '%s\n' "$cambios" | grep -qx '\.github/workflows/sonarcloud\.yml'; then
+              todo=true
+            fi
+          fi
+
+          for linea in $servicios; do
+            IFS=: read -r salida carpeta proyecto <<< "$linea"
+            valor=false
+            if [ -f "services/$carpeta/$proyecto" ] && [ -f "services/$carpeta/sonar-project.properties" ]; then
+              if [ "$todo" = true ] || printf '%s\n' "$cambios" | grep -q "^services/$carpeta/"; then
+                valor=true
+              fi
+            fi
+            echo "$salida=$valor" >> "$GITHUB_OUTPUT"
+            echo "  $salida: $valor"
+          done
+
+  motor:
+    name: SonarCloud · motor-coincidencias
+    needs: cambios
+    if: ${{ needs.cambios.outputs.motor == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: services/motor-coincidencias
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Instalar gcovr
+        run: pipx install gcovr
+      - name: Compilar con cobertura y compile_commands.json
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_CXX_FLAGS=--coverage -DCMAKE_EXE_LINKER_FLAGS=--coverage
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure
+      - name: Cobertura en formato SonarQube
+        run: gcovr --root . --filter src/ --exclude-throw-branches --sonarqube coverage-sonar.xml build
+      - name: Análisis
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          projectBaseDir: services/motor-coincidencias
+          # El sensor de C/C++ resuelve esta ruta desde la raíz del repositorio, no desde
+          # projectBaseDir: se pasa absoluta.
+          args: >-
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.cfamily.compile-commands=${{ github.workspace }}/services/motor-coincidencias/build/compile_commands.json
+
+  eventos:
+    name: SonarCloud · eventos-trazabilidad
+    needs: cambios
+    if: ${{ needs.cambios.outputs.eventos == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/eventos-trazabilidad
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pruebas con cobertura
+        run: |
+          python -m pip install -e ".[dev]"
+          python -m pytest --cov=src --cov-report=xml:coverage.xml --cov-fail-under=0
+      - name: Análisis
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          projectBaseDir: services/eventos-trazabilidad
+          args: -Dsonar.qualitygate.wait=true
+
+  notificaciones:
+    name: SonarCloud · notificaciones
+    needs: cambios
+    if: ${{ needs.cambios.outputs.notificaciones == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/notificaciones
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pruebas con cobertura
+        run: |
+          python -m pip install -e ".[dev]"
+          python -m pytest --cov=src --cov-report=xml:coverage.xml --cov-fail-under=0
+      - name: Análisis
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          projectBaseDir: services/notificaciones
+          args: -Dsonar.qualitygate.wait=true
+
+  tablero:
+    name: SonarCloud · app-tablero
+    needs: cambios
+    if: ${{ needs.cambios.outputs.tablero == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/app-tablero
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Pruebas con cobertura
+        run: |
+          flutter pub get
+          flutter test --coverage
+      - name: Análisis
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          projectBaseDir: services/app-tablero
+          args: -Dsonar.qualitygate.wait=true
+
+  padron:
+    name: SonarCloud · padron-ciudadano
+    needs: cambios
+    if: ${{ needs.cambios.outputs.padron == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/padron-ciudadano
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Compilar y probar con JaCoCo
+        run: mvn -B verify
+      - name: Análisis
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          projectBaseDir: services/padron-ciudadano
+          args: -Dsonar.qualitygate.wait=true
+
+  resultado:
+    name: SonarCloud · Resultado
+    needs: [cambios, motor, eventos, notificaciones, tablero, padron]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar los análisis
+        env:
+          RESULTADOS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTADOS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$RESULTADOS" | jq -e 'any(.[]; .result == "failure" or .result == "cancelled")' > /dev/null; then
+            echo "::error::Algún análisis o quality gate de SonarCloud falló."
+            exit 1
+          fi
+          echo "SonarCloud en verde (los servicios saltados no cambiaron)."

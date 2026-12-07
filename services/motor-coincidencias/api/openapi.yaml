@@ -148,7 +148,7 @@ paths:
                 $ref: '#/components/schemas/CompararRespuesta'
               examples:
                 misma-persona:
-                  summary: Scores por campo reales; total ilustrativo (pesos provisionales iguales)
+                  summary: El paterno difiere en una letra; total = media de los tres campos
                   value:
                     total: 0.9644
                     campos: { nombres: 1, apellido_paterno: 0.8933, apellido_materno: 1 }
@@ -160,7 +160,7 @@ paths:
                     campos: { nombres: 1, apellido_paterno: 1, apellido_materno: null }
                     algoritmo: jw-ponderado-1
                 personas-distintas:
-                  summary: Scores por campo reales; total ilustrativo (pesos provisionales iguales)
+                  summary: Scores bajos en los tres campos; total = media de los tres
                   value:
                     total: 0.3194
                     campos: { nombres: 0.4444, apellido_paterno: 0, apellido_materno: 0.5139 }
@@ -188,7 +188,7 @@ paths:
                     trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
                     errors:
                       - pointer: '#/b/fecha_nacimiento'
-                        detail: 'fecha inexistente: 1990-02-30'
+                        detail: la fecha no existe en el calendario
         '500':
           $ref: '#/components/responses/ErrorInterno'
         '503':
@@ -254,7 +254,7 @@ paths:
                 $ref: '#/components/schemas/AgruparRespuesta'
               examples:
                 lote-con-duplicados:
-                  summary: Scores ilustrativos (pesos provisionales iguales); orden por id
+                  summary: Dos grupos; solo los pares con score ≥ umbral, en orden por id
                   value:
                     grupos:
                       - [MINAGRI-004571, MINSA-000123, PRODUCE-000077]
@@ -629,7 +629,7 @@ components:
                 type: about:blank
                 title: Content Too Large
                 status: 413
-                detail: El cuerpo supera el límite de 16 MiB.
+                detail: El cuerpo supera el límite de 16777216 bytes.
                 trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
     TipoNoSoportado:
       description: El `Content-Type` no es `application/json`.

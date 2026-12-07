@@ -1,0 +1,168 @@
+name: CI · Eventos con trazabilidad
+
+# Lint (ruff), pruebas (pytest) y cobertura de services/eventos-trazabilidad con el workflow reutilizable de Python y los escenarios de Behave.
+#
+# Se ejecuta en todos los PR, sin filtro `paths`: un workflow saltado por `paths` deja sus checks en
+# "Pending" y bloquea los PR que los exigen. En su lugar, el job `cambios` decide si corre el
+# servicio; un job saltado por `if` cuenta como éxito. El check obligatorio es `resultado`.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-eventos-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cambios:
+    name: Detectar cambios de eventos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      servicio: ${{ steps.filtro.outputs.servicio }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Comparar con la base
+        id: filtro
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+          ANTES_PUSH: ${{ github.event.before }}
+        run: |
+          case "$EVENTO" in
+            pull_request) base="$BASE_PR" ;;
+            push) base="$ANTES_PUSH" ;;
+            *) base="" ;;
+          esac
+          # Sin base comparable (ejecución manual o primer push de una rama): se ejecuta todo.
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "Sin base comparable: se ejecuta el servicio."
+            echo "servicio=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cambios="${RUNNER_TEMP:-/tmp}/cambios.txt"
+          git diff --name-only "$base...HEAD" > "$cambios"
+          cat "$cambios"
+          if grep -qE '^(services/eventos-trazabilidad/|chassis/libs/python/|\.github/workflows/(ci-eventos|reutilizable-python)\.yml$)' "$cambios"; then
+            echo "servicio=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "servicio=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Incluye las pruebas de integración de tests/integracion (EVT-09): Testcontainers levanta
+  # CockroachDB con el Docker del runner. Con CI=true, si no hubiera Docker fallan en vez de
+  # omitirse, así el check no queda en verde sin haberlas ejecutado.
+  python:
+    name: Python
+    needs: cambios
+    if: ${{ needs.cambios.outputs.servicio == 'true' }}
+    uses: ./.github/workflows/reutilizable-python.yml
+    with:
+      working-directory: services/eventos-trazabilidad
+      python-version: "3.12"
+      coverage-min: 70
+      source-dir: src
+
+  bdd:
+    name: BDD (Behave)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.servicio == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/eventos-trazabilidad
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/eventos-trazabilidad/pyproject.toml
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Escenarios Gherkin
+        run: PYTHONPATH=src python -m behave
+
+  estatico:
+    name: Análisis estático (pylint, mypy)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.servicio == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/eventos-trazabilidad
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/eventos-trazabilidad/pyproject.toml
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: mypy (--strict en domain, ver pyproject.toml)
+        run: python -m mypy
+      - name: pylint (mínimo 9.0, ver pyproject.toml)
+        run: python -m pylint src
+
+  auditoria:
+    name: Auditoría de dependencias (pip-audit)
+    needs: cambios
+    if: ${{ needs.cambios.outputs.servicio == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/eventos-trazabilidad
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar pip-audit
+        run: python -m pip install --upgrade pip pip-audit
+      - name: Auditar las dependencias del servicio
+        # Falla ante cualquier vulnerabilidad conocida, también las altas (EVT-16).
+        run: |
+          python -m pip_audit . --progress-spinner off --format json --output pip-audit.json || estado=$?
+          python -m pip_audit . --progress-spinner off --format markdown >> "$GITHUB_STEP_SUMMARY" || true
+          exit "${estado:-0}"
+      - name: Publicar reporte
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pip-audit-eventos
+          path: services/eventos-trazabilidad/pip-audit.json
+          if-no-files-found: ignore
+
+  resultado:
+    name: Eventos · Resultado
+    needs: [cambios, python, bdd, estatico, auditoria]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar los jobs anteriores
+        env:
+          RESULTADOS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Resultados: $RESULTADOS"
+          if echo "$RESULTADOS" | grep -qE '"(failure|cancelled)"'; then
+            echo "Algún job falló o se canceló."
+            exit 1
+          fi
+          echo "Todo en verde (los jobs saltados no aplican a este cambio)."

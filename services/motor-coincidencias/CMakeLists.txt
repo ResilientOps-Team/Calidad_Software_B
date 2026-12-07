@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(motor_coincidencias
-  VERSION 0.1.0
+  VERSION 0.1.0  # x-release-please-version
   DESCRIPTION "Motor de coincidencias: normalizacion y similitud de nombres"
   LANGUAGES CXX
 )
@@ -48,6 +48,13 @@ if(MOTOR_COBERTURA OR CMAKE_CXX_FLAGS MATCHES "--coverage")
   add_compile_options(-fprofile-update=atomic)
 endif()
 
+# MOT-11: la imagen Docker compila solo el servidor (-DMOTOR_PRUEBAS=OFF): sin
+# tests/ en el contexto de build ni la descarga de GoogleTest.
+option(MOTOR_PRUEBAS "Compila las pruebas (GoogleTest) y las registra en CTest" ON)
+if(MOTOR_COBERTURA AND NOT MOTOR_PRUEBAS)
+  message(FATAL_ERROR "MOTOR_COBERTURA necesita MOTOR_PRUEBAS=ON: la cobertura sale de las pruebas.")
+endif()
+
 # MOT-17: microbenchmarks del dominio. Se compilan aparte y en Release:
 #   cmake -B build-bench -DMOTOR_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
 option(MOTOR_BENCHMARKS "Compila los microbenchmarks (Google Benchmark)" OFF)
@@ -63,6 +70,13 @@ option(MOTOR_FUZZING "Compila el fuzzer de normalizar (libFuzzer, requiere Clang
 # descargadas (GoogleTest) porque cada target decide enlazarla.
 add_library(motor_avisos INTERFACE)
 target_compile_options(motor_avisos INTERFACE -Wall -Wextra -Wpedantic)
+# Con ASan + UBSan, GCC da falsos -Wmaybe-uninitialized dentro del std::regex
+# que usa httplib.h (10 en src/api/rutas.cpp); lo mismo que en el chasis (ver
+# chassis/libs/cpp/CMakeLists.txt). Va despues de -Wall, que lo volveria a
+# activar; la build normal lo mantiene.
+if(MOTOR_SANITIZERS AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  target_compile_options(motor_avisos INTERFACE -Wno-maybe-uninitialized)
+endif()
 
 # Lista unica de fuentes del dominio: la usan motor_dominio y el fuzzer (que
 # las recompila instrumentadas); agregar un .cpp aqui alcanza para ambos.
@@ -87,16 +101,23 @@ set(CHASIS_TSAN ${MOTOR_TSAN})
 add_subdirectory(../../chassis/libs/cpp chasis EXCLUDE_FROM_ALL)
 
 # Casos de uso (MOT-08): orquestan el dominio; la capa HTTP no lo llama directo.
-add_library(motor_aplicacion src/application/nombres.cpp)
+add_library(motor_aplicacion
+  src/application/nombres.cpp
+  src/application/casos.cpp
+)
 target_link_libraries(motor_aplicacion PUBLIC motor_dominio PRIVATE motor_avisos)
 
 # Capa HTTP (MOT-08): configuracion ATED_, lectura del cuerpo JSON y servidor
 # con el chasis instalado. nlohmann/json llega con el chasis (FetchContent).
 add_library(motor_api
+  src/api/admision.cpp
+  src/api/sli.cpp
   src/api/config_motor.cpp
   src/api/puntero.cpp
   src/api/lectura.cpp
   src/api/validacion.cpp
+  src/api/conversion.cpp
+  src/api/rutas.cpp
 )
 target_link_libraries(motor_api
   PUBLIC motor_aplicacion ated::chasis_httplib nlohmann_json::nlohmann_json
@@ -106,8 +127,10 @@ add_executable(motor src/main.cpp)
 target_link_libraries(motor PRIVATE motor_api motor_avisos)
 
 if(PROJECT_IS_TOP_LEVEL)
-  enable_testing()
-  add_subdirectory(tests)
+  if(MOTOR_PRUEBAS)
+    enable_testing()
+    add_subdirectory(tests)
+  endif()
   if(MOTOR_COBERTURA)
     include(cmake/cobertura.cmake)
   endif()

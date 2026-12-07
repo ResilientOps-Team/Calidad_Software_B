@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from referencing.jsonschema import DRAFT202012
 
 from domain.evento import MacroRegion, TipoEvento, Turno
 from domain.indicadores import NivelGeografico
+from infrastructure.mensaje_evento import cuerpo_evento_registrado
 from main import crear_app
 
 CONTRATO = Path(__file__).resolve().parents[2] / "api" / "openapi.yaml"
@@ -170,6 +172,30 @@ def test_errores_cumplen_problem_details_del_contrato(
     assert r.status_code == estado
     assert r.headers["content-type"].startswith("application/problem+json")
     _cumple(registro, "Problema", r.json())
+
+
+def test_ready_sin_base_cumple_el_503_del_contrato(
+    contrato: dict[str, Any], registro: Registry, cliente_sin_base: TestClient
+) -> None:
+    r = cliente_sin_base.get("/ready")
+
+    assert r.status_code == 503
+    assert "503" in contrato["paths"]["/ready"]["get"]["responses"]
+    _cumple(registro, "Problema", r.json())
+
+
+def test_el_mensaje_evento_registrado_cumple_el_esquema_evento_respuesta(
+    registro: Registry, cliente: TestClient, cuerpo_aspirina: dict
+) -> None:
+    """EVT-10: el cuerpo publicado en RabbitMQ es el mismo recurso que devuelve la API."""
+    creado = cliente.post("/api/v1/eventos", json=cuerpo_aspirina).json()
+    (evento,) = cliente.app.state.publicador.publicados
+
+    cuerpo = json.loads(json.dumps(cuerpo_evento_registrado(evento)))
+
+    _cumple(registro, "EventoRespuesta", cuerpo)
+    assert cuerpo["id"] == creado["id"]
+    assert cuerpo["derivados"] == creado["derivados"]
 
 
 def test_respuestas_devuelven_traceparent_con_el_patron_del_contrato(
