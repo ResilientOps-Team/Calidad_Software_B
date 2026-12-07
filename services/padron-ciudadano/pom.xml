@@ -26,6 +26,7 @@
     <archunit.version>1.4.1</archunit.version>
     <build-helper.version>3.6.0</build-helper.version>
     <resilience4j.version>2.3.0</resilience4j.version>
+    <pact.version>4.6.21</pact.version>
     <!-- Mínimo de cobertura de líneas del servicio (PAD-01, RNF-PAD-01). -->
     <cobertura.minima>0.70</cobertura.minima>
   </properties>
@@ -99,6 +100,19 @@
       <artifactId>cockroachdb</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Contratos con Pact (PAD-14): consumidor de motor-coincidencias, proveedor de notificaciones. -->
+    <dependency>
+      <groupId>au.com.dius.pact.consumer</groupId>
+      <artifactId>junit5</artifactId>
+      <version>${pact.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>au.com.dius.pact.provider</groupId>
+      <artifactId>junit5</artifactId>
+      <version>${pact.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -146,6 +160,17 @@
             </configuration>
           </execution>
         </executions>
+      </plugin>
+
+      <!-- La prueba de contrato del motor reescribe su pact entero en cada ejecución. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <pact.writer.overwrite>true</pact.writer.overwrite>
+          </systemPropertyVariables>
+        </configuration>
       </plugin>
 
       <!-- Pruebas de integración (*IT, con Docker): se ejecutan en verify; -DskipITs las omite. -->
