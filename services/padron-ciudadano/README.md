@@ -12,24 +12,6 @@ Servicio Java 21 · Spring Boot 3 · Maven que importa fuentes heterogéneas, co
 Reemplaza a `service-a`. Ver la arquitectura en
 [docs/proyecto/02-arquitectura-y-estandares.md](../../docs/proyecto/02-arquitectura-y-estandares.md).
 
-## Estructura
-
-```
-padron-ciudadano/
-├── pom.xml
-├── src/main/java/pe/ated/padron/
-│   ├── domain/        # Reglas de negocio, sin dependencias de HTTP ni de BD
-│   ├── application/   # Casos de uso que orquestan el dominio
-│   └── api/           # Controladores REST y serialización
-├── src/main/resources/
-├── src/test/java/     # Pruebas del servicio (unitarias y de arquitectura)
-├── api/               # openapi.yaml (contrato)
-└── config/            # Configuración externalizada
-```
-
-`ArquitecturaTest` falla si `domain` usa HTTP, Spring o JDBC, o si una capa depende de otra que no
-le corresponde (`api` → `application` → `domain`).
-
 ## Compilar y probar
 
 Requiere JDK 21+ y Maven 3.9 (compila con `--release 21`):
@@ -75,3 +57,23 @@ Lo decide `PoliticaFusion` (dominio, sin HTTP ni base de datos):
 Como la fecha debe coincidir, al motor solo se le envían grupos con la misma fecha de nacimiento, en
 llamadas de a lo sumo 10 000 registros (su límite). El motor es un puerto (`MotorCoincidencias`):
 las pruebas lo reemplazan con Mockito.
+
+## Estructura
+
+```
+padron-ciudadano/
+├── pom.xml
+├── src/main/java/pe/ated/padron/
+│   ├── domain/        # Reglas de negocio, sin dependencias de HTTP ni de BD
+│   ├── application/   # Casos de uso que orquestan el dominio
+│   └── api/           # Controladores REST y serialización
+├── src/main/resources/
+├── src/test/java/     # Pruebas del servicio (unitarias y de arquitectura)
+├── api/               # openapi.yaml (contrato)
+└── config/            # Configuración externalizada
+```
+
+`ArquitecturaTest` falla si `domain` usa HTTP, Spring o JDBC, o si una capa depende de otra que no
+le corresponde (`api` → `application` → `domain`).
+
+El código, el `pom.xml`, el `Dockerfile` y el `openapi.yaml` los agrega G2.
