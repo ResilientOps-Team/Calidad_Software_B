@@ -116,6 +116,30 @@ setarch "$(uname -m)" -R ctest --test-dir build-tsan --output-on-failure
 (`vm.mmap_rnd_bits=32`) el TSan de GCC 12 a 14 aborta con `unexpected memory mapping`. No se
 combina con `MOTOR_SANITIZERS` ni `MOTOR_COBERTURA`.
 
+## Imagen Docker (MOT-11)
+
+Multi-etapa: compila en `debian:13-slim` y corre en `gcr.io/distroless/cc-debian13:nonroot`
+(glibc y libstdc++, sin shell ni gestor de paquetes) con el usuario `nonroot` (65532). Ocupa
+**44,5 MB**; el límite es 50 MB y lo comprueba la CI.
+
+El contexto es la raíz del repo, porque el motor compila `chassis/libs/cpp`:
+
+```
+docker build -f services/motor-coincidencias/Dockerfile -t motor-coincidencias .
+docker run --rm -p 8082:8082 motor-coincidencias        # en otra terminal: curl localhost:8082/health
+docker compose -f deploy/docker-compose.yml up -d --build motor-coincidencias   # con el resto del sistema
+```
+
+- **HEALTHCHECK:** `motor --salud`, porque la imagen no tiene shell ni curl.
+- **Contexto:** solo entra lo que lista `Dockerfile.dockerignore` (lista blanca).
+- **Sin pruebas:** se compila con `-DMOTOR_PRUEBAS=OFF`, sin GoogleTest ni `tests/`.
+- **Por qué no Alpine:** pesa 18 MB, pero con musl `/agrupar` de 10 000 registros tarda
+  ≈ 35 % más (3,5 s frente a 2,6 s, medido con las dos imágenes).
+- **Bases fijadas por digest:** Dependabot propone los digests nuevos cada lunes.
+- **CI:** `imagen-motor-coincidencias.yml` usa el workflow reutilizable de G1: usuario no root,
+  HEALTHCHECK, contenedor `healthy`, máximo 50 MB, Trivy y SBOM. Publica en GHCR en `main` y con
+  los tags `motor-coincidencias-v*`.
+
 ## Cobertura
 
 Requiere [gcovr](https://gcovr.com) (`pipx install gcovr`). Un solo comando compila con
@@ -258,6 +282,7 @@ Umbrales comprometidos para este servicio (MOT-01):
 | Avisos de clang-tidy (`bugprone-*`, `cert-*`) y de cppcheck | 0 |
 | Rendimiento de comparación | >= 50 000 comparaciones/s |
 | `POST /agrupar` con 10 000 registros | < 2 s |
+| Tamaño de la imagen Docker | < 50 MB |
 
 ### SLIs del motor (MOT-19)
 
