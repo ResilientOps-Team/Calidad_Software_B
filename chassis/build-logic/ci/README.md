@@ -196,3 +196,5 @@ mínimos de [`ejemplos/`](ejemplos/). Si modificas un workflow reutilizable, ese
 en verde antes del merge.
 
 Contratos entre servicios: ver [pacts.md](pacts.md) (PLT-17).
+
+Análisis estático en SonarCloud: ver [sonarcloud.md](sonarcloud.md) (PLT-23).
