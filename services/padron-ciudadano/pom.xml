@@ -32,10 +32,12 @@
     <pmd.version>3.26.0</pmd.version>
     <spotbugs.version>4.9.3.0</spotbugs.version>
     <dependency-check.version>12.1.0</dependency-check.version>
-    <!-- Parches sobre el BOM de Boot 3.5.16 (PAD-21): Tomcat ≥ 10.1.58, JDBC ≥ 42.7.12. -->
-    <!-- 10.1.58 no salió en Central; el fix de CVE-2026-65637+ está desde 10.1.58 (hay 10.1.59+). -->
+    <!-- Parches sobre el BOM de Boot 3.5.16 (PAD-21). -->
+    <!-- 10.1.58 no salió en Central; el fix de CVE-2026-65637+ está en 10.1.59+. -->
     <tomcat.version>10.1.62</tomcat.version>
     <postgresql.version>42.7.15</postgresql.version>
+    <!-- CVE-2026-54515: jackson-databind ≥ 2.21.5. -->
+    <jackson-bom.version>2.21.5</jackson-bom.version>
     <!-- Mínimo de cobertura de líneas del servicio (PAD-01, RNF-PAD-01). -->
     <cobertura.minima>0.70</cobertura.minima>
     <!-- CVSS a partir del cual Dependency-Check falla el build (PAD-21 / RNF-PAD-16). -->
@@ -269,6 +271,8 @@
           <prettyPrint>true</prettyPrint>
           <nvdApiDelay>4000</nvdApiDelay>
           <dataDirectory>${project.build.directory}/dependency-check-data</dataDirectory>
+          <!-- Sonatype OSS Index exige token; sin él responde 401 y tumba el job. Usamos NVD. -->
+          <ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
           <suppressionFiles>
             <suppressionFile>config/dependency-check-suppressions.xml</suppressionFile>
           </suppressionFiles>

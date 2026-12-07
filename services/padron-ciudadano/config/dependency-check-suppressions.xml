@@ -13,6 +13,17 @@
     <cve>CVE-2026-53914</cve>
   </suppress>
 
+  <!-- FP: CVE-2020-29582 solo afecta kotlin-stdlib ≤ 1.4.20; 1.9.25 ya está parchado.
+       https://github.com/advisories/GHSA-cqj8-47ch-rvvq -->
+  <suppress>
+    <notes><![CDATA[
+      CVE-2020-29582 está corregido desde kotlin-stdlib 1.4.21. El CPE genérico jetbrains:kotlin
+      lo marca mal sobre 1.9.25.
+    ]]></notes>
+    <packageUrl regex="true">^pkg:maven/org\.jetbrains\.kotlin/kotlin-stdlib.*$</packageUrl>
+    <cve>CVE-2020-29582</cve>
+  </suppress>
+
   <!-- FP: CVEs de Log4j Core (Rfc5424Layout) emparejados con log4j-api.
        https://github.com/dependency-check/DependencyCheck/issues/8456 -->
   <suppress>
