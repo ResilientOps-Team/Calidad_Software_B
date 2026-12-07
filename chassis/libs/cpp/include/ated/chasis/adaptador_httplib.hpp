@@ -1,6 +1,8 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -59,5 +61,12 @@ std::string_view trace_id_de(const httplib::Response& respuesta);
 
 // Responde con un Problem Details: estado, cuerpo y Content-Type.
 void responder_problema(httplib::Response& respuesta, const Problema& problema);
+
+// Health check desde dentro del contenedor, para el HEALTHCHECK de una imagen
+// sin shell ni curl: GET http://127.0.0.1:<puerto>/health. true solo si
+// responde 200 antes de `timeout` (conexion, envio y lectura); cualquier otro
+// estado, un error de red o el timeout dan false.
+bool comprobar_salud(std::uint16_t puerto,
+                     std::chrono::milliseconds timeout = std::chrono::seconds{2});
 
 }  // namespace ated::chasis

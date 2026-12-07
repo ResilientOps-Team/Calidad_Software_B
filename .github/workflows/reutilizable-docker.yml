@@ -42,6 +42,10 @@ on:
         description: Falla el job si Trivy encuentra vulnerabilidades CRITICAL o HIGH con corrección disponible
         type: boolean
         default: false
+      max-size-mb:
+        description: Tamaño máximo de la imagen en MB (10^6 bytes, como `docker images`); 0 = sin límite
+        type: number
+        default: 0
 
 # Sin bloque `permissions`: hereda los del workflow que lo llama. Para publicar, ese workflow
 # debe conceder `packages: write`; para solo construir y verificar basta `contents: read`.
@@ -113,6 +117,18 @@ jobs:
             echo "| HEALTHCHECK | \`${salud}\` |"
             echo "| Tamaño | $(docker image inspect "$IMAGEN_LOCAL" --format '{{.Size}}' | numfmt --to=iec) |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verificar el tamaño máximo
+        if: ${{ inputs.max-size-mb > 0 }}
+        env:
+          MAXIMO_MB: ${{ inputs.max-size-mb }}
+        run: |
+          bytes=$(docker image inspect "$IMAGEN_LOCAL" --format '{{.Size}}')
+          if [ "$bytes" -gt $((MAXIMO_MB * 1000000)) ]; then
+            echo "::error::La imagen ocupa ${bytes} bytes: supera el máximo de ${MAXIMO_MB} MB"
+            exit 1
+          fi
+          echo "| Tamaño máximo | ${MAXIMO_MB} MB (cumple) |" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verificar que el contenedor queda healthy
         if: ${{ inputs.verify-health }}
