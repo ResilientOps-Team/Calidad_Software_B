@@ -50,7 +50,7 @@ escenario(
       .whereType<File>()
       .where((archivo) => archivo.path.endsWith('.feature'))
       .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
+    ..sort((a, b) => a.path.compareTo(b.path));
 
   test('hay escenarios en Gherkin', () {
     expect(caracteristicas, isNotEmpty);
