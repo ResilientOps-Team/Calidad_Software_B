@@ -117,7 +117,11 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           projectBaseDir: services/motor-coincidencias
-          args: -Dsonar.qualitygate.wait=true
+          # El sensor de C/C++ resuelve esta ruta desde la raíz del repositorio, no desde
+          # projectBaseDir: se pasa absoluta.
+          args: >-
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.cfamily.compile-commands=${{ github.workspace }}/services/motor-coincidencias/build/compile_commands.json
 
   eventos:
     name: SonarCloud · eventos-trazabilidad
