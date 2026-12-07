@@ -16,6 +16,8 @@
 services/app-tablero/test/
 services/app-tablero/rendimiento/
 services/app-tablero/docs/
+services/app-tablero/integration_test/
+services/app-tablero/test_driver/
 chassis/libs/dart/test/
 services/app-tablero/Dockerfile
 services/app-tablero/Dockerfile.dockerignore
