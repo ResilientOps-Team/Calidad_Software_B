@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.0](https://github.com/ResilientOps-Team/Calidad_Software_B/compare/eventos-trazabilidad-v0.1.0...eventos-trazabilidad-v0.2.0) (2026-12-07)
+
+
+### Funcionalidades
+
+* **eventos:** expone /metrics con latencia y errores por ruta (EVT-18) ([668d4a7](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/668d4a7289c7853a54bbc2bd5483223d18833689))
+* **eventos:** persistencia en CockroachDB con Alembic (EVT-09) ([41e1b0c](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/41e1b0c124048f4eb197c19bbac787d99d36e915))
+* **eventos:** persistencia en CockroachDB con Alembic (EVT-09) ([7f7bf37](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/7f7bf3745e22ddd3f98c6045934434890f0edfb1))
+* **eventos:** publica evento.registrado en RabbitMQ (EVT-10) ([ca8a56c](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/ca8a56cfdbd5d44406e8ea0e4f14f7bff6781ba9))
+* **eventos:** publica evento.registrado en RabbitMQ (EVT-10) ([f5078d9](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/f5078d977d875d2e1f4ddcd4efb97390a5c8bf51))
+
+
+### Refactorización
+
+* **eventos:** divide la validación de EventoEntrada en métodos por regla ([57768da](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/57768da31fb1fdf2b387d473fa3d1c820d2ea06b))
+* **eventos:** evita sombrear app dentro de crear_app ([a8eb8cf](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/a8eb8cfc88bf5babf9400b4dee1b9e416f6b3d60))
+* **eventos:** extrae los datos de ubicación de EnriquecedorEvento.derivar ([bb1d714](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/bb1d71480d366941beae2c33d5bae63a9bd3906b))
+* **eventos:** separa el filtro por fecha y el armado de calcular_indicadores ([7b9d238](https://github.com/ResilientOps-Team/Calidad_Software_B/commit/7b9d2386b1247350072aab03804a54d27fdd623e))
+
 ## 0.1.0 (2026-12-06)
 
 

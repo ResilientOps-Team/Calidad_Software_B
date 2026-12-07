@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(motor_coincidencias
-  VERSION 0.1.0  # x-release-please-version
+  VERSION 0.2.0  # x-release-please-version
   DESCRIPTION "Motor de coincidencias: normalizacion y similitud de nombres"
   LANGUAGES CXX
 )
