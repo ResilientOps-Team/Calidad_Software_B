@@ -5,11 +5,14 @@ import 'package:app_tablero/src/presentation/app.dart';
 import 'package:app_tablero/src/presentation/navegacion/modulos.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio_sesion.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_padron.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _RepositorioFalso extends Mock implements RepositorioSesion {}
+
+class _PadronFalso extends Mock implements RepositorioPadron {}
 
 void main() {
   late EstadoSesion estado;
@@ -36,7 +39,7 @@ void main() {
 
   Future<void> conSesion(WidgetTester tester) async {
     await estado.iniciar(usuario: 'ana', rol: Rol.autoridad);
-    await tester.pumpWidget(AppTablero(sesion: estado));
+    await tester.pumpWidget(AppTablero(sesion: estado, padron: _PadronFalso()));
   }
 
   testWidgets('usa el título de ATED-Perú', (tester) async {
@@ -94,5 +97,35 @@ void main() {
 
     expect(find.byType(PantallaInicioSesion), findsOneWidget);
     expect(find.text(sesionVencida.title), findsOneWidget);
+  });
+
+  testWidgets('el módulo Padrón abre su pantalla', (tester) async {
+    await conSesion(tester);
+
+    await tester.tap(find.text('Padrón'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PantallaPadron), findsOneWidget);
+  });
+
+  testWidgets('un módulo sin pantalla todavía no se abre', (tester) async {
+    await conSesion(tester);
+
+    await tester.tap(find.text('Campañas'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PantallaInicio), findsOneWidget);
+  });
+
+  testWidgets('un 401 dentro del padrón vuelve al inicio', (tester) async {
+    await conSesion(tester);
+    await tester.tap(find.text('Padrón'));
+    await tester.pumpAndSettle();
+
+    estado.expirar();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PantallaPadron), findsNothing);
+    expect(find.byType(PantallaInicioSesion), findsOneWidget);
   });
 }
