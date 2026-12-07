@@ -55,13 +55,11 @@ class _PantallaPlataformaState extends State<PantallaPlataforma> {
   void _actualizar() => unawaited(_monitor.actualizar());
 
   void _verSlos() {
-    unawaited(
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (context) => PantallaSlos(
-            repositorio: widget.repositorio,
-            intervalo: widget.intervalo,
-          ),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => PantallaSlos(
+          repositorio: widget.repositorio,
+          intervalo: widget.intervalo,
         ),
       ),
     );
