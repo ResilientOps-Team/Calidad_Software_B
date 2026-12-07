@@ -41,6 +41,23 @@ cuando los servicios lleven unos días en verde.
   proyecto.
 - En SonarCloud, en la pestaña *Pull Requests* de cada proyecto.
 
+## Rama principal del proyecto
+
+SonarCloud llama `master` a la rama principal de un proyecto creado a mano. Con ese nombre,
+`main` queda como rama secundaria y el plan gratuito no deja leer su quality gate: cada push a
+`main` falla con *Organization is not allowed to access data from non main branches*.
+
+Al crear un proyecto, en *Administration → Branches and Pull Requests*:
+
+1. Si ya existe una rama `main` secundaria, se borra (menú `⋯` → *Delete branch*).
+2. En la rama principal `master`, menú `⋯` → *Rename branch* → `main`.
+
+Para comprobarlo, `isMain` debe ser `true` en la rama `main`:
+
+```bash
+curl -s "https://sonarcloud.io/api/project_branches/list?project=resilientops-team_<servicio>"
+```
+
 ## Secreto y tokens
 
 El workflow usa el secreto `SONAR_TOKEN` del repositorio: un token de usuario de SonarCloud con

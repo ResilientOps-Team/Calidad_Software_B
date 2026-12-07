@@ -6,6 +6,7 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -25,6 +26,9 @@ public final class JdbcCiudadanos implements CiudadanosRepositorio {
   private static final String COLUMNAS =
       "id, dni, nombres, apellido_paterno, apellido_materno, fecha_nacimiento, ubigeo, creado_en";
 
+  /** Filas por lote al guardar muchas personas. */
+  static final int TAMANO_LOTE = 1_000;
+
   private final JdbcTemplate jdbc;
 
   public JdbcCiudadanos(JdbcTemplate jdbc) {
@@ -32,18 +36,22 @@ public final class JdbcCiudadanos implements CiudadanosRepositorio {
   }
 
   @Override
-  public void crear(Ciudadano c, Instant creadoEn) {
+  public void crearTodas(List<Ciudadano> nuevas, Instant creadoEn) {
     try {
-      jdbc.update(
+      jdbc.batchUpdate(
           "INSERT INTO ciudadanos (" + COLUMNAS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-          c.id(),
-          c.dni(),
-          c.nombres(),
-          c.apellidoPaterno(),
-          c.apellidoMaterno(),
-          c.fechaNacimiento(),
-          c.ubigeo(),
-          Sql.marca(creadoEn));
+          nuevas,
+          TAMANO_LOTE,
+          (ps, c) -> {
+            ps.setObject(1, c.id());
+            ps.setString(2, c.dni());
+            ps.setString(3, c.nombres());
+            ps.setString(4, c.apellidoPaterno());
+            ps.setString(5, c.apellidoMaterno());
+            ps.setObject(6, c.fechaNacimiento(), Types.DATE);
+            ps.setString(7, c.ubigeo());
+            ps.setObject(8, Sql.marca(creadoEn));
+          });
     } catch (DuplicateKeyException e) {
       throw new DniDuplicadoException(e);
     }
