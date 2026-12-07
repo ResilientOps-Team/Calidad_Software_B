@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Logs del chasis: una línea JSON por evento a stdout (chassis/cross-cutting/logging/ESTANDAR.md).
+     Logback lo usa desde el primer log, incluidos los de arranque de Spring Boot. -->
+<configuration>
+  <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+    <target>System.out</target>
+    <encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
+      <charset>UTF-8</charset>
+      <layout class="pe.ated.chasis.log.JsonLayout"/>
+    </encoder>
+  </appender>
+
+  <root level="INFO">
+    <appender-ref ref="JSON"/>
+  </root>
+</configuration>
