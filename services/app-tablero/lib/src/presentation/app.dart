@@ -2,6 +2,7 @@ import 'package:app_tablero/src/api/repositorio_padron_http.dart';
 import 'package:app_tablero/src/api/repositorio_sesion_http.dart';
 import 'package:app_tablero/src/application/estado_sesion.dart';
 import 'package:app_tablero/src/application/repositorios.dart';
+import 'package:app_tablero/src/presentation/pantallas/pantalla_calidad_datos.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_inicio_sesion.dart';
 import 'package:app_tablero/src/presentation/pantallas/pantalla_padron.dart';
@@ -89,6 +90,7 @@ class _AppTableroState extends State<AppTablero> {
             alCerrarSesion: _sesion.cerrar,
             pantallas: {
               'CU-02': (context) => PantallaPadron(repositorio: _padron),
+              'CU-03': (context) => PantallaCalidadDatos(repositorio: _padron),
             },
           );
         },
