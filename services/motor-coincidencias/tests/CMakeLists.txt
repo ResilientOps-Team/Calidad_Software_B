@@ -38,6 +38,17 @@ include(GoogleTest)
 # vm.mmap_rnd_bits=32, y el listado en POST_BUILD rompia la compilacion.
 gtest_discover_tests(motor_tests DISCOVERY_MODE PRE_TEST)
 
+# BDD (MOT-10): los escenarios de features/*.feature. bdd_trazabilidad
+# comprueba que cada escenario tenga su TEST_F en bdd/ y al reves.
+# `ctest -L bdd` corre solo esto.
+add_executable(motor_bdd bdd/test_agrupar_registros.cpp)
+target_link_libraries(motor_bdd PRIVATE motor_aplicacion motor_avisos GTest::gtest_main)
+gtest_discover_tests(motor_bdd DISCOVERY_MODE PRE_TEST PROPERTIES LABELS bdd)
+add_test(NAME bdd_trazabilidad
+  COMMAND ${CMAKE_COMMAND} -DFEATURES=${PROJECT_SOURCE_DIR}/features
+          -DPRUEBAS=${CMAKE_CURRENT_SOURCE_DIR}/bdd -P ${PROJECT_SOURCE_DIR}/cmake/bdd_trazabilidad.cmake)
+set_tests_properties(bdd_trazabilidad PROPERTIES LABELS bdd)
+
 # Conformidad del chasis (chassis/tests, PLT-11) contra el motor, con el mismo
 # script que la libreria. Necesita Python 3.12+ (requires-python del paquete);
 # si no esta, se omite. Python3_FOUND y no Python3_Interpreter_FOUND: este sigue
