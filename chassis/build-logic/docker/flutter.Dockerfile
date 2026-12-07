@@ -13,12 +13,13 @@ COPY . .
 RUN flutter build web --release
 
 # --- Etapa 2: nginx sin root ---------------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:stable-alpine
 ARG PORT=8080
 ARG SERVICE=app
 ARG VERSION=0.0.0
 ENV ATED_PORT=${PORT}
 USER root
+RUN apk upgrade --no-cache
 RUN cat > /etc/nginx/conf.d/default.conf <<'EOF'
 server {
     listen __PORT__;
