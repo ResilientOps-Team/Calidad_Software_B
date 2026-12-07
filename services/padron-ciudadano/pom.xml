@@ -27,6 +27,7 @@
     <build-helper.version>3.6.0</build-helper.version>
     <resilience4j.version>2.3.0</resilience4j.version>
     <pact.version>4.6.21</pact.version>
+    <cucumber.version>7.20.1</cucumber.version>
     <!-- Mínimo de cobertura de líneas del servicio (PAD-01, RNF-PAD-01). -->
     <cobertura.minima>0.70</cobertura.minima>
   </properties>
@@ -111,6 +112,24 @@
       <groupId>au.com.dius.pact.provider</groupId>
       <artifactId>junit5</artifactId>
       <version>${pact.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- BDD Cucumber-JVM (PAD-16). -->
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-java</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-junit-platform-engine</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-suite</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
