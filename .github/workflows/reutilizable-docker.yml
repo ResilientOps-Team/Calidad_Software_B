@@ -59,7 +59,7 @@ jobs:
     env:
       IMAGEN_LOCAL: local/${{ inputs.image-name }}:ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Nombre de la imagen en GHCR
         id: nombre

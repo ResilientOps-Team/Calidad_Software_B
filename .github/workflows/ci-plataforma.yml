@@ -62,7 +62,7 @@ jobs:
     env:
       PACT_DO_NOT_TRACK: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Instalar pact-verifier
         shell: bash

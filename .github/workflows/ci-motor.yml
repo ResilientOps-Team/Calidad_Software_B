@@ -29,7 +29,7 @@ jobs:
       motor: ${{ steps.filtro.outputs.motor }}
       contrato: ${{ steps.filtro.outputs.contrato }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Comparar con la base
@@ -100,7 +100,7 @@ jobs:
           apt-get install -y --no-install-recommends cmake g++-12 make ca-certificates git
           cmake --version
           g++-12 --version
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Configurar
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
       - name: Compilar
@@ -122,7 +122,7 @@ jobs:
       run:
         working-directory: services/motor-coincidencias
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Instalar Valgrind
         working-directory: /
         run: |
@@ -156,7 +156,7 @@ jobs:
       run:
         working-directory: services/motor-coincidencias
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Instalar clang-tidy y cppcheck
         working-directory: /
         run: |
@@ -191,7 +191,7 @@ jobs:
       run:
         working-directory: services/motor-coincidencias
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Instalar PyYAML y jsonschema
         working-directory: /
         run: |
@@ -234,7 +234,7 @@ jobs:
       run:
         working-directory: services/motor-coincidencias/api
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Spectral (reglas de .spectral.yaml)
         run: |
           if [ ! -f openapi.yaml ]; then
