@@ -127,7 +127,7 @@ services:
   # Mensajería, correo de pruebas y gateway
   # ---------------------------------------------------------------------------
   rabbitmq:
-    image: rabbitmq:3.13-management-alpine
+    image: rabbitmq:4.4-management-alpine
     container_name: rabbitmq
     hostname: rabbitmq
     restart: unless-stopped
