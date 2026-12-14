@@ -20,13 +20,13 @@ dependencies:
     sdk: flutter
   # Material Design desde su paquete propio: package:flutter/material.dart está obsoleto desde
   # Flutter 3.47.
-  material_ui: ^1.12.0
+  material_ui: ^1.13.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   # Gateway simulado de las pruebas E2E (MockClient de package:http/testing.dart).
-  http: ^1.6.0
+  http: ^1.7.0
   # Pruebas E2E en Chrome headless con flutter drive (APP-11): integration_test/.
   integration_test:
     sdk: flutter
