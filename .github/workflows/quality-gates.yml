@@ -36,7 +36,7 @@ jobs:
       herramienta-conformidad: ${{ steps.filtro.outputs.herramienta-conformidad }}
       conformidad: ${{ steps.filtro.outputs.conformidad }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Comparar con la base
@@ -85,7 +85,7 @@ jobs:
     env:
       TSAN_OPTIONS: halt_on_error=1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compilar con TSan
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCHASIS_TSAN=ON
@@ -117,7 +117,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.cambios.outputs.conformidad) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:

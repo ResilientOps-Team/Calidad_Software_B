@@ -34,7 +34,7 @@ jobs:
     outputs:
       app: ${{ steps.filtro.outputs.app }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Comparar con la base
@@ -87,7 +87,7 @@ jobs:
       run:
         working-directory: services/app-tablero
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -107,7 +107,7 @@ jobs:
       run:
         working-directory: services/app-tablero
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -137,7 +137,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -193,7 +193,7 @@ jobs:
       run:
         working-directory: services/app-tablero/rendimiento
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
       - name: Construir la imagen
         uses: docker/build-push-action@v7
@@ -256,7 +256,7 @@ jobs:
       run:
         working-directory: services/app-tablero
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
