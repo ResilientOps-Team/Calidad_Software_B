@@ -147,7 +147,7 @@ jobs:
         working-directory: chassis/libs/dart
         run: flutter pub get
       - name: Buscar vulnerabilidades conocidas
-        uses: google/osv-scanner-action/osv-scanner-action@v2.7.1
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.0
         with:
           scan-args: |-
             --format=markdown
